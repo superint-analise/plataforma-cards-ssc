@@ -594,3 +594,6 @@ body.v50-dark.ssc-calendar-active #view-calendario .cal-superint-check{display:f
 #view-calendario .cal-person-line small{display:block;font-size:10px;margin-top:3px;color:var(--v-muted,#647d76)}
 #view-calendario .cal-person-line .cal-bar{flex-shrink:0}
 @media(max-width:600px){#view-calendario .cal-person-line{align-items:flex-start;flex-direction:column}#view-calendario .cal-person-line .cal-bar{width:100%}}
+
+/* Conclusão registrada depois da data prevista (persistência done_at). */
+#view-calendario .cal-state.late-done,#view-calendario .cal-event.late-done{background:rgba(245,170,65,.16)!important;color:#b16d10!important;border-color:rgba(245,170,65,.45)!important}
