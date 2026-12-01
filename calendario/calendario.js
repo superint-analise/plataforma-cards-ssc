@@ -252,11 +252,11 @@ export async function mountCalendar({db,perfil,navegar}){
  function open(record=null,due='',template=null){
   if(!admin)return;
   const r=record||{atividade_superint:false,report_month:(due||state.month+'-01').slice(0,7),name:template?.[0]||'',category:template?.[1]||'Gestão',frequency:template?.[2]||'Mensal',info_type:template?.[3]||'Parcial',period_start:'',period_end:'',publish_due:due||'',info_owner:'',notes:template?.[4]||'',recurring:false,done:false};
-  if(!allowed(r.report_month))return note('Mês fora da janela operacional.',true);
+  if(!allowed(r.report_month)&&!record)return note('Mês fora da janela operacional.',true);
   state.edit=record?.id||null;
   $('calModal').innerHTML='<div class="cal-overlay"><form id="calForm" class="cal-dialog"><header><h3>'+(record?'Editar report':'Novo report')+'</h3><button type="button" class="cal-btn" data-ca="close">Fechar</button></header><div class="cal-fields">'+
    field('name','Nome do report *','text',r.name,'required maxlength="160"')+
-   select('report_month','Mês da agenda',[current,next],r.report_month)+
+   select('report_month','Mês da agenda',[...new Set([r.report_month,current,next])],r.report_month)+
    select('category','Frente de atuação',cats,r.category)+
    select('frequency','Periodicidade',['Mensal','Quinzenal','Semanal','Diário','Eventual','A definir'],r.frequency)+
    select('info_type','Tipo de informação',['Parcial','Fechamento mensal','Fechamento acumulado'],r.info_type)+
@@ -300,7 +300,7 @@ export async function mountCalendar({db,perfil,navegar}){
   if(btn.disabled)return;
   const due=v.publish_due||'',m=due.slice(0,7);
   if(!due)return note('Escolha uma data para o evento.',true);
-  if(!allowed(m))return note('Escolha uma data do mês atual ou do próximo mês.',true);
+  if(!allowed(m)&&!state.edit)return note('Escolha uma data do mês atual ou do próximo mês.',true);
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
   const emails=[...new Set(String(v.participant_emails||'').split(/[;,\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
@@ -326,7 +326,7 @@ export async function mountCalendar({db,perfil,navegar}){
    const {data:saved,error}=await req.select('id,report_month,name,atividade_superint,done');
    if(error)throw error;
    if(saved?.length!==1)throw Error('O Supabase não confirmou a gravação.');
-   state.month=m;state.day=due;state.week=iso(monday(due));
+   state.month=allowed(m)?m:state.month;state.day=allowed(m)?due:state.day;state.week=iso(monday(state.day));
    state.visibility=canSeeSuperint?(data.atividade_superint?'superint':'geral'):'geral';
    state.category='';state.status='';state.search='';
    const ok=await load();
