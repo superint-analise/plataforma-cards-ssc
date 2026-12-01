@@ -36,6 +36,12 @@ export async function mountCalendar({db,perfil,navegar}){
  ['Plano de Horas Extras','Gestão','Semanal','Parcial','Acompanhamento semanal de horas extras.'],
  ['Gestão Financeira | OPEX / CAPEX','Orçamento','Mensal','Parcial','Aderência financeira, realizado e projeções.']];
  const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral'};
+ let registeredParticipants=[];
+ if(admin){
+  const result=await db.from('perfis').select('nome,email,aprovado').eq('aprovado',true).order('nome',{ascending:true});
+  if(result.error)console.error('Não foi possível carregar os usuários aptos a receber tarefas:',result.error);
+  else registeredParticipants=(result.data||[]).filter(p=>p.email).map(p=>({nome:p.nome||p.email,email:p.email.toLowerCase().trim()}));
+ }
  const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
  if(!nav||!main)throw Error('A estrutura principal da plataforma não foi encontrada.');
  // O Calendário é um grupo de navegação com CINCO páginas reais (view-section).
@@ -262,7 +268,7 @@ export async function mountCalendar({db,perfil,navegar}){
    select('info_type','Tipo de informação',['Parcial','Fechamento mensal','Fechamento acumulado'],r.info_type)+
    field('period_start','Referência início','date',r.period_start)+field('period_end','Referência fim','date',r.period_end)+
    field('publish_due','Data do report *','date',r.publish_due,'required')+field('info_owner','Responsável','text',r.info_owner,'maxlength="100"')+
-   '<div class="cal-field wide"><label for="calF_participant_emails">E-mails das pessoas envolvidas</label><input id="calF_participant_emails" name="participant_emails" type="text" value="'+esc((r.participant_emails||[]).join(', '))+'" placeholder="nome@light.com.br, outro@light.com.br"><small>Serão gerados avisos no cadastro e lembretes na véspera, conforme a configuração do serviço de envio.</small></div>'+
+   '<fieldset class="cal-field wide cal-assignees"><legend>Pessoas que receberão a tarefa</legend><small>Escolha somente usuários cadastrados e aprovados na plataforma. Cada selecionado receberá a notificação e os lembretes por e-mail.</small><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhum cadastro aprovado disponível. Confira a lista de acessos.</p>')+'</div></fieldset>'+
    '<div class="cal-field wide cal-audience-field"><label class="cal-superint-check"><input type="checkbox" name="atividade_superint" '+(r.atividade_superint?'checked':'')+'><span><strong>Atividade Superint</strong><small>Quando marcada, só Criador e Superintendência podem consultar esta atividade. Desmarcada, a atividade é Geral.</small></span></label></div>'+
    check('recurring','Recorrente',r.recurring)+check('done','Concluído',r.done)+
    '<div class="cal-field wide cal-recurrence-options" id="calRecurrenceOptions" hidden><label>Repetir nos dias da semana</label><div class="cal-repeat-days">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((n,i)=>'<label><input type="checkbox" name="repeat_weekdays" value="'+(i+1)+'" '+((r.repeat_weekdays||[]).includes(i+1)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="calF_repeat_until">Repetir até (opcional)</label><input id="calF_repeat_until" name="repeat_until" type="date" value="'+esc(r.repeat_until||'')+'"><small>Sem data final: a recorrência continua nos novos meses e semanas.</small></div>'+
@@ -302,7 +308,9 @@ export async function mountCalendar({db,perfil,navegar}){
   if(!due)return note('Escolha uma data para o evento.',true);
   if(!allowed(m)&&!state.edit)return note('Escolha uma data do mês atual ou do próximo mês.',true);
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
-  const emails=[...new Set(String(v.participant_emails||'').split(/[;,\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
+  const emails=[...new Set(f.getAll('participant_emails').map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
+  const permitted=new Set(registeredParticipants.map(p=>p.email));
+  if(emails.some(x=>!permitted.has(x)))return note('Somente usuários cadastrados e aprovados podem receber tarefas.',true);
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
   if((v.info_owner||'').trim()&&!emails.length)return note('Informe o e-mail do responsável para receber os avisos e lembretes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
