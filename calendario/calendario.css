@@ -561,3 +561,12 @@ body.v50-dark.ssc-calendar-active #view-calendario .cal-superint-check{display:f
  .sidebar .ssc-sup-sidebar-group .cal-sidebar-children{position:fixed;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:710;grid-template-columns:1fr;padding:12px;background:#06483f;border-radius:12px}
  .sidebar .ssc-sup-sidebar-group .cal-sidebar-child{width:100%;justify-content:flex-start}
 }
+
+/* Recorrência: dias da semana com checkboxes compactos e campo opcional de término. */
+#view-calendario .cal-recurrence-options{padding:12px 14px;border:1px solid rgba(0,155,145,.32);border-radius:10px;background:rgba(0,155,145,.055)}
+#view-calendario .cal-recurrence-options[hidden]{display:none!important}
+#view-calendario .cal-repeat-days{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#view-calendario .cal-repeat-days[hidden]{display:none!important}
+#view-calendario .cal-repeat-days label{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;padding:7px 9px;border-radius:8px;cursor:pointer;border:1px solid rgba(0,155,145,.28);background:var(--v-surface,#fff);color:var(--v-ink,#173d39);font-size:11px;min-width:60px}
+#view-calendario .cal-repeat-days input[type="checkbox"]{display:inline-block!important;min-width:15px!important;width:15px!important;height:15px!important;min-height:15px!important;flex:0 0 15px!important;padding:0!important;margin:0!important;accent-color:#009B91;cursor:pointer}
+#view-calendario .cal-recurrence-options>small,#view-calendario .cal-field.wide>small{font-size:11px;line-height:1.5;color:var(--v-muted,#647d75)}
