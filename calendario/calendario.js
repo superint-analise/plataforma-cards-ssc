@@ -36,12 +36,24 @@ export async function mountCalendar({db,perfil,navegar}){
  ['Plano de Horas Extras','Gestão','Semanal','Parcial','Acompanhamento semanal de horas extras.'],
  ['Gestão Financeira | OPEX / CAPEX','Orçamento','Mensal','Parcial','Aderência financeira, realizado e projeções.']];
  const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral'};
- let registeredParticipants=[];
- if(admin){
-  const result=await db.from('perfis').select('nome,email,aprovado').eq('aprovado',true).order('nome',{ascending:true});
-  if(result.error)console.error('Não foi possível carregar os usuários aptos a receber tarefas:',result.error);
-  else registeredParticipants=(result.data||[]).filter(p=>p.email).map(p=>({nome:p.nome||p.email,email:p.email.toLowerCase().trim()}));
+ let registeredParticipants=[],agendaContacts=[],accountParticipants=[];
+ async function loadParticipants(){
+  if(!admin)return;
+  const [accounts,contacts]=await Promise.all([
+   db.from('perfis').select('nome,email,aprovado').eq('aprovado',true).order('nome'),
+   db.from('ssc_agenda_contatos').select('id,nome,email,cargo,regiao,coordenacao,telefone,observacoes,ativo').order('nome')
+  ]);
+  if(accounts.error||contacts.error)throw Error('Não foi possível consultar o diretório de pessoas: '+(accounts.error||contacts.error).message);
+  accountParticipants=(accounts.data||[]).filter(p=>p.email).map(p=>({nome:p.nome||p.email,email:p.email.toLowerCase().trim(),tipo:'Conta da plataforma'}));
+  agendaContacts=contacts.data||[];
+  const all=new Map(accountParticipants.map(p=>[p.email,p]));
+  for(const c of agendaContacts.filter(c=>c.ativo)){
+   const email=c.email.toLowerCase().trim();
+   if(!all.has(email))all.set(email,{nome:c.nome,email,tipo:'Contato da Agenda'});
+  }
+  registeredParticipants=[...all.values()].sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR'));
  }
+ if(admin){try{await loadParticipants()}catch(e){console.error(e)}}
  const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
  if(!nav||!main)throw Error('A estrutura principal da plataforma não foi encontrada.');
  // O Calendário é um grupo de navegação com CINCO páginas reais (view-section).
@@ -90,7 +102,7 @@ export async function mountCalendar({db,perfil,navegar}){
   '<div class="cal-headline-main"><div class="cal-kicker">SSC · GOVERNANÇA DOS REPORTS</div><h1>Uma agenda. <em>Todas as entregas.</em></h1><p>Acompanhe quando a informação deve chegar, qual período ela representa e quando o material precisa estar disponível para a gestão.</p><div class="cal-hero-tags"><span>Operação</span><span>Indicadores</span><span>Qualidade</span><span>Orçamento</span></div></div>'+
   '<div class="cal-headline-stats" id="calHeroStats"></div></div>'+
   '<div class="cal-page-heading"><div><div class="cal-kicker cal-light-kicker">SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS</div><h2 id="calPageHeading">Visão mensal</h2><p id="calPageSubtitle">Calendário de entregas, responsáveis e orientações</p></div>'+
-  '<div class="cal-bar cal-actions"><span class="cal-role">'+(admin?'Administração · edição habilitada':'Consulta · somente leitura')+'</span><button class="cal-btn" data-ca="print">Imprimir / PDF</button>'+(admin?'<button class="cal-btn primary" data-ca="new">+ Novo report</button>':'')+'</div></div>'+
+  '<div class="cal-bar cal-actions"><span class="cal-role">'+(admin?'Administração · edição habilitada':'Consulta · somente leitura')+'</span><button class="cal-btn" data-ca="print">Imprimir / PDF</button>'+(admin?'<button class="cal-btn" data-ca="people">Pessoas / Contatos</button><button class="cal-btn primary" data-ca="new">+ Novo report</button>':'')+'</div></div>'+
   '<div class="cal-month"><button class="cal-btn" data-ca="prev" aria-label="Mês anterior">‹</button><strong id="calMonthTitle"></strong><button class="cal-btn" data-ca="next" aria-label="Próximo mês">›</button><select id="calMonthPicker" aria-label="Selecionar mês"><option value="'+current+'">'+esc(monthText(current))+'</option><option value="'+next+'">'+esc(monthText(next))+'</option></select>'+
   (canSeeSuperint?'<div class="cal-month-visibility"><div class="cal-segments" role="group" aria-label="Visibilidade dos reports"><button type="button" data-cal-visibility="geral" aria-pressed="false">Geral</button><button type="button" data-cal-visibility="todos" aria-pressed="true">Geral + Superint</button><button type="button" data-cal-visibility="superint" aria-pressed="false">Superint</button></div></div>':'<span class="cal-month-visibility cal-general-only">Visão: Geral</span>')+'</div>'+
   '<div class="cal-bar cal-filters"><label class="cal-search-wrap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="calSearch" type="search" placeholder="Buscar report ou responsável" aria-label="Buscar"></label><select id="calCategory" aria-label="Frente de atuação"><option value="">Todas as frentes</option>'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select><select id="calStatus" aria-label="Situação"><option value="">Todas as situações</option><option value="done">Concluídos</option><option value="late">Atrasados</option><option value="scheduled">Programados</option><option value="ongoing">Em andamento</option><option value="unscheduled">A programar</option></select></div>'+
@@ -268,7 +280,7 @@ export async function mountCalendar({db,perfil,navegar}){
    select('info_type','Tipo de informação',['Parcial','Fechamento mensal','Fechamento acumulado'],r.info_type)+
    field('period_start','Referência início','date',r.period_start)+field('period_end','Referência fim','date',r.period_end)+
    field('publish_due','Data do report *','date',r.publish_due,'required')+field('info_owner','Responsável','text',r.info_owner,'maxlength="100"')+
-   '<fieldset class="cal-field wide cal-assignees"><legend>Pessoas que receberão a tarefa</legend><small>Escolha somente usuários cadastrados e aprovados na plataforma. Cada selecionado receberá a notificação e os lembretes por e-mail.</small><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhum cadastro aprovado disponível. Confira a lista de acessos.</p>')+'</div></fieldset>'+
+   '<fieldset class="cal-field wide cal-assignees"><legend>Pessoas que receberão a tarefa</legend><small>Escolha contas aprovadas ou contatos ativos da Agenda. Não é necessário que a pessoa tenha login. Cadastre novos destinatários em Pessoas / Contatos.</small><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · '+esc(p.tipo)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhuma pessoa disponível. Cadastre alguém em Pessoas / Contatos.</p>')+'</div></fieldset>'+
    '<div class="cal-field wide cal-audience-field"><label class="cal-superint-check"><input type="checkbox" name="atividade_superint" '+(r.atividade_superint?'checked':'')+'><span><strong>Atividade Superint</strong><small>Quando marcada, só Criador e Superintendência podem consultar esta atividade. Desmarcada, a atividade é Geral.</small></span></label></div>'+
    check('recurring','Recorrente',r.recurring)+check('done','Concluído',r.done)+
    '<div class="cal-field wide cal-recurrence-options" id="calRecurrenceOptions" hidden><label>Repetir nos dias da semana</label><div class="cal-repeat-days">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((n,i)=>'<label><input type="checkbox" name="repeat_weekdays" value="'+(i+1)+'" '+((r.repeat_weekdays||[]).includes(i+1)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="calF_repeat_until">Repetir até (opcional)</label><input id="calF_repeat_until" name="repeat_until" type="date" value="'+esc(r.repeat_until||'')+'"><small>Sem data final: a recorrência continua nos novos meses e semanas.</small></div>'+
@@ -300,6 +312,68 @@ export async function mountCalendar({db,perfil,navegar}){
    syncRepeat();
   }
  }
+
+ function peopleDirectory(){
+  const list=$('calPeopleList');if(!list)return;
+  list.innerHTML='<h4>Contatos do Calendário ('+agendaContacts.length+')</h4>'+
+    (agendaContacts.length?agendaContacts.map(c=>
+      '<div class="cal-person-line"><div><strong>'+esc(c.nome)+'</strong><small>'+esc(c.email)+' · '+(c.ativo?'Ativo':'Inativo')+(c.cargo?' · '+esc(c.cargo):'')+'</small></div>'+
+      '<div class="cal-bar"><button type="button" class="cal-btn" data-cal-edit-person="'+esc(c.id)+'">Editar</button>'+
+      '<button type="button" class="cal-btn" data-cal-toggle-person="'+esc(c.id)+'">'+(c.ativo?'Desativar':'Ativar')+'</button></div></div>'
+    ).join(''):'<p>Nenhum contato cadastrado.</p>')+
+    '<h4>Usuários com acesso aprovado ('+accountParticipants.length+')</h4>'+
+    accountParticipants.map(p=>'<div class="cal-person-line"><div><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · Acesso à plataforma</small></div></div>').join('');
+ }
+ function openPeople(person=null){
+  if(!admin)return;
+  const p=person||{nome:'',email:'',cargo:'',regiao:'',coordenacao:'',telefone:'',observacoes:'',ativo:true};
+  state.edit=null;
+  $('calModal').innerHTML='<div class="cal-overlay"><form id="calPeopleForm" class="cal-dialog"><header><h3>Cadastro de Pessoas / Contatos</h3>'+
+    '<button type="button" class="cal-btn" data-ca="close">Fechar</button></header>'+
+    '<p class="cal-people-desc">Cadastre pessoas para receber tarefas e notificações, sem criar usuário ou senha. Apenas o perfil Criador pode manter este cadastro.</p>'+
+    '<div class="cal-fields">'+
+    field('nome','Nome completo *','text',p.nome,'required maxlength="160"')+
+    field('email','E-mail *','email',p.email,'required maxlength="254"')+
+    field('cargo','Cargo (opcional)','text',p.cargo,'maxlength="120"')+
+    field('regiao','Regional (opcional)','text',p.regiao,'maxlength="120"')+
+    field('coordenacao','Coordenação (opcional)','text',p.coordenacao,'maxlength="120"')+
+    field('telefone','Telefone (opcional)','tel',p.telefone,'maxlength="40"')+
+    field('observacoes','Observações (opcional)','text',p.observacoes,'maxlength="500"')+
+    '</div><p id="calPeopleStatus" class="cal-feedback" role="status"></p>'+
+    '<footer><button type="button" class="cal-btn" data-ca="close">Fechar</button><button type="submit" class="cal-btn primary">'+(person?'Salvar alterações':'Cadastrar pessoa')+'</button></footer>'+
+    '<section id="calPeopleList" class="cal-people-list"></section></form></div>';
+  document.body.style.overflow='hidden';peopleDirectory();
+  const form=$('calPeopleForm');
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;
+    const v=Object.fromEntries(new FormData(form).entries());
+    const data={nome:String(v.nome||'').trim(),email:String(v.email||'').trim().toLowerCase(),
+      cargo:String(v.cargo||'').trim(),regiao:String(v.regiao||'').trim(),
+      coordenacao:String(v.coordenacao||'').trim(),telefone:String(v.telefone||'').trim(),
+      observacoes:String(v.observacoes||'').trim(),atualizado_em:new Date().toISOString()};
+    const query=person?db.from('ssc_agenda_contatos').update(data).eq('id',person.id):
+      db.from('ssc_agenda_contatos').insert(data);
+    const {data:saved,error}=await query.select('id');
+    if(error||!saved?.length){
+      $('calPeopleStatus').textContent=error?.code==='23505'?'Este endereço já está cadastrado como contato.':error?.message||'Não foi possível confirmar o cadastro.';
+      btn.disabled=false;return;
+    }
+    try{await loadParticipants();openPeople();$('calPeopleStatus').textContent='Cadastro salvo. A pessoa já pode ser selecionada em tarefas.'}
+    catch(ex){$('calPeopleStatus').textContent='Cadastro gravado, mas a lista não atualizou: '+ex.message}
+  });
+  form.addEventListener('click',async e=>{
+    const editor=e.target.closest('[data-cal-edit-person]');
+    if(editor){const c=agendaContacts.find(x=>x.id===editor.dataset.calEditPerson);if(c)openPeople(c);return}
+    const toggle=e.target.closest('[data-cal-toggle-person]');
+    if(!toggle)return;
+    const c=agendaContacts.find(x=>x.id===toggle.dataset.calTogglePerson);if(!c)return;
+    toggle.disabled=true;
+    const {error}=await db.from('ssc_agenda_contatos').update({ativo:!c.ativo,atualizado_em:new Date().toISOString()}).eq('id',c.id);
+    if(error){$('calPeopleStatus').textContent=error.message;toggle.disabled=false;return}
+    try{await loadParticipants();openPeople();$('calPeopleStatus').textContent='Situação do contato atualizada.'}
+    catch(ex){$('calPeopleStatus').textContent=ex.message}
+  });
+ }
  async function saveForm(event){
   event.preventDefault();if(!admin)return;
   const form=event.currentTarget,btn=form.querySelector('[type=submit]'),f=new FormData(form),v=Object.fromEntries(f.entries());
@@ -310,10 +384,8 @@ export async function mountCalendar({db,perfil,navegar}){
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
   const emails=[...new Set(f.getAll('participant_emails').map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
   const permitted=new Set(registeredParticipants.map(p=>p.email));
-  if(emails.some(x=>!permitted.has(x)))return note('Somente usuários cadastrados e aprovados podem receber tarefas.',true);
-  if(!emails.length)return note('Selecione pelo menos uma pessoa cadastrada para receber a tarefa.',true);
+  if(emails.some(x=>!permitted.has(x)))return note('Escolha um usuário com acesso aprovado ou um contato ativo da Agenda.',true);
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
-  if((v.info_owner||'').trim()&&!emails.length)return note('Informe o e-mail do responsável para receber os avisos e lembretes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
   if(recurring&&!['Diário','Semanal','Quinzenal','Mensal'].includes(freq))return note('Escolha periodicidade diária, semanal, quinzenal ou mensal para a recorrência.',true);
   const weekdays=[...new Set(f.getAll('repeat_weekdays').map(Number))].filter(n=>n>=1&&n<=7);
@@ -393,6 +465,7 @@ export async function mountCalendar({db,perfil,navegar}){
   }
   if(act==='print'){print();return}
   if(!admin)return;
+  if(act==='people')openPeople();
   if(act==='new')open();
   if(act==='newday')open(null,btn.dataset.date||state.day);
   if(act==='edit')open(state.masters.find(r=>r.id===btn.dataset.id));
