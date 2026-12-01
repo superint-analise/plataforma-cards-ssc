@@ -3844,7 +3844,9 @@ function rankingFor(region){
 }
 
 function table(rows,totalLabel,scoreOverride=null,isTables=false){
+  const somenteSuperint=x=>{const k=String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();return /(?:PERDAS NAO TECNICAS.*ATC|CAPEX DA DIRETORIA|REDUCAO DE NAO LIDOS|(?:INDICE DE ARRECADACAO.*IAR 12M|ARRECADACAO IAR TOTAL EM 12 MESES))/.test(k)};
   const normalized=rows
+    .filter(r=>!isTables||!somenteSuperint(r["Indicador"]))
     .filter(r=>String(r["Indicador"]??"").trim()!=="")
     .map(r=>({...r}));
 
