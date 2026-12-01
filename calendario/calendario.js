@@ -176,7 +176,7 @@ export async function mountCalendar({db,perfil,navegar}){
    const [monthly,series,occurrences]=await Promise.all([
     db.from('ssc_agenda_reports').select(fields).in('report_month',[current,next]).limit(3000),
     db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lt('publish_due',advance(next,1)+'-01').limit(3000),
-    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lte('occurrence_date',next+'-31').limit(5000)
+    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lt('occurrence_date',advance(next,1)+'-01').limit(5000)
    ]);
    for(const r of [monthly,series,occurrences])if(r.error)throw r.error;
    const map=new Map;for(const r of [...(monthly.data||[]),...(series.data||[])])map.set(r.id,r);
