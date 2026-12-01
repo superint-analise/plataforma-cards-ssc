@@ -78,6 +78,11 @@ async function iniciar(){
   document.body.classList.add('auth-ok');auth.style.display='none';
   await trocarCompetencia(competencia);
   montarSecoes(comps);
+  // Novos módulos em arquivo isolado: preservam os módulos antigos e suas permissões.
+  try{
+    const {mountDecemberPages}=await import('./ssc-dezembro.js?v=20261201-dec-v1');
+    mountDecemberPages({db,perfil,navegar,getCompetencia:()=>competencia});
+  }catch(moduleError){console.error('Módulos SSC dezembro:',moduleError)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
     const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-done-at-v19');
