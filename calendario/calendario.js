@@ -35,7 +35,7 @@ export async function mountCalendar({db,perfil,navegar}){
  ['Anexo VI','Qualidade','Semanal','Parcial','Entrega de controle periódico.'],
  ['Plano de Horas Extras','Gestão','Semanal','Parcial','Acompanhamento semanal de horas extras.'],
  ['Gestão Financeira | OPEX / CAPEX','Orçamento','Mensal','Parcial','Aderência financeira, realizado e projeções.']];
- const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral'};
+ const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral'};
  const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
  if(!nav||!main)throw Error('A estrutura principal da plataforma não foi encontrada.');
  // O Calendário é um grupo de navegação com CINCO páginas reais (view-section).
@@ -115,6 +115,43 @@ export async function mountCalendar({db,perfil,navegar}){
  document.querySelectorAll('.side-nav > .nav-item').forEach(item=>{
    item.addEventListener('click',()=>group.classList.remove('cal-current'));
  });
+
+ const dayNum=x=>{const [y,m,d]=x.split('-').map(Number);return Math.floor(Date.UTC(y,m-1,d)/86400000)};
+ const isoDay=d=>(d.getDay()+6)%7+1;
+ function occursOn(r,day){
+  const start=r.publish_due;if(!start||day<start||r.repeat_until&&day>r.repeat_until)return false;
+  if(!r.recurring)return day===start;
+  const diff=dayNum(day)-dayNum(start),every=Math.max(1,Number(r.repeat_every)||1);
+  if(r.frequency==='Semanal'){
+   const days=(Array.isArray(r.repeat_weekdays)&&r.repeat_weekdays.length?r.repeat_weekdays:[isoDay(date(start))]).map(Number);
+   const week=Math.floor((diff+isoDay(date(start))-1)/7);
+   return week%every===0&&days.includes(isoDay(date(day)));
+  }
+  if(r.frequency==='Diário')return diff%every===0;
+  if(r.frequency==='Quinzenal')return diff%(14*every)===0;
+  if(r.frequency==='Mensal'){
+   const a=date(start),b=date(day),months=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
+   const last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
+   return months>=0&&months%every===0&&b.getDate()===Math.min(a.getDate(),last);
+  }
+  return day===start;
+ }
+ function expandAgenda(masters,checks){
+  const min=iso(offset(date(current+'-01'),-7));
+  const last=date(next+'-01'),end=iso(offset(new Date(last.getFullYear(),last.getMonth()+1,0),7));
+  const seen=new Map;
+  for(const r of masters){
+   if(!r.recurring||!r.publish_due){seen.set(r.id+'|'+(r.publish_due||''),r);continue}
+   for(let d=date(min);iso(d)<=end;d=offset(d,1)){
+    const when=iso(d);if(!occursOn(r,when))continue;
+    const marked=checks.get(r.id+'|'+when);
+    seen.set(r.id+'|'+when,{...r,publish_due:when,report_month:when.slice(0,7),
+      done:marked===undefined?(when===r.publish_due?Boolean(r.done):false):marked,
+      series_date:r.publish_due,occurrence_date:when,virtual:when!==r.publish_due});
+   }
+  }
+  return [...seen.values()];
+ }
  const visibleRows=()=>state.data.filter(r=>{
    if(!canSeeSuperint)return !r.atividade_superint;
    return state.visibility==='todos'||(state.visibility==='superint'?Boolean(r.atividade_superint):!r.atividade_superint);
@@ -133,14 +170,23 @@ export async function mountCalendar({db,perfil,navegar}){
    if(modal){modal.textContent=error?msg:'';modal.hidden=!error}
  };
  async function load(){
-   if(state.busy)return false;state.busy=true;note('Carregando dados compartilhados do Supabase…');
-   try{
-     const {data,error}=await db.from('ssc_agenda_reports').select('id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,done,notes,atividade_superint,updated_at').in('report_month',[current,next]).order('publish_due',{ascending:true,nullsFirst:false}).limit(3000);
-     if(error)throw error;state.data=data||[];render();note(state.data.length?'Dados sincronizados com o Supabase.':'Nenhum report cadastrado na janela atual.');return true;
-   }catch(e){note('Erro ao consultar Agenda: '+(e.message||e),true);return false}
-   finally{state.busy=false}
+  if(state.busy)return false;state.busy=true;note('Carregando eventos e recorrências…');
+  try{
+   const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,notes,atividade_superint,updated_at';
+   const [monthly,series,occurrences]=await Promise.all([
+    db.from('ssc_agenda_reports').select(fields).in('report_month',[current,next]).limit(3000),
+    db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lte('publish_due',next+'-31').limit(3000),
+    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lte('occurrence_date',next+'-31').limit(5000)
+   ]);
+   for(const r of [monthly,series,occurrences])if(r.error)throw r.error;
+   const map=new Map;for(const r of [...(monthly.data||[]),...(series.data||[])])map.set(r.id,r);
+   state.masters=[...map.values()];
+   const checks=new Map((occurrences.data||[]).map(x=>[x.report_id+'|'+x.occurrence_date,x.done]));
+   state.data=expandAgenda(state.masters,checks);
+   render();note('Dados sincronizados. Recorrências projetadas automaticamente nos meses visíveis.');return true;
+  }catch(e){note('Erro ao consultar Agenda: '+(e.message||e),true);return false}
+  finally{state.busy=false}
  }
-
  function hero(){
   const rs=rows(),completed=rs.filter(r=>r.done).length,pct=rs.length?Math.round(completed/rs.length*100):0;
   const late=rs.filter(r=>status(r)[0]==='late').length;
