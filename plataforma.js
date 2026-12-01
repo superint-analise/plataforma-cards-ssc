@@ -33,6 +33,7 @@ async function loadProfile(){
   if(pe)throw pe;
   if(!data?.aprovado)throw Error('Acesso ainda não habilitado. Confirme seu e-mail de cadastro ou procure o suporte da plataforma.');
   perfil=data;
+  window.__SSC_PERFIL=data; // usado pelas justificativas (permissão de escrita)
   $('su-quem').textContent=`${data.nome || data.email} · ${nomes[data.perfil] || data.perfil}`;
 }
 async function iniciar(){
@@ -78,14 +79,9 @@ async function iniciar(){
   document.body.classList.add('auth-ok');auth.style.display='none';
   await trocarCompetencia(competencia);
   montarSecoes(comps);
-  // Novos módulos em arquivo isolado: preservam os módulos antigos e suas permissões.
-  try{
-    const {mountDecemberPages}=await import('./ssc-dezembro.js?v=20261201-dec-v2');
-    mountDecemberPages({db,perfil,navegar,getCompetencia:()=>competencia});
-  }catch(moduleError){console.error('Módulos SSC dezembro:',moduleError)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
-    const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-done-at-v19');
+    const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-painel-v1');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
 }
@@ -120,6 +116,11 @@ function navegar(view){
   window.__SSC_SUP_SIDEBAR_SYNC?.(view);
   window.__SSC_RR_SIDEBAR_SYNC?.(view);
   if(view==='superintendencia')renderSuperintendencia();
+  if(view==='comite')renderComite();
+  if(view==='sup-speech')renderSpeech();
+  if(view==='sup-onepage')renderOnepageSup();
+  if(view==='sup-span')renderSpanSup();
+  if(view==='rr-span')renderSpanRR();
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 }
 function addSection(view,title,inner){
@@ -352,7 +353,7 @@ function montarSuperintendencia(comps){
   const expand=open=>{group.classList.toggle('expanded',Boolean(open));parent.setAttribute('aria-expanded',String(Boolean(open)));children.hidden=!open};
   parent.addEventListener('click',()=>expand(!group.classList.contains('expanded')));
   entry.addEventListener('click',()=>{expand(true);group.classList.add('cal-current')});
-  window.__SSC_SUP_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',view==='superintendencia');if(view==='superintendencia')expand(true)};
+  window.__SSC_SUP_SIDEBAR_SYNC=view=>{const on=view==='superintendencia'||String(view).startsWith('sup-');group.classList.toggle('cal-current',on);if(on)expand(true)};
 
  }
  const select=$('sscSuperPeriodo');
@@ -412,29 +413,27 @@ async function renderSuperintendencia(){
   const body=bad.length?'<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Planejado</th><th>Realizado</th><th>Desvio (%)</th></tr></thead><tbody>'+
     bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>':
     '<p class="ssc-sup-empty">'+(label?'Nenhum desvio negativo encontrado para a correspondência disponível.':'Este indicador é acompanhado no resultado oficial, sem associação regional direta.')+'</p>';
-  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="8"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
+  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="13"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
    '<small>Desvio (%) é o afastamento percentual desfavorável em relação à meta, calculado a partir de Realizado / Planejado. Valores apresentados com 2 casas decimais. É uma análise operacional, não desconto na nota oficial.</small></div></td></tr>';
  };
- const tableRows=rows.map((item,i)=>{
-  const {o,d,bad,badOwn,mapping}=item;
-  const cor=String(d['Cor do Avanço']||'').toUpperCase();
-  const out=cor==='RUIM'||badOwn,good=cor==='OK'||!out&&num(d.Pontos)===1;
-  const efficiency=String(d['Eficiência']||'').trim();
-  const performance=String(d['Desempenho']||'').trim();
-  const label=out?'Fora da meta':good?'Dentro da meta':performance||'—';
+ // Mesmo layout da tabela de "Indicadores do Mês" (função table() da página), + Diagnóstico e Justificativas.
+ const supAvanco=({d,mapping})=>{
+  if(d['Avanço']!==undefined&&d['Avanço']!==null&&d['Avanço']!=='')return d['Avanço'];
+  const r=num(d.Realizado),p=num(d.Planejado);if(r===null||p===null||p===0)return null;
+  return mapping.link?.lower?(r===0?null:p/r):r/p; // calculado quando a base não traz o Avanço
+ };
+ const supRows=rows.map(item=>({...item.d,"Indicador":item.o.indicador,"Região":"Superintendência","Coordenação":"Superintendência",
+   "Planejado":formatValue(item.d.Planejado,item.d),"Realizado":formatValue(item.d.Realizado,item.d),"Avanço":supAvanco(item)}));
+ const diagCell=(item,i)=>{const {bad,badOwn,mapping}=item,out=String(item.d['Cor do Avanço']||'').toUpperCase()==='RUIM'||badOwn;
   const desc=bad.length?'Atenção':mapping.link?'Sem desvio':'Sem vínculo';
-  return '<tr class="ssc-sup-row" data-sup-index="'+i+'"><td><strong>'+escapeHTML(d.Blocos||'—')+'</strong></td>'+
-   '<td><strong>'+escapeHTML(o.indicador)+'</strong></td>'+
-   '<td class="ssc-sup-num">'+formatValue(d.Planejado,d)+'</td>'+
-   '<td class="ssc-sup-num">'+formatValue(d.Realizado,d)+'</td>'+
-   '<td class="ssc-sup-num">'+percentRatio(d['Mês Anterior'])+'</td>'+
-   '<td><span class="ssc-sup-status '+(out?'attention':good?'success':'neutral')+'">'+escapeHTML(label)+'</span></td>'+
-   '<td><span class="ssc-sup-status '+(efficiency?'attention':good?'success':'neutral')+'">'+(efficiency?'Atenção':good?'Dentro da meta':'—')+'</span></td>'+
-   '<td><button type="button" class="ssc-sup-diagnostic-trigger '+(bad.length||out?'attention':'neutral')+'" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+desc+' <span aria-hidden="true">⌄</span></button></td></tr>'+details(item,i);
- }).join('');
- const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Valores oficiais da competência selecionada. Clique em Diagnóstico para abrir as regionais e coordenações relacionadas.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
- '<div class="ssc-sup-table-scroll"><table class="ssc-sup-table"><thead><tr><th>Bloco</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Mês anterior</th><th>Desempenho</th><th>Eficiência</th><th>Diagnóstico</th></tr></thead><tbody>'+
- (tableRows||'<tr><td colspan="8">Sem indicadores publicados nesta competência.</td></tr>')+'</tbody></table></div></section>';
+  return '<button type="button" class="ssc-sup-diagnostic-trigger '+(bad.length||out?'attention':'neutral')+'" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+desc+' <span aria-hidden="true">⌄</span></button>';};
+ const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
+   extraHead:'<th>Diagnóstico</th><th>Justificativas</th>',
+   extraCells:(r,i)=>'<td>'+diagCell(rows[i],i)+'</td><td>'+sscSupJustificativas(rows[i].o,{...rows[i].mapping,bad:rows[i].bad},comp)+'</td>',
+   afterRow:(r,i)=>details(rows[i],i)
+  }):'';
+ const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Valores oficiais da competência selecionada. Clique em Diagnóstico para abrir as regionais e coordenações relacionadas; as justificativas são os últimos comentários dessas variáveis nas páginas das regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
+ (rows.length?tableHTML:'<p class="ssc-sup-empty">Sem indicadores publicados nesta competência.</p>')+'</section>';
  const noteworthy=rows.flatMap(x=>x.bad.map(y=>({...y,ind:x.o.indicador}))).sort((a,b)=>b.loss-a.loss);
  const movements=[
   {kind:delta===null?'target':delta>=0?'up':'down',
@@ -445,10 +444,12 @@ async function renderSuperintendencia(){
  ];
  const icons={up:'<path d="m4 16 6-6 4 4 6-7"/><path d="M15 7h5v5"/>',down:'<path d="m4 8 6 6 4-4 6 7"/><path d="M15 17h5v-5"/>',warn:'<path d="M12 4 2.8 19h18.4z"/><path d="M12 10v4M12 17h.01"/>',target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>'};
  const readings='<section class="card ssc-sup-readings"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">VISÃO GERENCIAL</span><h2>Leituras do mês</h2><p>Resumo gerencial; os detalhes por indicador estão na tabela acima.</p></div></div><ul class="v50-ins">'+movements.map(x=>'<li class="'+x.kind+'"><svg viewBox="0 0 24 24">'+icons[x.kind]+'</svg><span>'+x.text+'</span></li>').join('')+'</ul></section>';
- const trends='<section class="card ssc-sup-trend"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">EVOLUÇÃO TEMPORAL</span><h2>Histórico da nota oficial</h2><p>Notas mensais publicadas · gráfico interativo com Meta 12 e média histórica.</p></div></div><div class="ssc-sup-trend-legend"><span><i></i>Nota oficial</span><span><em></em>Meta 12</span><span>Média histórica</span></div><div id="sscSupTrendChart" class="ssc-sup-trend-chart"></div></section>';
+ const trends='<section class="card ssc-sup-trend"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">EVOLUÇÃO TEMPORAL</span><h2>Histórico da nota oficial</h2><p>Notas mensais publicadas · gráfico interativo com Meta 12 e média histórica.</p></div></div><div class="ssc-sup-trend-legend"><span><i></i>Nota oficial</span><span><em></em>Meta 12</span><span>Média histórica</span></div><div id="sscSupTrendChart" class="ssc-sup-trend-chart v41-lc"></div></section>';
  box.innerHTML=kpiHTML+table+'<div class="ssc-sup-lower-grid">'+trends+readings+'</div>';
  if(!box.dataset.supDiagBound){
   box.addEventListener('click',event=>{
+   const jb=event.target.closest('[data-sup-just]');
+   if(jb){window.__SSC_JUST_API?.open(jb.dataset.supJust);return;}
    const trigger=event.target.closest('[data-sup-toggle]');
    if(!trigger||!box.contains(trigger))return;
    const idx=trigger.dataset.supToggle,detail=box.querySelector('#sscSupDetail'+idx);
@@ -467,7 +468,7 @@ async function renderSuperintendencia(){
 function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
- const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo']];
+ const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -494,21 +495,346 @@ function montarMenuRRComite(){
  committee.append(button);nav.insertBefore(committee,group.nextSibling);
  const main=document.querySelector('.main');
  const page=document.createElement('section');page.className='view-section';page.id='view-comite';
- page.innerHTML='<div class="page-head"><div class="page-title"><h1>Comitê Operacional</h1><p>Em construção</p></div></div><section class="card ssc-committee-placeholder"><h2>Em construção</h2><p>Os indicadores mensais do Comitê Operacional serão disponibilizados nesta área.</p></section>';
+ page.innerHTML='<div id="sscComiteRoot" class="ssc-cm"></div>';
  main?.appendChild(page);
- button.addEventListener('click',()=>{if(document.getElementById('view-ssc-comite')){navegar('ssc-comite');window.__SSC_DEC_RENDER_COMITE?.()}else navegar('comite')});
+ button.addEventListener('click',()=>navegar('comite'));
 }
+// =====================================================================
+// SSC dez/2026 — Superintendência (Onepage, Speech, Span of Control),
+// RR (Span of Control), Comitê e Administração.
+// Integração com Supabase das partes novas: etapa futura (ver "TODO Supabase").
+// =====================================================================
+const SSC_REGIONAIS=['Baixada','Centro Sul','Leste','Oeste','Vale'];
+const sscShort=c=>c==='Projetos Especiais e Grandes Clientes'?'Grandes Clientes':c;
+const sscIniciais=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
+
+// Move um item criado por addSection para dentro de um grupo do menu lateral.
+function sscMoverParaGrupo(view,label,childrenId,cls){
+ const item=document.querySelector('.side-nav .nav-item[data-view="'+view+'"]'),children=$(childrenId);
+ if(!item||!children)return;
+ item.className='nav-item cal-sidebar-child '+cls;
+ item.innerHTML='<span class="cal-child-dot" aria-hidden="true"></span><span class="ssc-nav-label">'+escapeHTML(label)+'</span>';
+ item.title=label;children.appendChild(item);
+}
+
+// ---------- Relatórios gerados (Onepage e Span of Control) ----------
+// Os HTML gerados pelos scripts ficam na pasta relatorios/ do site, com o nome que o script grava:
+//   relatorios/Onepage_Comparacao_Regioes_AAAA-MM.html   (gerar_onepage_completo.py)
+//   relatorios/onepage_teste_light.html                  (Span of Control completo, v15)
+//   relatorios/span_regional_<regional>.html             (Span of Control por regional, v15)
+// A página abre o arquivo sozinha. Se o repositório for público, estes arquivos também ficam públicos.
+// TODO Supabase: mover os HTML para um bucket privado e baixar com o token do usuário (RLS).
+const SSC_REL_DIR='./relatorios/';
+const sscSlug=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function sscRelHTML(id,{eyebrow,titulo,texto,extra=''}){
+ return '<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+escapeHTML(eyebrow)+'</div><h2>'+escapeHTML(titulo)+'</h2><p id="'+id+'Status">'+escapeHTML(texto)+'</p></div>'+
+  '<div class="ssc-op-actions">'+extra+'<button type="button" class="ssc-op-btn primary" id="'+id+'Pdf" disabled>Exportar PDF</button></div></div><div id="'+id+'Box"></div>';
+}
+// Carrega o relatório (do site, ou embutido na versão de demonstração) dentro da página.
+async function sscRelLoad(id,arquivos,rotulo){
+ const box=$(id+'Box'),pdf=$(id+'Pdf'),status=$(id+'Status');if(!box)return;
+ const lista=Array.isArray(arquivos)?arquivos:[arquivos];
+ box.innerHTML='<div class="ssc-op-empty">Carregando '+escapeHTML(rotulo)+'…</div>';pdf.disabled=true;
+ for(const nome of lista){
+  let html=window.__SSC_RELATORIOS?.[nome]||null;
+  if(!html){try{const r=await fetch(SSC_REL_DIR+nome,{cache:'no-cache'});if(r.ok)html=await r.text();}catch(_){}}
+  if(!html)continue;
+  box.innerHTML='<iframe class="ssc-op-frame" sandbox="allow-scripts allow-same-origin allow-modals" title="'+escapeHTML(rotulo)+'"></iframe>';
+  const fr=box.querySelector('iframe');
+  // Ajusta a largura do relatório à página (sem rolagem lateral) e a altura ao conteúdo.
+  fr.addEventListener('load',()=>{try{
+   const d=fr.contentDocument,el=d.documentElement,w=fr.clientWidth,full=el.scrollWidth;
+   const z=full>w+4?w/full:1;if(z<1)d.body.style.zoom=z;
+   fr.style.height=Math.max(600,Math.ceil(el.scrollHeight*(z<1?1:1))+8)+'px';
+  }catch(_){}},{once:true});
+  fr.srcdoc=html;
+  pdf.disabled=false;status.dataset.arquivo=nome;
+  return true;
+ }
+ box.innerHTML='<div class="ssc-op-empty">'+escapeHTML(rotulo)+' ainda não publicado. Coloque <code>'+escapeHTML(lista[0])+'</code> na pasta <code>relatorios/</code> do site.</div>';
+ return false;
+}
+function sscRelPdf(id){
+ const b=$(id+'Pdf');if(!b||b.dataset.bound)return;b.dataset.bound='1';
+ b.addEventListener('click',()=>{const fr=$(id+'Box')?.querySelector('iframe');if(!fr)return;
+  try{const b=fr.contentDocument.body,z=b.style.zoom;b.style.zoom=''; // PDF no tamanho original do relatório
+   fr.contentWindow.addEventListener('afterprint',()=>{b.style.zoom=z},{once:true});
+   fr.contentWindow.focus();fr.contentWindow.print();}catch(e){alert('Não foi possível abrir a impressão: '+(e.message||e));}});
+}
+// Onepage: competência escolhida nos Cards (ou a mais recente); se faltar, tenta os meses anteriores.
+function sscOnepageArquivos(){
+ const comps=[...new Set(notasMensais.filter(x=>x.nivel==='Superintendência').map(x=>x.competencia))].sort().reverse();
+ const sel=$('sscSuperPeriodo')?.value;
+ const ordem=sel?[sel,...comps.filter(c=>c<sel)]:comps;
+ return ordem.map(c=>'Onepage_Comparacao_Regioes_'+c+'.html');
+}
+function renderOnepageSup(){sscRelLoad('sscOp',sscOnepageArquivos(),'Onepage')}
+function renderSpanSup(){sscRelLoad('sscSpanSup','onepage_teste_light.html','Span of Control')}
+function renderSpanRR(){
+ const reg=$('sscSpanRrReg')?.value||perfil.regiao;
+ if(!reg){$('sscSpanRrBox').innerHTML='<div class="ssc-op-empty">Perfil sem regional definida.</div>';return}
+ const t=$('sscSpanRrTitulo');if(t)t.textContent='Span of Control — Regional '+reg;
+ sscRelLoad('sscSpanRr','span_regional_'+sscSlug(reg)+'.html','Span of Control da Regional '+reg);
+}
+function montarPaginasNovasSuperintendencia(){
+ if(!acessoCompleto()||$('view-sup-onepage'))return;
+ addSection('sup-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOp',{eyebrow:'SUPERINTENDÊNCIA · ONEPAGE',titulo:'Informe Executivo',
+  texto:'Onepage gerado pelo script, com os valores e as justificativas mais recentes.'})+'</div>');
+ addSection('sup-speech','Speech','<div class="ssc-sup-page" id="sscSpeechRoot"></div>');
+ addSection('sup-span','Span of Control','<div class="ssc-sup-page">'+sscRelHTML('sscSpanSup',{eyebrow:'SUPERINTENDÊNCIA · SPAN OF CONTROL',titulo:'Estrutura da Superintendência',
+  texto:'Todas as regionais: estrutura, span por regional e por coordenação.'})+'</div>');
+ for(const [v,l] of [['sup-onepage','Onepage'],['sup-speech','Speech'],['sup-span','Span of Control']])sscMoverParaGrupo(v,l,'sscSupSidebarChildren','ssc-sup-child');
+ sscRelPdf('sscOp');sscRelPdf('sscSpanSup');
+}
+function montarSpanRR(){
+ if($('view-rr-span'))return;
+ const regs=acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean);
+ const extra=regs.length>1?'<select id="sscSpanRrReg" class="ssc-op-btn" aria-label="Regional">'+regs.map(r=>'<option>'+escapeHTML(r)+'</option>').join('')+'</select>':'';
+ addSection('rr-span','Span of Control',sscRelHTML('sscSpanRr',{eyebrow:'RR · SPAN OF CONTROL',titulo:'Span of Control da Regional',
+  texto:'Somente os dados da regional, sem comparação com as demais.',extra}));
+ const h=document.querySelector('#view-rr-span .ssc-op-head h2');if(h)h.id='sscSpanRrTitulo';
+ $('sscSpanRrReg')?.addEventListener('change',renderSpanRR);
+ sscRelPdf('sscSpanRr');
+}
+
+// ---------- Speech ----------
+// TODO Copilot: script Python monta, por regional, a tabela (indicador, sentido, meta, realizado do mês
+// e acumulado, variação, situação) + últimos comentários; envia ao Copilot; recebe positivo/atenção por
+// indicador; depois o resumo dos resumos para a Superintendência.
+// TODO Supabase: tabela ssc_speech (competencia, escopo, indicador, positivo, atencao, origem, editado),
+// substituída a cada geração. Por ora o speech fica só na memória da página.
+const SSC_SPEECH={escopo:'Superintendência',itens:[],edit:null};
+function sscSpeechIndicadores(escopo){
+ if(escopo==='Superintendência')return [...new Set(superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD').map(x=>x.indicador))];
+ const rows=window.__SSC_JUST_API?.rows?.()||[];
+ return [...new Set(rows.filter(r=>r['Região']===escopo&&r['Coordenação']==='Gerência'&&!window.__SSC_JUST_API.isSuperintOnly(r['Indicador'])).map(r=>r['Indicador']))];
+}
+function renderSpeech(){
+ const root=$('sscSpeechRoot');if(!root)return;
+ const escopos=['Superintendência',...SSC_REGIONAIS];
+ const inds=sscSpeechIndicadores(SSC_SPEECH.escopo);
+ const item=ind=>SSC_SPEECH.itens.find(x=>x.escopo===SSC_SPEECH.escopo&&x.indicador===ind);
+ const cards=inds.map(ind=>{
+  const it=item(ind),key=SSC_SPEECH.escopo+'¦'+ind,ed=SSC_SPEECH.edit===key;
+  if(ed)return '<div class="ssc-sp-card" style="border-color:rgba(80,235,225,.45)"><h3>'+escapeHTML(ind)+'</h3>'+
+   '<label style="font-size:11px;font-weight:700;color:#5CEADF">Positivo<textarea data-sp="pos">'+escapeHTML(it?.positivo||'')+'</textarea></label>'+
+   '<label style="font-size:11px;font-weight:700;color:#FFC56E">Atenção<textarea data-sp="att">'+escapeHTML(it?.atencao||'')+'</textarea></label>'+
+   '<div class="ssc-sp-foot"><button type="button" class="adm-btn" data-sp-cancel>Cancelar</button><button type="button" class="adm-btn ok" data-sp-save="'+escapeHTML(ind)+'">Salvar</button></div></div>';
+  return '<div class="ssc-sp-card"><h3>'+escapeHTML(ind)+'</h3>'+
+   (it?'<div class="ssc-sp-pos"><b>Positivo · </b>'+escapeHTML(it.positivo||'—')+'</div><div class="ssc-sp-att"><b>Atenção · </b>'+escapeHTML(it.atencao||'—')+'</div>'
+     :'<div class="ssc-cm-empty">Resumo ainda não gerado para este indicador.</div>')+
+   '<div class="ssc-sp-foot"><span>'+(it?(it.editado?'Editado manualmente':'Gerado automaticamente'):'')+'</span><button type="button" class="adm-btn" data-sp-edit="'+escapeHTML(ind)+'">'+(it?'Editar':'Escrever')+'</button></div></div>';
+ }).join('');
+ root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">SUPERINTENDÊNCIA · SPEECH</div><h2>Speech do mês — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+
+  '<p>Resumo por indicador, com pontos positivos e de atenção. Primeiro por regional, depois o resumo da Superintendência. Todo texto é editável.</p></div></div>'+
+  '<div class="ssc-sp-tabs">'+escopos.map(e=>'<button type="button" class="'+(e===SSC_SPEECH.escopo?'on':'')+'" data-sp-tab="'+escapeHTML(e)+'">'+escapeHTML(e)+'</button>').join('')+'</div>'+
+  (inds.length?'<div class="ssc-sp-grid">'+cards+'</div>':'<div class="ssc-op-empty">Sem indicadores para '+escapeHTML(SSC_SPEECH.escopo)+' nesta competência.</div>');
+ if(!root.dataset.bound){root.dataset.bound='1';root.addEventListener('click',e=>{
+  const t=e.target.closest('[data-sp-tab]');if(t){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech();return}
+  const ed=e.target.closest('[data-sp-edit]');if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech();return}
+  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech();return}
+  const sv=e.target.closest('[data-sp-save]');if(!sv)return;
+  const card=sv.closest('.ssc-sp-card'),ind=sv.dataset.spSave;
+  const novo={escopo:SSC_SPEECH.escopo,indicador:ind,positivo:card.querySelector('[data-sp="pos"]').value.trim(),atencao:card.querySelector('[data-sp="att"]').value.trim(),editado:true};
+  SSC_SPEECH.itens=SSC_SPEECH.itens.filter(x=>!(x.escopo===novo.escopo&&x.indicador===ind)).concat(novo); // TODO Supabase: upsert em ssc_speech
+  SSC_SPEECH.edit=null;renderSpeech();
+ });}
+}
+
+// ---------- Comitê ----------
+// TODO Supabase: encaminhamentos em ssc_comite_encaminhamentos (substituídos a cada mês).
+const SSC_COMITE={sel:null,enc:[],seq:0};
+const SSC_BLOCOS=['Segurança','Perdas','Cliente','Qualidade','Produtividade','Orçamento','Leitura','Cobrança'];
+const SSC_SEAT_POS={'Baixada':'left:0%;top:28%','Centro Sul':'right:0%;top:28%','Leste':'left:12%;bottom:0','Oeste':'left:50%;bottom:0;transform:translateX(-50%)','Vale':'right:12%;bottom:0'};
+function renderComite(){
+ const root=$('sscComiteRoot');if(!root)return;
+ const d=window.__SSC_COMITE_DATA?.();
+ if(!d){root.innerHTML='<div class="ssc-op-empty">Carregando…</div>';return}
+ const regs=d.regionais;
+ if(!regs.length){root.innerHTML='<div class="ssc-op-empty">Sem regionais disponíveis.</div>';return}
+ if(!regs.some(r=>r.regiao===SSC_COMITE.sel))SSC_COMITE.sel=regs[0].regiao;
+ const sel=regs.find(r=>r.regiao===SSC_COMITE.sel),idx=regs.indexOf(sel);
+ const tot=regs.reduce((a,r)=>a+r.desvios.length,0),just=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.justificativa).length,0);
+ const nota=v=>Number.isFinite(v)?formatarNota(v):'—';
+ const agenda=regs.map((r,i)=>'<button type="button" data-cm-sel="'+escapeHTML(r.regiao)+'" class="'+(i<idx?'done':i===idx?'on':'')+'"><i></i>'+escapeHTML(r.regiao)+'</button>').join('');
+ const seats=regs.map(r=>{
+  const n=r.desvios.length,j=r.desvios.filter(x=>x.justificativa).length,pct=n?Math.round(j/n*100):100,on=r.regiao===SSC_COMITE.sel,sz=on?112:92,inner=on?96:78;
+  return '<button type="button" class="ssc-cm-seat'+(on?' on':'')+'" style="'+(SSC_SEAT_POS[r.regiao]||'left:40%;bottom:0')+'" data-cm-sel="'+escapeHTML(r.regiao)+'" aria-label="Abrir desvios de '+escapeHTML(r.regiao)+'">'+
+   '<span class="ssc-cm-ring" style="width:'+sz+'px;height:'+sz+'px;background:conic-gradient(#2FD3C6 0 '+pct+'%,#F5AA41 '+pct+'% 100%)"><span class="ssc-cm-core" style="width:'+inner+'px;height:'+inner+'px"><b>'+nota(r.nota)+'</b></span></span>'+
+   '<span class="nm">'+escapeHTML(r.regiao)+'</span><span class="sb" style="'+(on?'':(n-j?'color:#FFC56E':'color:#5CEADF'))+'">'+(on?'EM PAUTA · '+n+' desvios':n+' desvios · '+(n-j)+' pend.')+'</span></button>';
+ }).join('');
+ const items=sel.desvios.map(x=>{
+  const encs=SSC_COMITE.enc.filter(e=>e.regiao===x.regiao&&e.indicador===x.indicador&&e.coordenacao===x.coordenacao);
+  return '<div class="ssc-cm-item'+(x.justificativa?' just':'')+'"><div class="ssc-cm-item-h"><b>'+escapeHTML(x.indicador)+'</b><small>'+escapeHTML(sscShort(x.coordenacao))+' · '+escapeHTML(x.bloco)+'</small><span class="ssc-cm-chip">'+(x.justificativa?'JUSTIFICADO':'PENDENTE')+'</span></div>'+
+   '<div class="ssc-cm-vals"><span>Meta <b>'+escapeHTML(x.meta)+'</b></span><span>Realizado <b class="r">'+escapeHTML(x.realizado)+'</b></span><span>'+escapeHTML(x.avanco)+'</span><span>'+(x.fora?'fora da meta':'')+(x.fora&&x.queda?' · ':'')+(x.queda?'caiu desde a semana anterior':'')+'</span></div>'+
+   (x.justificativa?'<div class="ssc-cm-quote">“'+escapeHTML(x.justificativa)+'”</div>':'')+
+   (encs.length?encs.map(e=>'<div class="ssc-cm-vals"><span>➜ <b>'+escapeHTML(e.texto)+'</b></span><span>'+escapeHTML(e.responsavel||'—')+'</span><span>'+escapeHTML(e.prazo||'')+'</span></div>').join(''):'')+
+   '<div class="ssc-cm-acts">'+(x.justificativa?'':'<span class="ssc-cm-chip" style="background:none;border:1px dashed #F5AA41;color:#FFC56E">Aguardando justificativa no Analítico da regional</span>')+
+   (acessoCompleto()?'<button type="button" data-cm-enc-open>+ Encaminhamento</button>':'')+'</div>'+
+   (acessoCompleto()?'<form class="ssc-cm-enc" hidden data-cm-enc="'+escapeHTML(JSON.stringify({regiao:x.regiao,coordenacao:x.coordenacao,indicador:x.indicador}))+'"><input name="texto" placeholder="Encaminhamento" required><input name="responsavel" placeholder="Responsável"><input name="prazo" type="date"><button type="submit" class="adm-btn ok">Salvar</button></form>':'')+'</div>';
+ }).join('');
+ const heat=regs.map(r=>'<button type="button" class="ssc-cm-heat-row" data-cm-sel="'+escapeHTML(r.regiao)+'"><b style="'+(r.regiao===SSC_COMITE.sel?'color:#FFC56E':'')+'">'+escapeHTML(r.regiao)+'</b>'+
+  SSC_BLOCOS.map(b=>{const n=r.desvios.filter(x=>x.bloco===b).length;return '<span class="h'+Math.min(3,n)+'">'+n+'</span>'}).join('')+'</button>').join('');
+ const ata=SSC_COMITE.enc.map(e=>'<div class="ssc-cm-ata-row"><span><b>'+escapeHTML(e.regiao)+'</b> · '+escapeHTML(e.indicador)+' — '+escapeHTML(e.texto)+'</span><span>'+escapeHTML(e.responsavel||'—')+'</span><span style="color:#FFC56E">'+escapeHTML(e.prazo?e.prazo.split('-').reverse().slice(0,2).join('/'):'—')+'</span>'+(acessoCompleto()?'<button type="button" data-cm-enc-del="'+e.id+'" aria-label="Excluir encaminhamento">✕</button>':'<span></span>')+'</div>').join('');
+ const sem=d.semana?'Semana de '+d.semana.start.slice(8,10)+'/'+d.semana.start.slice(5,7)+' a '+d.semana.end.slice(8,10)+'/'+d.semana.end.slice(5,7)+' · visão mensal':'Nenhuma semana lançada neste mês';
+ root.innerHTML='<div class="ssc-cm-top"><div style="flex:1 1 320px"><div class="ssc-cm-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</div><h1>'+escapeHTML(competenciaLabel(competencia))+'</h1>'+
+  '<div class="ssc-cm-sub">'+tot+' desvios nas regionais · '+just+' justificados · '+(tot-just)+' pendentes · '+escapeHTML(sem)+'</div></div>'+
+  '<div class="ssc-cm-agenda"><div class="ssc-cm-sub">Pauta · <b style="color:#fff">'+(idx+1)+' de '+regs.length+'</b> · '+escapeHTML(sel.regiao)+'</div><div class="ssc-cm-agenda-row" style="grid-template-columns:repeat('+regs.length+',minmax(0,1fr))">'+agenda+'</div></div>'+
+  '<div class="ssc-cm-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present aria-label="Modo apresentação">⛶</button></div></div>'+
+  '<div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>A mesa</strong><span>clique numa regional para abrir os desvios dela · anel verde = parte justificada · número = nota do mês</span></div>'+
+  '<div class="ssc-cm-table"><div class="ssc-cm-oval"><small>DESVIOS DO MÊS</small><b>'+tot+'</b><div style="display:flex;gap:10px"><span style="color:#5CEADF">'+just+' justificados</span><span style="color:#FFC56E">'+(tot-just)+' pendentes</span></div></div>'+
+  '<div class="ssc-cm-head"><span class="ssc-cm-ring" style="width:104px;height:104px;background:conic-gradient(#50EBE1 0 '+(tot?Math.round(just/tot*100):100)+'%,rgba(255,255,255,.12) 0);box-shadow:0 0 28px rgba(80,235,225,.35)"><span class="ssc-cm-core" style="width:88px;height:88px"><b>'+nota(Number(notasMensais.find(x=>x.nivel==='Superintendência'&&x.competencia===competencia)?.score))+'</b></span></span><b style="font-size:13px">Superintendência</b><span style="font-size:10.5px;color:#86A9A4;letter-spacing:.08em">CABECEIRA</span></div>'+
+  seats+'</div></div>'+
+  '<div class="ssc-cm-panel"><div class="ssc-cm-panel-h"><span class="ssc-cm-dot"></span><strong>'+escapeHTML(sel.regiao)+' justifica</strong><span>'+sel.desvios.length+' desvios · '+sel.desvios.filter(x=>x.justificativa).length+' justificados</span></div>'+
+  (items?'<div class="ssc-cm-items">'+items+'</div>':'<div class="ssc-cm-empty">Nenhum desvio desta regional na semana.</div>')+'</div>'+
+  '<div class="ssc-cm-lower"><div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>Mapa de desvios · regional × bloco</strong><span>clique na linha para abrir a regional</span></div><div class="ssc-cm-heat">'+
+  '<div class="ssc-cm-heat-row"><span></span>'+SSC_BLOCOS.map(b=>'<span class="h0" style="background:none">'+b.slice(0,6)+'.</span>').join('')+'</div>'+heat+'</div></div>'+
+  '<div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>Ata · encaminhamentos</strong><button type="button" class="adm-btn ok" data-cm-ata>Exportar ata (PDF)</button></div>'+(ata||'<div class="ssc-cm-empty">Os encaminhamentos registrados nos desvios aparecem aqui.</div>')+'</div></div>'+
+  '<div class="ssc-cm-ata-print"><h2>Ata do Comitê Operacional — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+SSC_COMITE.enc.map(e=>'<p><b>'+escapeHTML(e.regiao)+' · '+escapeHTML(e.indicador)+'</b>: '+escapeHTML(e.texto)+' — '+escapeHTML(e.responsavel||'')+' '+escapeHTML(e.prazo||'')+'</p>').join('')+'</div>';
+ if(!root.dataset.bound){root.dataset.bound='1';
+  root.addEventListener('click',e=>{
+   const s=e.target.closest('[data-cm-sel]');if(s){SSC_COMITE.sel=s.dataset.cmSel;renderComite();return}
+   const st=e.target.closest('[data-cm-step]');if(st){const d2=window.__SSC_COMITE_DATA().regionais,i=d2.findIndex(r=>r.regiao===SSC_COMITE.sel);SSC_COMITE.sel=d2[(i+Number(st.dataset.cmStep)+d2.length)%d2.length].regiao;renderComite();return}
+   const o=e.target.closest('[data-cm-enc-open]');if(o){const f=o.closest('.ssc-cm-item').querySelector('form');if(f)f.hidden=!f.hidden;return}
+   const del=e.target.closest('[data-cm-enc-del]');if(del){SSC_COMITE.enc=SSC_COMITE.enc.filter(x=>String(x.id)!==del.dataset.cmEncDel);renderComite();return}
+   if(e.target.closest('[data-cm-ata]')){document.body.classList.add('ssc-cm-print');const end=()=>document.body.classList.remove('ssc-cm-print');window.addEventListener('afterprint',end,{once:true});window.print();setTimeout(end,1500);return}
+   if(e.target.closest('[data-cm-present]')){const v=$('view-comite');const on=!v.classList.contains('ssc-cm-present');v.classList.toggle('ssc-cm-present',on);try{on?v.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen()}catch(_){}}
+  });
+  root.addEventListener('submit',e=>{
+   const f=e.target.closest('form[data-cm-enc]');if(!f)return;e.preventDefault();
+   const base=JSON.parse(f.dataset.cmEnc),v=Object.fromEntries(new FormData(f).entries());
+   if(!String(v.texto||'').trim())return;
+   SSC_COMITE.enc.push({...base,id:++SSC_COMITE.seq,texto:String(v.texto).trim(),responsavel:String(v.responsavel||'').trim(),prazo:v.prazo||''}); // TODO Supabase
+   renderComite();
+  });
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('view-comite')?.classList.remove('ssc-cm-present')});
+ }
+}
+window.__SSC_ON_JUST_CHANGE=()=>{
+ const a=document.querySelector('.view-section.active')?.id;
+ if(a==='view-comite')renderComite();
+ if(a==='view-superintendencia')renderSuperintendencia();
+};
+
+// ---------- Administração (novo layout; usa as RPCs já existentes) ----------
+const ADM={users:[],filtro:'todos',busca:'',aberto:null};
+const ADM_ROLE_TXT={criador:'Criador',superint:'Superintendência',gerente:'Gerente',coordenador:'Coordenador',pendente:'Pendente'};
+function montarAdministracao(comps){
+ const tl=[...comps].sort().slice(-12);
+ addSection('administracao','Administração',
+  '<div class="adm-hero"><div><div class="adm-eyebrow">ADMINISTRAÇÃO · CRIADOR</div><h1>Acessos e publicação</h1><p>Aprovação de cadastros, perfis, liberação do ranking e limpeza do histórico semanal.</p></div><div class="adm-kpis" id="admKpis"></div></div>'+
+  '<div class="adm-layout"><div class="adm-main">'+
+   '<div class="adm-card pend" id="admPendCard"><h2>Solicitações pendentes</h2><p>Confira os dados do cadastro. <b>Ajustar</b> abre a função, a regional e a coordenação antes de aprovar.</p><div class="adm-pend-grid" id="admPend"></div></div>'+
+   '<div class="adm-card"><div class="adm-tools"><h2 style="margin:0">Usuários</h2><label class="adm-search"><span aria-hidden="true">⌕</span><input id="admBusca" type="search" placeholder="Buscar por nome, e-mail ou regional" aria-label="Buscar usuários"></label>'+
+   '<div class="adm-chips" id="admChips"></div></div><div class="adm-table" id="admTable"></div></div>'+
+  '</div><div class="adm-side">'+
+   '<div class="adm-card"><h2>Liberação do ranking</h2><p>Gerentes e coordenadores veem o ranking só até o mês liberado. A liberação não altera a base.</p>'+
+   '<div class="adm-timeline" id="admTimeline">'+tl.map(c=>'<div class="adm-tl" data-comp="'+escapeHTML(c)+'"><i>'+(c<=liberado?'✓':'')+'</i><small>'+escapeHTML(competenciaLabel(c).slice(0,3)+'/'+c.slice(2,4))+'</small></div>').join('')+'</div>'+
+   '<select class="adm-select" id="su-release" aria-label="Competência a liberar">'+comps.map(c=>'<option value="'+escapeHTML(c)+'">'+escapeHTML(competenciaLabel(c))+'</option>').join('')+'</select>'+
+   '<button type="button" class="adm-btn main" id="su-release-btn">Liberar ranking até a competência</button><p class="adm-status" id="su-release-status"></p></div>'+
+   '<div class="adm-card danger"><h2>Limpeza do histórico semanal</h2><p>Só depois do ranking divulgado e da carga da competência seguinte. Não há backup automático.</p>'+
+   '<select class="adm-select" id="su-clean" aria-label="Competência a limpar">'+comps.map(c=>'<option value="'+escapeHTML(c)+'">'+escapeHTML(competenciaLabel(c))+'</option>').join('')+'</select>'+
+   '<button type="button" class="adm-btn del" id="su-clean-btn">Excluir semanas da competência</button><p class="adm-status" id="su-clean-status"></p></div>'+
+   // TODO Supabase: limpeza mensal automática (manter só mês atual e anterior) via RPC admin_limpar_competencia.
+  '</div></div>');
+ $('su-release').value=liberado;admTimelineSync();
+ $('su-release-btn').addEventListener('click',liberarRanking);
+ $('su-clean-btn').addEventListener('click',limparSemanas);
+ $('admBusca').addEventListener('input',e=>{ADM.busca=e.target.value;admRenderUsuarios()});
+ $('admChips').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(!c)return;ADM.filtro=c.dataset.f;admRenderUsuarios()});
+ listarUsuarios().catch(err);
+}
+function admTimelineSync(){document.querySelectorAll('#admTimeline .adm-tl').forEach(el=>{const ok=el.dataset.comp<=liberado;el.classList.toggle('ok',ok);el.querySelector('i').textContent=ok?'✓':''})}
+function admEditor(u){
+ const role=u.aprovado?u.perfil:(u.solicitacao_perfil||'pendente'),reg=u.aprovado?u.regiao:u.solicitacao_regiao,coord=u.aprovado?u.coordenacao:u.solicitacao_coordenacao;
+ return '<div class="adm-edit" data-uid="'+escapeHTML(u.usuario_id)+'"><label>Função<select class="adm-f-role">'+selectOpts(['pendente','criador','superint','gerente','coordenador'],role)+'</select></label>'+
+  '<label class="adm-f-reg-wrap">Regional<select class="adm-f-reg">'+selectOpts(REGIONAIS,reg)+'</select></label>'+
+  '<label class="adm-f-coord-wrap">Coordenação<select class="adm-f-coord" data-coord="'+escapeHTML(coord||'')+'"></select></label>'+
+  '<button type="button" class="adm-btn ok" data-adm-save>Salvar / aprovar</button>'+
+  (u.usuario_id===perfil.usuario_id?'':'<button type="button" class="adm-btn no" data-adm-del>Excluir conta</button>')+'<span class="adm-status"></span></div>';
+}
+function admConfigEditor(box){
+ const role=box.querySelector('.adm-f-role'),reg=box.querySelector('.adm-f-reg'),co=box.querySelector('.adm-f-coord');
+ box.querySelector('.adm-f-reg-wrap').hidden=!['gerente','coordenador'].includes(role.value);
+ box.querySelector('.adm-f-coord-wrap').hidden=role.value!=='coordenador';
+ const items=coordsDaRegional(reg.value),chosen=items.includes(co.value)?co.value:co.dataset.coord;
+ co.innerHTML=selectOpts(items,chosen);
+}
+async function admSalvar(u,t,reg,co,status){
+ if(t==='gerente'&&!reg||t==='coordenador'&&(!reg||!co)){status.textContent='Selecione regional e coordenação';return}
+ if(u.usuario_id===perfil.usuario_id&&t!=='criador'){status.textContent='Não é possível remover seu próprio acesso de criador';return}
+ status.textContent='Salvando…';
+ const {error}=await db.rpc('admin_aprovar',{p_usuario:u.usuario_id,p_perfil:t,p_regiao:['gerente','coordenador'].includes(t)?reg:null,p_coordenacao:t==='coordenador'?co:null,p_aprovado:t!=='pendente'});
+ if(error){status.textContent=error.message;return}
+ ADM.aberto=null;await listarUsuarios();
+}
+function admRenderUsuarios(){
+ const users=ADM.users,pend=users.filter(u=>!u.aprovado),ok=users.filter(u=>u.aprovado);
+ const cnt=r=>ok.filter(u=>u.perfil===r).length;
+ $('admKpis').innerHTML=[['USUÁRIOS',ok.length],['PENDENTES',pend.length,pend.length?'warn':''],['GERENTES',cnt('gerente')],['COORDENADORES',cnt('coordenador')]]
+  .map(k=>'<div class="adm-kpi '+(k[2]||'')+'"><small>'+k[0]+'</small><b>'+k[1]+'</b></div>').join('');
+ $('admPendCard').hidden=!pend.length;
+ $('admPend').innerHTML=pend.map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person"><span class="adm-av">'+escapeHTML(sscIniciais(u.nome||u.email))+'</span><div><b>'+escapeHTML(u.nome||u.email)+'</b><small>'+escapeHTML(u.email)+'</small></div></div>'+
+  '<div class="adm-req">Pediu: <b>'+escapeHTML(ADM_ROLE_TXT[u.solicitacao_perfil]||u.solicitacao_perfil||'perfil não informado')+'</b>'+(u.solicitacao_regiao?' · '+escapeHTML(u.solicitacao_regiao):'')+(u.solicitacao_coordenacao?' · '+escapeHTML(sscShort(u.solicitacao_coordenacao)):'')+'</div>'+
+  (ADM.aberto===u.usuario_id?admEditor(u):'<div class="adm-btns"><button type="button" class="adm-btn ok" data-adm-ok>Aprovar</button><button type="button" class="adm-btn" data-adm-adj>Ajustar</button><button type="button" class="adm-btn no" data-adm-del>Recusar</button></div><span class="adm-status"></span>')+'</div>').join('');
+ const roles=['todos','criador','superint','gerente','coordenador'];
+ $('admChips').innerHTML=roles.map(r=>'<button type="button" class="adm-chip'+(ADM.filtro===r?' on':'')+'" data-f="'+r+'">'+(r==='todos'?'Todos ('+ok.length+')':escapeHTML(ADM_ROLE_TXT[r])+' ('+cnt(r)+')')+'</button>').join('');
+ const q=supNormalize(ADM.busca);
+ const list=ok.filter(u=>(ADM.filtro==='todos'||u.perfil===ADM.filtro)&&(!q||supNormalize([u.nome,u.email,u.regiao,u.coordenacao].join(' ')).includes(q)));
+ $('admTable').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span></span></div>'+
+  (list.map(u=>'<div class="adm-row" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person"><span class="adm-av">'+escapeHTML(sscIniciais(u.nome||u.email))+'</span><div><b>'+escapeHTML(u.nome||u.email)+'</b><small>'+escapeHTML(u.email)+'</small></div></div>'+
+   '<span><i class="adm-role '+escapeHTML(u.perfil)+'" style="font-style:normal">'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</i></span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao?sscShort(u.coordenacao):'—')+'</span>'+
+   '<span><button type="button" class="adm-btn" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Editar')+'</button></span>'+(ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<div class="adm-row"><span>Nenhum usuário encontrado.</span></div>');
+ document.querySelectorAll('#view-administracao .adm-edit').forEach(admConfigEditor);
+}
+async function listarUsuarios(){
+ ADM.users=await getAll('perfis');
+ ADM.users.sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
+ admRenderUsuarios();
+ const root=$('view-administracao');
+ if(root.dataset.bound)return;root.dataset.bound='1';
+ root.addEventListener('change',e=>{const ed=e.target.closest('.adm-edit');if(ed&&e.target.matches('select'))admConfigEditor(ed)});
+ root.addEventListener('click',async e=>{
+  const host=e.target.closest('[data-uid]');if(!host||!e.target.closest('button'))return;
+  const u=ADM.users.find(x=>x.usuario_id===host.dataset.uid);if(!u)return;
+  const status=(e.target.closest('.adm-edit')||host).querySelector('.adm-status')||{textContent:''};
+  if(e.target.closest('[data-adm-adj]')){ADM.aberto=ADM.aberto===u.usuario_id?null:u.usuario_id;admRenderUsuarios();return}
+  if(e.target.closest('[data-adm-ok]')){await admSalvar(u,u.solicitacao_perfil||'pendente',u.solicitacao_regiao,u.solicitacao_coordenacao,status);return}
+  if(e.target.closest('[data-adm-save]')){const ed=e.target.closest('.adm-edit');await admSalvar(u,ed.querySelector('.adm-f-role').value,ed.querySelector('.adm-f-reg').value,ed.querySelector('.adm-f-coord').value,status);return}
+  if(e.target.closest('[data-adm-del]')){
+   if(u.usuario_id===perfil.usuario_id)return;
+   if(!confirm((u.aprovado?'Excluir definitivamente a conta ':'Recusar e excluir o cadastro de ')+u.email+'? Esta operação remove o cadastro e o acesso.'))return;
+   status.textContent='Excluindo…';
+   const {error}=await db.rpc('admin_excluir_usuario',{p_usuario:u.usuario_id});
+   if(error){status.textContent=error.message;return}
+   ADM.aberto=null;await listarUsuarios();
+  }
+ });
+}
+
+// ---------- Cards da Superintendência: atingimento e justificativas ----------
+// Justificativas vêm dos comentários das variáveis regionais ligadas (SUPER_LINKS).
+function sscSupJustificativas(o,mapping,comp){
+ const api=window.__SSC_JUST_API;if(!api)return '—';
+ if(mapping.link){
+  const alvo=mapping.bad?.length?mapping.bad:mapping.ranked;
+  const itens=alvo.slice(0,2).map(x=>{
+   const j=api.latestAny(x.reg,x.coord,x.indicador);
+   return '<p><span class="src">'+escapeHTML(x.reg)+' · '+escapeHTML(sscShort(x.coord))+' · '+escapeHTML(x.indicador)+'</span>'+(j?escapeHTML(j.justificativa):'<span class="pend">Sem justificativa da regional</span>')+'</p>';
+  }).join('');
+  const resto=alvo.length>2?'<span class="src">+'+(alvo.length-2)+' variáveis no Diagnóstico</span>':'';
+  return '<div class="ssc-sup-just">'+(itens?itens+resto:'<span class="src">Sem desvio nas variáveis regionais ligadas.</span>')+'</div>';
+ }
+ return '<div class="ssc-sup-just"><span class="src">Sem variável regional ligada a este indicador.</span></div>';
+}
+
 function montarSecoes(comps){
   montarSuperintendencia(comps);
+  montarPaginasNovasSuperintendencia();
+  montarSpanRR();
   montarMenuRRComite();
   if($('view-administracao'))return;
-  if(perfil.perfil==='criador')addSection('administracao','Administração',`<h2>Administração de acessos</h2><div id="su-users"></div><hr><h2>Liberação do ranking</h2><p class="su-muted">A liberação não altera a base nem exige nova execução do CMD.</p><div class="su-controls"><select id="su-release">${comps.map(c=>`<option value="${c}">${c}</option>`).join('')}</select><button class="su-btn" id="su-release-btn">Liberar competência</button></div><p id="su-release-status"></p><hr><h2>Limpeza do histórico semanal</h2><p class="su-muted">Disponível somente após o ranking divulgado e a carga da competência seguinte.</p><div class="su-controls"><select id="su-clean">${comps.map(c=>`<option value="${c}">${c}</option>`).join('')}</select><button class="su-btn" id="su-clean-btn">Excluir semanas da competência selecionada</button></div><p id="su-clean-status"></p>`);
-  if(perfil.perfil==='criador'){
-    $('su-release').value=liberado;
-    $('su-release-btn').addEventListener('click',liberarRanking);
-    $('su-clean-btn').addEventListener('click',limparSemanas);
-    listarUsuarios().catch(err);
-  }
+  if(perfil.perfil==='criador')montarAdministracao(comps);
 }
 function populate(id,values,keep){
   const el=$(id);if(!el)return;
@@ -584,63 +910,12 @@ const REGIONAIS=['Baixada','Centro Sul','Leste','Oeste','Vale'];
 const COORDENACOES=['Varejo','Projetos Especiais e Grandes Clientes','Leitura','Construção'];
 const coordsDaRegional=r=>COORDENACOES.filter(c=>(r==='Baixada'||c!=='Construção')&&(r!=='Vale'||['Varejo','Leitura'].includes(c)));
 const selectOpts=(items,selected)=>'<option value="">Selecione</option>'+items.map(v=>'<option value="'+escapeHTML(v)+'" '+(v===selected?'selected':'')+'>'+escapeHTML(v)+'</option>').join('');
-async function listarUsuarios(){
-  const users=await getAll('perfis');
-  users.sort((a,b)=>Number(a.aprovado)-Number(b.aprovado)||a.email.localeCompare(b.email));
-  const container=$('su-users');container.innerHTML='';
-  for(const u of users){
-    const row=document.createElement('div');
-    row.style='padding:14px;margin:9px 0;border:1px solid #dce9e5;border-radius:10px;background:#fff';
-    const roleValue=u.aprovado?u.perfil:(u.solicitacao_perfil||'pendente');
-    const regionValue=u.aprovado?u.regiao:u.solicitacao_regiao;
-    const coordValue=u.aprovado?u.coordenacao:u.solicitacao_coordenacao;
-    row.innerHTML='<b>'+escapeHTML(u.nome||u.email)+'</b> · '+escapeHTML(u.email)+
-      '<div class="su-muted">'+(u.aprovado?'Aprovado: '+escapeHTML(u.perfil):'Aguardando: '+escapeHTML(u.solicitacao_perfil||'perfil não informado'))+'</div>'+
-      '<div class="su-controls" style="margin:10px 0"><label>Função <select class="adm-role">'+selectOpts(['pendente','criador','superint','gerente','coordenador'],roleValue)+'</select></label>'+
-      '<label class="adm-reg-wrap">Regional <select class="adm-reg">'+selectOpts(REGIONAIS,regionValue)+'</select></label>'+
-      '<label class="adm-coord-wrap">Coordenação <select class="adm-coord"></select></label></div>'+
-      '<div class="su-controls"><button type="button" class="su-btn adm-save">Salvar / Aprovar</button>'+
-      '<button type="button" class="su-btn adm-delete" style="background:#ad3030">Excluir conta</button></div>'+
-      '<p class="su-muted adm-status" aria-live="polite"></p>';
-    container.appendChild(row);
-    const role=row.querySelector('.adm-role'),reg=row.querySelector('.adm-reg'),co=row.querySelector('.adm-coord');
-    const status=row.querySelector('.adm-status');
-    const configure=()=>{
-      row.querySelector('.adm-reg-wrap').hidden=!['gerente','coordenador'].includes(role.value);
-      row.querySelector('.adm-coord-wrap').hidden=role.value!=='coordenador';
-      const items=coordsDaRegional(reg.value);
-      const chosen=items.includes(co.value)?co.value:coordValue;
-      co.innerHTML=selectOpts(items,chosen);
-    };
-    role.addEventListener('change',configure);reg.addEventListener('change',configure);configure();
-    const self=u.usuario_id===perfil.usuario_id;
-    row.querySelector('.adm-delete').disabled=self;
-    row.querySelector('.adm-delete').title=self?'Não pode excluir a própria conta':'Excluir permanentemente';
-    row.querySelector('.adm-save').addEventListener('click',async()=>{
-      const t=role.value;
-      if(t==='gerente'&&!reg.value||t==='coordenador'&&(!reg.value||!co.value)){status.textContent='Selecione regional e coordenação';return}
-      if(self&&t!=='criador'){status.textContent='Não é possível remover seu próprio acesso de criador';return}
-      status.textContent='Salvando...';
-      const {error}=await db.rpc('admin_aprovar',{p_usuario:u.usuario_id,p_perfil:t,p_regiao:['gerente','coordenador'].includes(t)?reg.value:null,p_coordenacao:t==='coordenador'?co.value:null,p_aprovado:t!=='pendente'});
-      if(error){status.textContent=error.message;return}
-      await listarUsuarios();
-    });
-    row.querySelector('.adm-delete').addEventListener('click',async()=>{
-      if(self)return;
-      if(!confirm('Excluir definitivamente a conta '+u.email+'? Esta operação removerá o cadastro e o acesso.'))return;
-      status.textContent='Excluindo...';
-      const {error}=await db.rpc('admin_excluir_usuario',{p_usuario:u.usuario_id});
-      if(error){status.textContent=error.message;return}
-      await listarUsuarios();
-    });
-  }
-}
 async function liberarRanking(){
   const comp=$('su-release').value;
   if(!confirm(`Liberar o ranking geral até ${comp} para todos os perfis autorizados?`))return;
   const {error}=await db.rpc('admin_liberar_ranking',{p_competencia:comp});
   $('su-release-status').textContent=error?error.message:`Liberado até ${comp}.`;
-  if(!error){liberado=comp;configurarMesComparacao();await mostrarRankingAutorizado();renderRanking();}
+  if(!error){liberado=comp;admTimelineSync();configurarMesComparacao();await mostrarRankingAutorizado();renderRanking();}
 }
 async function limparSemanas(){
   const comp=$('su-clean').value;
@@ -722,8 +997,7 @@ $('su-reset-form').addEventListener('submit',async e=>{
  const pass=$('su-reset-pass').value;
  if(pass.length<8){msg.textContent='A senha deve ter pelo menos 8 caracteres.';return}
  const button=e.currentTarget.querySelector('[type=submit]');
- button.disabled=true;
- try{
+ button.disabled=true; try{
   const {error}=await db.auth.updateUser({password:pass});
   if(error)throw error;
   msg.textContent='Senha atualizada com sucesso. Entre novamente com a nova senha.';
