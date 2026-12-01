@@ -48,9 +48,11 @@ export function mountDecemberPages({db,perfil,navegar,getCompetencia}){
  }
  async function comite(root){
   const c=getCompetencia();
+  const [yy,mm]=c.split('-').map(Number),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const periodo=meses[mm-1]+'/'+yy;
   const [data,notes,actions,marks]=await Promise.all([
    db.from('indicadores_mensais').select('regiao,coordenacao,indicador,dados').eq('competencia',c).neq('regiao','Superintendência').limit(2500),
-   db.from('superintendencia_justificativas').select('regiao,coordenacao,indicador,justificativa,atualizado_em').eq('periodo',c).eq('apagado',false).limit(2500),
+   db.from('superintendencia_justificativas').select('id,regiao,coordenacao,indicador,justificativa,atualizado_em').in('periodo',[c,periodo]).eq('visao','acumulado').eq('apagado',false).limit(2500),
    db.from('ssc_comite_encaminhamentos').select('*').eq('competencia',c).limit(1500),
    db.from('notas_mensais').select('regiao,score').eq('nivel','Gerência').eq('competencia',c)
   ]);
@@ -60,10 +62,10 @@ export function mountDecemberPages({db,perfil,navegar,getCompetencia}){
   const idx=regs.indexOf(region),rows=deviations.filter(x=>x.regiao===region),entries=(actions.data||[]).filter(x=>x.regiao===region);
   root.innerHTML=box('Comitê Operacional · '+c,'Pauta '+(idx+1)+' de 5 · '+deviations.length+' indicadores com atenção')+
     '<div class="ssc-dec-nav"><button data-step="-1">← Anterior</button><button data-step="1">Próxima regional →</button><button data-full>Tela cheia</button></div>'+
-    '<div class="ssc-dec-tabs">'+regs.map(r=>'<button data-reg="'+esc(r)+'" class="'+(r===region?'on':'')+'">'+esc(r)+'<small>'+deviations.filter(x=>x.regiao===r).length+' desvios · Nota '+(marks.data||[]).find(x=>x.regiao===r)?.score+'</small></button>').join('')+'</div>'+
+    '<div class="ssc-dec-tabs">'+regs.map(r=>'<button data-reg="'+esc(r)+'" class="'+(r===region?'on':'')+'">'+esc(r)+'<small>'+deviations.filter(x=>x.regiao===r).length+' desvios · Nota '+esc((marks.data||[]).find(x=>x.regiao===r)?.score??'—')+'</small></button>').join('')+'</div>'+
     '<div class="ssc-dec-two"><article class="ssc-dec-card"><h3>'+esc(region)+' · desvios</h3>'+rows.map(x=>
      '<div class="ssc-dec-line"><strong>'+esc(x.indicador)+'</strong><small>'+esc(x.coordenacao)+' · Meta '+esc(x.dados.Planejado)+' · Realizado '+esc(x.dados.Realizado)+'</small><p>'+esc(cache.get(x.regiao+'|'+x.coordenacao+'|'+x.indicador)||'Justificativa pendente')+'</p>'+
-     '<button data-add="'+esc(x.indicador)+'" data-coord="'+esc(x.coordenacao)+'">+ Encaminhamento</button></div>').join('')+'</article>'+
+     '<button data-just="'+esc(x.indicador)+'" data-coord="'+esc(x.coordenacao)+'">Justificar</button> <button data-add="'+esc(x.indicador)+'" data-coord="'+esc(x.coordenacao)+'">+ Encaminhamento</button></div>').join('')+'</article>'+
     '<article class="ssc-dec-card"><h3>Ata e encaminhamentos</h3>'+entries.map(x=>
      '<div class="ssc-dec-line"><strong>'+esc(x.indicador)+'</strong><p>'+esc(x.texto)+'</p><small>'+esc(x.responsavel)+' · '+esc(x.prazo||'Sem prazo')+'</small><button data-delete="'+esc(x.id)+'">Excluir</button></div>').join('')+
     '<button data-print>Exportar ata (PDF)</button></article></div>'+
@@ -72,6 +74,15 @@ export function mountDecemberPages({db,perfil,navegar,getCompetencia}){
   root.querySelectorAll('[data-step]').forEach(x=>x.addEventListener('click',()=>{region=regs[(idx+Number(x.dataset.step)+5)%5];comite(root).catch(console.error)}));
   root.querySelector('[data-full]').addEventListener('click',()=>root.closest('section').requestFullscreen?.().catch(()=>{}));
   root.querySelector('[data-print]').addEventListener('click',()=>window.print());
+  root.querySelectorAll('[data-just]').forEach(x=>x.addEventListener('click',async()=>{
+   const record=(notes.data||[]).find(y=>y.regiao===region&&y.coordenacao===x.dataset.coord&&y.indicador===x.dataset.just);
+   const value=prompt('Justificativa acumulada (30 a 350 caracteres):',record?.justificativa||'');
+   if(value===null)return;
+   const txt=value.trim();if(txt.length<30||txt.length>350){alert('A justificativa deve ter entre 30 e 350 caracteres.');return}
+   const payload={periodo,semana_inicio:null,semana_fim:null,regiao:region,coordenacao:x.dataset.coord,indicador:x.dataset.just,justificativa:txt,visao:'acumulado',data_atualizacao:new Date().toISOString(),atualizado_em:new Date().toISOString(),autor_nome:perfil.nome||perfil.email,apagado:false};
+   const req=record?.id?db.from('superintendencia_justificativas').update(payload).eq('id',record.id):db.from('superintendencia_justificativas').insert(payload);
+   const {error}=await req;if(error){alert('Falha ao salvar justificativa: '+error.message);return}comite(root).catch(console.error);
+  }));
   root.querySelectorAll('[data-add]').forEach(x=>x.addEventListener('click',async()=>{
    const value=prompt('Encaminhamento para '+x.dataset.add);if(!value?.trim())return;
    const owner=prompt('Responsável (opcional)')||'';
