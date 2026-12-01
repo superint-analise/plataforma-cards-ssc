@@ -89,6 +89,22 @@ export function mountDecemberPages({db,perfil,navegar,getCompetencia}){
   root.innerHTML=box(title,'Abra o HTML gerado pelo script local. Nenhum arquivo é publicado no GitHub.')+
     (kind==='rr'&&full?'<select id="sscDecReg">'+regs.map(x=>'<option '+(x===spanRegion?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':'')+
     '<label class="ssc-dec-file">Abrir arquivo<input type="file" accept=".html,.htm,text/html" id="sscDecFile" hidden></label> <button id="sscDecPrint" disabled>Exportar PDF</button><div id="sscDecPreview">Nenhum arquivo selecionado</div>';
+  // Carregamento direto do Storage privado; o Supabase valida a permissão por RLS.
+  const slugByReg={'Baixada':'baixada','Centro Sul':'centro-sul','Leste':'leste','Oeste':'oeste','Vale':'vale'};
+  const targetPath=kind==='rr'
+   ?'span/regionais/'+slugByReg[spanRegion]+'/'+getCompetencia()+'/span_regional_'+spanRegion.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')+'.html'
+   :kind==='onepage'?'onepage/superintendencia/'+getCompetencia()+'/onepage_teste_light.html'
+   :'span/superintendencia/'+getCompetencia()+'/onepage_teste_light.html';
+  const {data:online,error:storageError}=await db.storage.from('ssc-documentos-gerenciais').createSignedUrl(targetPath,300);
+  if(online?.signedUrl){
+   const preview=root.querySelector('#sscDecPreview');
+   const frame=document.createElement('iframe');frame.className='ssc-dec-frame';frame.title=title;
+   frame.src=online.signedUrl;frame.setAttribute('sandbox','allow-same-origin allow-modals');
+   preview.replaceChildren(frame);
+   root.querySelector('#sscDecPrint').disabled=false;
+  }else if(storageError){
+   root.querySelector('#sscDecPreview').textContent='Arquivo ainda não publicado para esta competência/regional. Use Abrir arquivo até a primeira publicação.';
+  }
   root.querySelector('#sscDecReg')?.addEventListener('change',e=>{spanRegion=e.target.value;viewer(root,kind)});
   root.querySelector('#sscDecFile').addEventListener('change',async e=>{
    const file=e.target.files?.[0];if(!file)return;
