@@ -997,8 +997,7 @@ tbody td:nth-child(2){
 }
 
 .evolution-grid{
-  display:grid;
-  grid-template-columns:1fr;
+  display:grid;  grid-template-columns:1fr;
   gap:14px;
 }
 
@@ -1997,8 +1996,7 @@ thead th{letter-spacing:.03em}
 /* ---- Comparação: resumo ---- */
 .exec-summary.v41-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:none;margin-left:0;margin-bottom:12px}
 .v41-kpi{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(16,48,44,.04)}
-.v41-kpi small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.v41-kpi b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.v41-kpi small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.v41-kpi b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
 .v41-kpi b i{font-style:normal;font-size:12px;color:var(--muted);font-weight:600}
 .v41-sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .v41-sw.ok{background:#009B91}.v41-sw.part{background:#E9A33A}.v41-sw.bad{background:#F5AA41}
@@ -2238,8 +2236,8 @@ body.auth-ok .su-toolbar{display:flex}
 [hidden]{display:none!important}
 
 /* SSC: justificativas fora do escopo atual — preservar pontuação v43. */
-.table-just-cell,.table-just-toolbar,.exec-block-just-link,.exec-justifications,
-.exec-modal-bg,#execJustModalBg,.table-just-action,.toggle-just-management{display:none!important}
+/* dez/2026: justificativas reativadas (modal), botões antigos seguem ocultos. */
+.table-just-cell,.table-just-toolbar,.table-just-action,.toggle-just-management{display:none!important}
 
 /* SSC: manter o menu expandido sobre os gráficos, sem recortes. */
 #view-evolution .page-head{overflow:visible!important;z-index:20!important}
@@ -2716,23 +2714,7 @@ body:not(.auth-ok) .auth-screen #su-msg{color:#ffdc9d!important;font-weight:700}
 @media(max-width:550px){#sscComparisonVisual .exec-summary{grid-template-columns:1fr}}
 
 
-/* v52: Administração de Acessos — contraste isolado, sem alterar outras páginas. */
-#view-administracao{color:#203c38!important}
-#view-administracao h2,#view-administracao h3{color:#064e48!important;font-weight:850}
-#view-administracao>h2{margin:18px 0 12px}
-#view-administracao p,#view-administracao label,
-#view-administracao .su-muted,#view-administracao #su-release-status,
-#view-administracao #su-clean-status{color:#36534e!important}
-#view-administracao #su-users>div{background:#fff!important;color:#203c38!important;border-color:#c8ded9!important;box-shadow:0 4px 16px rgba(0,70,60,.08)}
-#view-administracao #su-users b{color:#063f3a!important}
-#view-administracao select,#view-administracao input{background:#fff!important;color:#173c37!important;border:1px solid #9bbfb7!important}
-#view-administracao select:focus-visible,#view-administracao input:focus-visible{outline:2px solid #009b91;outline-offset:2px}
-#view-administracao .su-controls label{color:#174941!important;font-weight:800}
-#view-administracao .su-controls .su-btn{color:#fff!important}
-#view-administracao .su-btn:not(.adm-delete){background:#006f66!important;color:#fff!important}
-#view-administracao .su-btn.adm-delete{background:#ad3030!important;color:#fff!important}
-#view-administracao .adm-status,#view-administracao .su-muted.adm-status{color:#375d56!important}
-
+/* v52 (Administração em tema claro) substituído pelo bloco dez/2026 no fim do CSS. */
 
 /* SSC v53 — rankings compartilhados somente até competência liberada */
 #view-general .ranking-section.ssc-historical-mode{display:block!important}
@@ -3013,8 +2995,7 @@ body.v50-dark .ssc-comp-zero-target{border-color:#50ebe1}
 @media(max-width:520px){.ssc-comp-zero-axis{grid-template-columns:54px minmax(0,1fr) 75px;gap:4px;margin-left:0}}
 
 /* Ícones vetoriais de eficiência nas tabelas — legíveis em desktop e mobile */
-.eff.ssc-eff-icon{display:inline-grid;place-items:center;width:25px;height:25px;vertical-align:middle;border-radius:8px;box-sizing:border-box;border:1px solid;box-shadow:inset 0 1px 0 rgba(255,255,255,.55);background:transparent}
-.eff.ssc-eff-icon svg{width:17px;height:17px;display:block}
+.eff.ssc-eff-icon{display:inline-grid;place-items:center;width:25px;height:25px;vertical-align:middle;border-radius:8px;box-sizing:border-box;border:1px solid;box-shadow:inset 0 1px 0 rgba(255,255,255,.55);background:transparent}.eff.ssc-eff-icon svg{width:17px;height:17px;display:block}
 .eff.ssc-eff-icon.ok{color:#087F66;background:#E0F5ED;border-color:#92DCC5}
 .eff.ssc-eff-icon.warn{color:#A66B0A;background:#FFF1CE;border-color:#E7CD88}
 .eff.ssc-eff-icon.bad{color:#BC3945;background:#FBE6E8;border-color:#EAB1B7}
@@ -3179,8 +3160,249 @@ body.ssc-chart-modal-open{overflow:hidden}
 #view-superintendencia .ssc-sup-kpi strong{color:var(--v-ink,#173d39);opacity:1}
 @media(max-width:980px){#view-superintendencia .ssc-sup-lower-grid{grid-template-columns:1fr}}
 @media(max-width:800px){.sidebar .ssc-rr-sidebar-group,.sidebar .ssc-committee-sidebar-group{flex:1 0 84px;min-width:84px;max-width:112px;position:static}.sidebar .ssc-rr-sidebar-group .cal-sidebar-children{position:fixed;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:710;display:grid;grid-template-columns:1fr;padding:12px;background:#06483f;border-radius:12px}}
+/* Tela cheia dos gráficos: ocupar a tela inteira, não só a faixa superior */
+#view-evolution .chart-box:fullscreen,#view-evolution .chart-box.ssc-chart-fullscreen-fallback,
+#view-comparison .exec-indicator.v41-ind:fullscreen,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;overflow:hidden!important;padding:56px max(26px,3vw) 24px!important}
+#view-evolution .chart-box:fullscreen>*,#view-evolution .chart-box.ssc-chart-fullscreen-fallback>*{flex-shrink:0}
+#view-evolution .chart-box:fullscreen .v41-lc svg,#view-evolution .chart-box.ssc-chart-fullscreen-fallback .v41-lc svg{width:100%!important;height:auto!important;max-height:none!important}
+#view-evolution .chart-box:fullscreen .chart-title,#view-evolution .chart-box.ssc-chart-fullscreen-fallback .chart-title{font-size:20px!important}
+#view-evolution .chart-box:fullscreen .chart-legend,#view-evolution .chart-box.ssc-chart-fullscreen-fallback .chart-legend{font-size:14px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .v41-ind-title,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .v41-ind-title{font-size:20px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen>.ssc-comp-zero,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback>.ssc-comp-zero,
+#view-comparison .exec-indicator.v41-ind:fullscreen>.v41-dev,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback>.v41-dev,
+#view-comparison .exec-indicator.v41-ind:fullscreen>.v41-irl,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback>.v41-irl{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;justify-content:space-evenly!important;min-height:0!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-row,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-row{grid-template-columns:140px minmax(0,1fr) 190px!important;min-height:64px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-axis,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-axis{grid-template-columns:140px minmax(0,1fr) 190px!important;font-size:13px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-track,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-track{height:30px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-reg,#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-label b,
+#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-reg,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-label b{font-size:16px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .ssc-comp-zero-label small,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .ssc-comp-zero-label small{font-size:12px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .v41-dev-row,#view-comparison .exec-indicator.v41-ind:fullscreen .v41-irl-row,
+#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .v41-dev-row,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .v41-irl-row{height:auto!important;min-height:64px!important;grid-template-columns:140px minmax(0,1fr) 190px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .v41-dev-reg,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .v41-dev-reg{font-size:16px!important}
+#view-comparison .exec-indicator.v41-ind:fullscreen .v41-dev-track,#view-comparison .exec-indicator.v41-ind.ssc-chart-fullscreen-fallback .v41-dev-track{height:28px!important}
+/* Sem a API de tela cheia (modo alternativo, position:fixed): filtros dos cartões ancestrais prendiam o painel dentro do cartão */
+body.ssc-chart-modal-open .card,body.ssc-chart-modal-open .chart-box,body.ssc-chart-modal-open .exec-block,body.ssc-chart-modal-open .chart-section{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important}
+
+/* ==========================================================
+   SSC dez/2026 — Analítico, justificativas, Superintendência,
+   Onepage, Speech, Comitê e Administração (tema escuro fixo)
+   ========================================================== */
+/* ---- Analítico ---- */
+.ssc-an-bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:4px 0 14px;padding:12px 15px;border-radius:12px;background:rgba(9,42,39,.72);border:1px solid rgba(80,235,225,.16)}
+.ssc-an-seg{display:inline-flex;border:1px solid rgba(80,235,225,.35);border-radius:10px;overflow:hidden}
+.ssc-an-seg button{border:0;background:transparent;color:#BFD9D5;font-weight:700;font-size:13px;padding:9px 16px;cursor:pointer}
+.ssc-an-seg button.on{background:#50EBE1;color:#06302C;font-weight:800}
+.ssc-an-weeks{display:flex;flex-wrap:wrap;gap:7px}
+.ssc-an-week{border:1px solid rgba(80,235,225,.3);background:rgba(47,211,198,.10);color:#5CEADF;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.ssc-an-week.latest{border-color:#F5AA41;color:#FFC56E;background:rgba(245,170,65,.12)}
+.ssc-an-week.on{background:#50EBE1;color:#06302C;border-color:#50EBE1}
+.ssc-an-week.on.latest{background:#F5AA41;color:#3A2400;border-color:#F5AA41}
+.ssc-an-week.off{border-style:dashed;border-color:rgba(255,255,255,.22);color:#86A9A4;background:transparent;cursor:default}
+.ssc-an-note{font-size:12px;color:#86A9A4;margin-left:auto}
+.ssc-an-empty{padding:18px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;color:#BFD9D5}
+.ssc-delta{font-weight:800;white-space:nowrap}.ssc-delta.up{color:#5CEADF}.ssc-delta.down{color:#FFC56E}
+.ssc-an-st{display:inline-block;padding:4px 9px;border-radius:7px;font-size:11px;font-weight:800;white-space:nowrap}
+.ssc-an-st.ok{background:#00877E;color:#fff}.ssc-an-st.warn{background:rgba(248,203,126,.2);color:#FFD99A}
+.ssc-an-st.bad{background:#F5AA41;color:#3A2400}.ssc-an-st.na{background:rgba(255,255,255,.08);color:#BFD9D5}
+.ssc-just-td{white-space:normal!important;min-width:220px;max-width:340px;text-align:left!important}
+.ssc-just-cell{display:flex;flex-direction:column;gap:4px}
+.ssc-just-snippet{all:unset;cursor:pointer;display:block;font-size:12px;line-height:1.4;color:#D7F3EF;background:rgba(80,235,225,.07);border-left:3px solid #50EBE1;border-radius:6px;padding:6px 9px;overflow-wrap:anywhere}
+.ssc-just-snippet:hover{background:rgba(80,235,225,.14)}
+.ssc-just-snippet em{font-style:normal;color:#86A9A4;font-size:11px}
+.ssc-just-need{font-size:11px;font-weight:700;color:#FFC56E}
+.ssc-just-btn{border:0;border-radius:8px;background:#F5AA41;color:#3A2400;font-weight:800;font-size:12px;padding:7px 12px;cursor:pointer}
+.ssc-just-pend{font-size:12px;font-weight:800;color:#FFC56E}
+.ssc-just-na{font-size:12px;color:#86A9A4}
+.ssc-just-hist{margin-top:12px;font-size:12px;color:#BFD9D5}.ssc-just-hist p{margin:6px 0}.ssc-just-hist em{font-style:normal;color:#86A9A4;margin-right:6px}
+.exec-save.ssc-just-del{background:transparent!important;border:1px solid #D8A6A0!important;color:#FF9C94!important}
+body.v50-dark .exec-modal{background:#0A2E2A;color:#E8F6F4}
+body.v50-dark .exec-modal-footer{background:#0A2E2A;border-top-color:rgba(80,235,225,.14)}
+body.v50-dark .exec-just-editor{border-color:rgba(80,235,225,.2)}
+body.v50-dark .exec-just-editor h4{color:#E8F6F4}
+body.v50-dark .exec-just-editor textarea{background:#041A18;color:#E8F6F4;border-color:rgba(80,235,225,.3);min-height:120px}
+body.v50-dark .exec-readonly-text{background:rgba(255,255,255,.04);border-color:rgba(80,235,225,.16);color:#D7F3EF}
+body.v50-dark .exec-modal-footer-close{background:transparent;color:#E8F6F4;border-color:rgba(80,235,225,.35)}
+
+/* ---- Visão Geral: rankings só no filtro Geral ---- */
+body.ssc-regional-mode #view-general .ranking-section,body.ssc-regional-mode #v50Podium{display:none!important}
+
+/* ---- Superintendência: cores legíveis no tema escuro ---- */
+body.v50-dark #view-superintendencia,body.v50-dark .ssc-sup-page{--v-surface:#0C2E2A;--v-ink:#E8F6F4;--v-muted:#9FC0BA;--v-line:rgba(80,235,225,.16)}
+body.v50-dark #view-superintendencia .ssc-sup-kpi{background:#0C2E2A!important;border-color:rgba(80,235,225,.18)}
+body.v50-dark #view-superintendencia .ssc-sup-status{background:#00877E;color:#fff}
+body.v50-dark #view-superintendencia .ssc-sup-status.attention{background:#F5AA41;color:#3A2400}
+body.v50-dark #view-superintendencia .ssc-sup-status.success{background:#00877E;color:#fff}
+body.v50-dark #view-superintendencia .ssc-sup-status.neutral{background:rgba(255,255,255,.08);color:#BFD9D5}
+body.v50-dark #view-superintendencia .ssc-sup-table th{background:#0B5550;color:#CFF5F1}
+body.v50-dark #view-superintendencia .ssc-sup-count{background:rgba(80,235,225,.12);color:#5CEADF}
+body.v50-dark #view-superintendencia .ssc-sup-diagnostic-trigger{background:rgba(80,235,225,.10);color:#5CEADF;border-color:rgba(80,235,225,.35)}
+body.v50-dark #view-superintendencia .ssc-sup-diagnostic-trigger.attention{background:rgba(245,170,65,.14);color:#FFC56E;border-color:rgba(245,170,65,.45)}
+body.v50-dark #view-superintendencia .ssc-sup-readings .v50-ins li{background:rgba(255,255,255,.04)}
+.ssc-sup-att{min-width:170px}
+.ssc-sup-att-track{position:relative;height:12px;border-radius:6px;background:rgba(255,255,255,.08)}
+.ssc-sup-att-track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.ssc-sup-att-track i.ok{background:#2FD3C6}.ssc-sup-att-track i.bad{background:#F5AA41}
+.ssc-sup-att-track u{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed #E8F6F4}
+.ssc-sup-att-track s{position:absolute;top:-2px;bottom:-2px;width:3px;background:#94A3B8;border-radius:2px}
+.ssc-sup-att small{display:block;font-size:10.5px;color:#9FC0BA;margin-top:4px;white-space:nowrap}
+.ssc-sup-just{max-width:360px;font-size:11.5px;line-height:1.45;white-space:normal}
+.ssc-sup-just p{margin:0 0 5px}.ssc-sup-just b{color:#E8F6F4}.ssc-sup-just .pend{color:#FFC56E;font-weight:700}
+.ssc-sup-just .src{display:block;color:#86A9A4;font-size:10.5px;margin-bottom:3px}
+.ssc-sup-just button{all:unset;cursor:pointer;color:#50EBE1;font-weight:700;font-size:11.5px}
+
+/* ---- Superintendência · Onepage ---- */
+.ssc-op-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;border-radius:14px;background:linear-gradient(120deg,#0B4F49,#062824);border:1px solid rgba(80,235,225,.25);margin-bottom:14px}
+.ssc-op-head h2{margin:0;font-size:20px;color:#fff}.ssc-op-head p{margin:4px 0 0;font-size:12.5px;color:#BFD9D5}
+.ssc-op-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ssc-op-btn{border:1px solid rgba(80,235,225,.35);background:transparent;color:#E8F6F4;border-radius:10px;height:40px;padding:0 16px;font-weight:700;cursor:pointer}
+.ssc-op-btn.primary{background:#009B91;border-color:#009B91;color:#fff;font-weight:800}
+.ssc-op-frame{width:100%;height:calc(100vh - 230px);min-height:620px;border:0;border-radius:12px;background:#EEF3F2}
+.ssc-op-empty{padding:26px;border-radius:14px;background:rgba(9,42,39,.72);border:1px dashed rgba(80,235,225,.3);color:#BFD9D5;font-size:13px;line-height:1.6}
+.ssc-op-empty code{color:#5CEADF}
+
+/* ---- Superintendência · Speech ---- */
+.ssc-sp-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.ssc-sp-tabs button{height:38px;border-radius:999px;border:1px solid rgba(80,235,225,.3);background:transparent;color:#BFD9D5;font-weight:700;padding:0 15px;cursor:pointer}
+.ssc-sp-tabs button.on{background:#50EBE1;color:#06302C;border-color:#50EBE1;font-weight:800}
+.ssc-sp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ssc-sp-card{padding:16px 18px;border-radius:14px;background:rgba(9,42,39,.78);border:1px solid rgba(80,235,225,.16);display:flex;flex-direction:column;gap:10px}
+.ssc-sp-card h3{margin:0;font-size:15px;color:#E8F6F4}
+.ssc-sp-pos,.ssc-sp-att{padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.ssc-sp-pos{background:rgba(47,211,198,.10);color:#D7F3EF}.ssc-sp-pos b{color:#5CEADF}
+.ssc-sp-att{background:rgba(245,170,65,.12);color:#FBE3C0}.ssc-sp-att b{color:#FFC56E}
+.ssc-sp-card textarea{width:100%;box-sizing:border-box;min-height:70px;border-radius:8px;border:1px solid rgba(80,235,225,.3);background:#041A18;color:#E8F6F4;padding:8px;font:inherit;font-size:13px}
+.ssc-sp-foot{display:flex;gap:8px;align-items:center;font-size:11.5px;color:#86A9A4}
+.ssc-sp-foot button{margin-left:auto}
+@media(max-width:900px){.ssc-sp-grid{grid-template-columns:1fr}}
+
+/* ---- Comitê ---- */
+#view-comite{--cm-bg:rgba(9,42,39,.78)}
+.ssc-cm-top{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:18px 22px;border-radius:18px;background:linear-gradient(120deg,#0B4F49,#062824);border:1px solid rgba(80,235,225,.25);margin-bottom:16px}
+.ssc-cm-top h1{margin:4px 0 2px;font-size:28px;color:#fff;letter-spacing:-.5px}
+.ssc-cm-eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;color:#50EBE1}
+.ssc-cm-sub{font-size:13px;color:#A9C7C2}
+.ssc-cm-agenda{flex:1 1 360px;display:flex;flex-direction:column;gap:6px}
+.ssc-cm-agenda-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.ssc-cm-agenda-row button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:center;font-size:10.5px;color:#86A9A4}
+.ssc-cm-agenda-row button i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.12)}
+.ssc-cm-agenda-row button.done i{background:#2FD3C6}.ssc-cm-agenda-row button.on i{background:#F5AA41}
+.ssc-cm-agenda-row button.on{color:#FFC56E;font-weight:800}
+.ssc-cm-nav{display:flex;gap:8px}
+.ssc-cm-nav button{height:40px;border-radius:10px;border:1px solid rgba(80,235,225,.35);background:transparent;color:#E8F6F4;font-weight:700;padding:0 14px;cursor:pointer}
+.ssc-cm-nav button.primary{background:#50EBE1;color:#06302C;border-color:#50EBE1;font-weight:800}
+.ssc-cm-card{padding:18px;border-radius:18px;background:var(--cm-bg);border:1px solid rgba(80,235,225,.16);margin-bottom:16px}
+.ssc-cm-card-h{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.ssc-cm-card-h strong{font-size:15px;color:#E8F6F4}.ssc-cm-card-h span{font-size:11.5px;color:#86A9A4}
+.ssc-cm-table{position:relative;height:470px;max-width:980px;margin:6px auto 0}
+.ssc-cm-oval{position:absolute;left:16%;right:16%;top:27%;bottom:24%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#13564F,#082B27 70%);border:2px solid rgba(80,235,225,.35);box-shadow:0 0 60px rgba(80,235,225,.18),inset 0 0 40px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.ssc-cm-oval small{font-size:10.5px;letter-spacing:.12em;font-weight:800;color:#86A9A4}
+.ssc-cm-oval b{font-size:46px;font-weight:800;line-height:1;color:#fff}
+.ssc-cm-oval span{font-size:12px;font-weight:700}
+.ssc-cm-seat{position:absolute;border:0;background:transparent;color:#E8F6F4;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;font:inherit}
+.ssc-cm-ring{border-radius:50%;display:grid;place-items:center}
+.ssc-cm-core{border-radius:50%;display:grid;place-items:center;background:#0C2E2A}
+.ssc-cm-core b{font-size:20px;color:#fff}
+.ssc-cm-seat .nm{font-size:13.5px;font-weight:800}
+.ssc-cm-seat .sb{font-size:11px}
+.ssc-cm-seat.on .ssc-cm-ring{box-shadow:0 0 0 4px rgba(245,170,65,.35),0 0 34px rgba(245,170,65,.45)}
+.ssc-cm-seat.on .ssc-cm-core{background:#2A2410}
+.ssc-cm-seat.on .sb{font-weight:800;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:#F5AA41;color:#3A2400}
+.ssc-cm-head{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.ssc-cm-head .ssc-cm-core{background:#0B4F49}
+.ssc-cm-panel{padding:18px 20px;border-radius:18px;background:var(--cm-bg);border:1px solid rgba(245,170,65,.4);margin-bottom:16px}
+.ssc-cm-panel-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ssc-cm-panel-h strong{font-size:18px;color:#fff}.ssc-cm-panel-h span{font-size:12.5px;color:#BFD9D5}
+.ssc-cm-dot{width:10px;height:10px;border-radius:50%;background:#F5AA41;box-shadow:0 0 10px #F5AA41}
+.ssc-cm-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.ssc-cm-item{padding:12px 14px;border-radius:12px;display:flex;flex-direction:column;gap:8px;background:rgba(245,170,65,.08);border:1px solid rgba(245,170,65,.3)}
+.ssc-cm-item.just{background:rgba(255,255,255,.04);border-color:rgba(80,235,225,.22)}
+.ssc-cm-item-h{display:flex;gap:8px;align-items:center}
+.ssc-cm-item-h b{font-size:13.5px;color:#fff}.ssc-cm-item-h small{font-size:11px;color:#86A9A4}
+.ssc-cm-chip{margin-left:auto;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:6px;background:#F5AA41;color:#3A2400;white-space:nowrap}
+.ssc-cm-item.just .ssc-cm-chip{background:#00877E;color:#fff}
+.ssc-cm-vals{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#BFD9D5}.ssc-cm-vals b{color:#E8F6F4}.ssc-cm-vals .r{color:#FFC56E}
+.ssc-cm-quote{padding:9px 11px;border-radius:8px;background:#062824;border-left:3px solid #50EBE1;font-size:12.5px;line-height:1.5;color:#D7F3EF}
+.ssc-cm-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ssc-cm-acts button{height:32px;border-radius:8px;border:1px solid rgba(80,235,225,.35);background:transparent;color:#E8F6F4;font-size:12px;padding:0 10px;cursor:pointer}
+.ssc-cm-enc{display:grid;grid-template-columns:minmax(0,1fr) 140px 120px auto;gap:6px;align-items:end}
+.ssc-cm-enc input{height:32px;border-radius:7px;border:1px solid rgba(80,235,225,.3);background:#041A18;color:#E8F6F4;padding:0 8px;font-size:12px;min-width:0}
+.ssc-cm-lower{display:flex;flex-wrap:wrap;gap:16px}
+.ssc-cm-lower>.ssc-cm-card{flex:1 1 520px;min-width:0}
+.ssc-cm-heat{overflow-x:auto}
+.ssc-cm-heat-row{display:grid;grid-template-columns:100px repeat(8,minmax(54px,1fr));gap:4px;min-width:620px;margin-top:4px;font-size:11px;text-align:center}
+button.ssc-cm-heat-row{all:unset;display:grid;grid-template-columns:100px repeat(8,minmax(54px,1fr));gap:4px;min-width:620px;margin-top:4px;font-size:11px;text-align:center;cursor:pointer;width:100%}
+.ssc-cm-heat-row span{padding:9px 0;border-radius:6px;font-weight:800}
+.ssc-cm-heat-row .h0{background:rgba(255,255,255,.05);color:#86A9A4;font-weight:600}
+.ssc-cm-heat-row .h1{background:rgba(245,170,65,.3);color:#fff}.ssc-cm-heat-row .h2{background:rgba(245,170,65,.55);color:#fff}.ssc-cm-heat-row .h3{background:#F5AA41;color:#3A2400}
+.ssc-cm-heat-row b{text-align:left;align-self:center;color:#E8F6F4}
+.ssc-cm-ata-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 70px 28px;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:12.5px;color:#D7E9E6;align-items:center}
+.ssc-cm-ata-row button{all:unset;cursor:pointer;color:#FF9C94;text-align:center}
+.ssc-cm-empty{font-size:12.5px;color:#86A9A4;padding:10px 0}
+#view-comite.ssc-cm-present{position:fixed;inset:0;z-index:1500;overflow:auto;padding:24px;background:#04110F}
+@media print{body.ssc-cm-print .sidebar,body.ssc-cm-print .su-toolbar,body.ssc-cm-print .ssc-mobile-header{display:none!important}
+ body.ssc-cm-print .view-section:not(#view-comite){display:none!important}body.ssc-cm-print #view-comite>*:not(.ssc-cm-ata-print){display:none!important}
+ body.ssc-cm-print .ssc-cm-ata-print{display:block!important;color:#000}}
+.ssc-cm-ata-print{display:none}
+
+/* ---- Administração ---- */
+#view-administracao{color:#E8F6F4}
+.adm-hero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:18px 22px;border-radius:16px;background:linear-gradient(120deg,#3A2A0C,#0A3430 55%);border:1px solid rgba(245,170,65,.35);margin-bottom:16px}
+.adm-hero h1{margin:6px 0 2px;font-size:26px;color:#fff}.adm-hero p{margin:0;font-size:13px;color:#BFD9D5}
+.adm-eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;color:#FFC56E}
+.adm-kpis{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.adm-kpi{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);min-width:110px}
+.adm-kpi small{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#86A9A4}
+.adm-kpi b{display:block;font-size:24px;color:#fff;margin-top:2px}
+.adm-kpi.warn{background:#F5AA41}.adm-kpi.warn small,.adm-kpi.warn b{color:#3A2400}
+.adm-layout{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.adm-main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.adm-side{flex:1 1 320px;max-width:420px;display:flex;flex-direction:column;gap:16px}
+.adm-card{padding:16px 18px;border-radius:16px;background:rgba(9,42,39,.78);border:1px solid rgba(80,235,225,.16)}
+.adm-card.pend{border-color:rgba(245,170,65,.35)}.adm-card.danger{border-color:rgba(255,140,130,.3)}
+.adm-card h2{margin:0 0 4px;font-size:15px;color:#fff}.adm-card>p{margin:0 0 12px;font-size:12px;color:#BFD9D5;line-height:1.5}
+.adm-pend-grid{display:flex;flex-wrap:wrap;gap:12px}
+.adm-pend{flex:1 1 300px;padding:14px;border-radius:14px;background:rgba(245,170,65,.08);border:1px solid rgba(245,170,65,.4);display:flex;flex-direction:column;gap:10px}
+.adm-person{display:flex;gap:10px;align-items:center;min-width:0}
+.adm-av{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#0B5550;border:1px solid rgba(80,235,225,.35);display:grid;place-items:center;font-size:12px;font-weight:800;color:#E8F6F4}
+.adm-pend .adm-av{background:#5A4014}
+.adm-person b{display:block;font-size:13px;color:#fff}.adm-person small{font-size:11.5px;color:#86A9A4;overflow-wrap:anywhere}
+.adm-req{font-size:12px;color:#D7E9E6}
+.adm-btns{display:flex;gap:8px;flex-wrap:wrap}
+.adm-btn{height:34px;border-radius:9px;border:1px solid rgba(80,235,225,.35);background:transparent;color:#E8F6F4;font-weight:700;font-size:12px;padding:0 12px;cursor:pointer}
+.adm-btn.ok{background:#2FD3C6;color:#06302C;border-color:#2FD3C6;font-weight:800}
+.adm-btn.no{border-color:rgba(255,140,130,.45);color:#FF9C94}
+.adm-btn.main{background:#50EBE1;color:#06302C;border-color:#50EBE1;font-weight:800;height:40px;width:100%}
+.adm-btn.del{background:rgba(196,69,61,.15);border-color:rgba(255,140,130,.5);color:#FF9C94;font-weight:800;height:40px;width:100%}
+.adm-btn:disabled{opacity:.5;cursor:not-allowed}
+#view-administracao .adm-btn.main{background:#50EBE1!important;color:#06302C!important}#view-administracao .adm-btn.ok{background:#2FD3C6!important;color:#06302C!important}#view-administracao .adm-btn.del{background:rgba(196,69,61,.15)!important;color:#FF9C94!important}
+.adm-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.adm-search{display:flex;align-items:center;gap:8px;flex:1 1 220px;max-width:340px;height:36px;border:1px solid rgba(80,235,225,.3);border-radius:9px;padding:0 10px;background:#041A18;color:#86A9A4;margin-left:auto}
+.adm-search input{border:0;outline:0;flex:1;font-size:12px;background:transparent;color:#E8F6F4}
+.adm-chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.adm-chip{font-size:11px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid rgba(80,235,225,.3);color:#BFD9D5;background:transparent;cursor:pointer}
+.adm-chip.on{background:#50EBE1;color:#06302C;border-color:#50EBE1;font-weight:800}
+.adm-table{overflow-x:auto;border-radius:12px;border:1px solid rgba(80,235,225,.14)}
+.adm-row{display:grid;grid-template-columns:minmax(220px,1.6fr) 150px 110px 170px 120px;gap:12px;align-items:center;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.06);min-width:780px}
+.adm-row.h{background:#0B5550;font-size:10.5px;font-weight:800;letter-spacing:.07em;color:#CFF5F1;border:0}
+.adm-row span{font-size:12.5px;color:#BFD9D5}
+.adm-role{font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;display:inline-block}
+.adm-role.criador{background:#F5AA41;color:#3A2400}.adm-role.superint{background:#50EBE1;color:#06302C}
+.adm-role.gerente{background:#2FD3C6;color:#06302C}.adm-role.coordenador{background:#86A9A4;color:#06302C}
+.adm-edit{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px;border-radius:10px;background:rgba(0,0,0,.2)}
+.adm-edit label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#86A9A4}
+.adm-edit select{height:34px;border-radius:8px;border:1px solid rgba(80,235,225,.3);background:#041A18;color:#E8F6F4;padding:0 8px;min-width:150px}
+.adm-status{font-size:12px;color:#FFC56E;min-height:16px}
+.adm-timeline{display:flex;gap:4px;padding:10px 4px;border-radius:12px;background:rgba(0,0,0,.18);margin-bottom:12px;overflow-x:auto}
+.adm-tl{flex:1;min-width:46px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.adm-tl i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;font-style:normal;border:2px dashed #F5AA41;color:#FFC56E}
+.adm-tl.ok i{background:#2FD3C6;color:#06302C;border:0}
+.adm-tl small{font-size:11px;color:#BFD9D5;font-weight:700}
+.adm-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12.5px;margin-bottom:8px}
+.adm-line span:last-child{color:#86A9A4;font-size:11.5px}
+.adm-select{height:36px;border-radius:9px;border:1px solid rgba(80,235,225,.3);background:#041A18;color:#E8F6F4;padding:0 10px;width:100%;margin-bottom:10px}
 </style>
-<link rel="stylesheet" href="./calendario/calendario.css?v=20261201-dec-v20">
+<link rel="stylesheet" href="./calendario/calendario.css?v=20261201-painel-v1">
 </head>
 
 <body>
@@ -3215,7 +3437,7 @@ body.ssc-chart-modal-open{overflow:hidden}
           <path d="M9 5v14"></path>
         </svg>
       </span>
-      Indicadores do Mês
+      Analítico
     </div>
 
     <div class="nav-item" data-view="evolution">
@@ -3301,8 +3523,8 @@ body.ssc-chart-modal-open{overflow:hidden}
   <section id="view-general" class="view-section active">
     <div class="page-head">
       <div class="page-title">
-        <h1>Visão Geral da Região</h1>
-        <p>Acompanhe os principais indicadores de desempenho da sua região.</p>
+        <h1>Visão Geral da Regional</h1>
+        <p>Acompanhe os principais indicadores de desempenho da sua regional.</p>
       </div>
 
       <div class="filters">
@@ -3342,7 +3564,7 @@ body.ssc-chart-modal-open{overflow:hidden}
     <section class="card coord-section">
       <div class="coord-head">
         <div>
-          <h2>Coordenações da Região</h2>
+          <h2>Coordenações da Regional</h2>
           <p id="coordSubtitle"></p>
         </div>
 
@@ -3360,8 +3582,8 @@ body.ssc-chart-modal-open{overflow:hidden}
   <section id="view-tables" class="view-section tables-no-score">
     <div class="page-head">
       <div class="page-title">
-        <h1>Indicadores do Mês</h1>
-        <p>Resultado de cada indicador por coordenação, com acompanhamento dos indicadores.</p>
+        <h1>Analítico</h1>
+        <p>Resultado de cada indicador por coordenação: mês a mês (semanas lançadas) ou acumulado, com as justificativas.</p>
       </div>
 
       <div class="filters ssc-tables-filters">
@@ -3383,6 +3605,7 @@ body.ssc-chart-modal-open{overflow:hidden}
 
 
 
+    <div id="sscAnaliticoInfo" class="ssc-an-bar"></div>
     <div class="ssc-ind-coord-filter"><strong>Coordenações exibidas</strong><div id="sscTableCoordChecks" class="ssc-ind-coord-checks"></div></div>
     <div id="allRegionTables"></div>
   </section>
@@ -3475,7 +3698,7 @@ body.ssc-chart-modal-open{overflow:hidden}
       <button type="button" onclick="v41GoTo('v42SecInd')"><i style="background:#F5AA41"></i>Indicadores</button>
     </div>
 
-    <div class="ssc-ind-mode"><label for="sscIndicatorMode">Visualizar indicadores por</label><select id="sscIndicatorMode"><option value="advance">Avanço (% da meta)</option><option value="real">Valor Real (Realizado e Planejado)</option></select><span>Em Valor Real, cada mês apresenta sua meta e o respectivo realizado.</span></div>
+    <div class="ssc-ind-mode"><label for="sscIndicatorMode">Visualizar indicadores por</label><select id="sscIndicatorMode"><option value="advance">Avanço (% da meta)</option><option value="real">Valor Real (Realizado e Planejado)</option></select><label for="sscEvoVisao">Valores</label><select id="sscEvoVisao"><option value="acumulado">Acumulado</option><option value="mensal">Mensal (só o mês)</option></select><span>Em Valor Real, cada mês apresenta sua meta e o respectivo realizado. Mensal usa os valores só do mês, quando a carga mensal existir.</span></div>
 
     <section id="sscWeekSummary" class="card chart-section" hidden aria-label="Indicadores da última semana"></section>
 
@@ -3771,8 +3994,7 @@ function isRowOnTarget(row){
 
 function renderEfficiency(row){
   const valor=String(row?.["Eficiência"]??"").trim();
-  const map={
-    "✅":{state:"ok",label:"Meta atingida",path:'<path d="M5 12.3 10 17l9-10"/>'},
+  const map={    "✅":{state:"ok",label:"Meta atingida",path:'<path d="M5 12.3 10 17l9-10"/>'},
     "⚠️":{state:"warn",label:"Atenção: desempenho parcial",path:'<path d="M12 6.5v7.5"/><circle cx="12" cy="17.7" r="1" fill="currentColor" stroke="none"/>'},
     "❌":{state:"bad",label:"Meta não atingida",path:'<path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/>'}
   };
@@ -3843,10 +4065,11 @@ function rankingFor(region){
   return higherScores.length+1;
 }
 
-function table(rows,totalLabel,scoreOverride=null,isTables=false){
-  const somenteSuperint=x=>{const k=String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();return /(?:PERDAS NAO TECNICAS.*ATC|CAPEX DA DIRETORIA|REDUCAO DE NAO LIDOS|(?:INDICE DE ARRECADACAO.*IAR 12M|ARRECADACAO IAR TOTAL EM 12 MESES))/.test(k)};
+// opts: {visao,semana,semanaFim,required} (justificativa) e/ou {extraHead, extraCells(r,i), afterRow(r,i)}
+// Mesmo layout da tabela original; as colunas extras entram no final.
+function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
+  const justCtx=opts&&opts.visao?opts:null,extra=opts||{};
   const normalized=rows
-    .filter(r=>!isTables||!somenteSuperint(r["Indicador"]))
     .filter(r=>String(r["Indicador"]??"").trim()!=="")
     .map(r=>({...r}));
 
@@ -3904,8 +4127,9 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false){
       <td>${renderPerformanceRow(r)}</td>
       <td>${formatPreviousMonth(r["Mês Anterior"])}</td>
       <td>${renderEfficiency(r)}</td>
-
-    </tr>`;
+      ${extra.extraCells?extra.extraCells(r,idx):""}
+      ${justCtx?`<td class="ssc-just-td">${sscJustCell(r,justCtx.visao,justCtx.semana,justCtx.semanaFim,justCtx.required(r))}</td>`:""}
+    </tr>${extra.afterRow?extra.afterRow(r,idx):""}`;
   }).join("");
 
   const tableId=`tbl-${Math.random().toString(36).slice(2)}`;
@@ -3926,7 +4150,7 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false){
         <thead><tr>
           <th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th>
           <th class="calc-col">Pontos</th><th class="calc-col">Peso</th><th class="calc-col">Score</th>
-          <th>Avanço</th><th>Desempenho</th><th>Mês Anterior</th><th>Eficiência</th>
+          <th>Avanço</th><th>Desempenho</th><th>Mês Anterior</th><th>Eficiência</th>${extra.extraHead||""}${justCtx?"<th>Justificativa</th>":""}
         </tr></thead>
         <tbody>${body}</tbody>
       </table>
@@ -4082,7 +4306,7 @@ function renderCoords(region){
   );
 
   coordSubtitle.textContent=
-    `Desempenho das coordenações que compõem a região ${region}.`;
+    `Desempenho das coordenações que compõem a regional ${region}.`;
 
   coordGrid.innerHTML=coords.map(c=>{
     const rows=rowsFor(region,c);
@@ -4527,7 +4751,7 @@ function v42StatusPanel(region,st){
 /* ================== V41 — Indicadores do Mês: cabeçalho ================== */
 function v41TableHead(region,coord,label){
   const rows=rowsFor(region,coord),cnt=v41Counts(rows);
-  const pend=rows.filter(r=>!execEfficiencyOK(r["Eficiência"])&&!execSavedJust(r)).length;
+  const pend=sscPendCount(region,coord);
   const icon=coord==="Gerência"?ICONS.bars:coordIcon(coord);
   return `<div class="v41-thead">
     <span class="v41-ic">${icon}</span>
@@ -4636,7 +4860,7 @@ function v41LineSVG(series,formatter,W,opts){
   const labels=[...new Set(series.flatMap(s=>s.points.map(p=>p.label)))];
   const showTrend=V41_OPTS.trend&&labels.length>=2; // apenas meses observados
   const slots=labels.length;
-  const H=isScore?250:210,top=26,bottom=H-28;
+  const H=opts.H||(isScore?250:210),top=26,bottom=H-28;
   const firstLbl=labels.length<=3,L=firstLbl?96:52,R=W-(isScore?118:104);
   const x=i=>slots===1?(L+R)/2:L+i*(R-L)/(slots-1);
   const valsOf=se=>labels.map(lab=>{const p=se.points.find(q=>q.label===lab);return p&&Number.isFinite(p.value)?p.value:null});
@@ -4734,7 +4958,8 @@ function v41LineSVG(series,formatter,W,opts){
   };
   // Valor em todos os meses, com separação vertical quando há mais de uma região.
   labels.forEach((_,i)=>{
-    if(i===labels.length-1){colLabels(i,9,"start",true,4);return;}
+    // lastAbove: último valor acima da bolinha; à direita ficam só meta e média.
+    if(i===labels.length-1){if(opts.lastAbove)colLabels(i,0,"middle",false,-10);else colLabels(i,9,"start",true,4);return;}
     if(i===0){colLabels(i,-9,"end",false,4);return;}
     colLabels(i,0,"middle",false,-8);
   });
@@ -4758,7 +4983,7 @@ function v41MultiRegionBars(series,formatter,W,opts){
   if(!all.length)return '<div class="empty-state">Sem dados disponíveis.</div>';
   // Mantém todos os períodos dentro da largura disponível, sem rolagem horizontal.
   // A área inferior reserva espaço para nomes inclinados ou verticais e mês do grupo.
-  const H=byRegion?430:310,top=byRegion?118:54,bottom=H-(byRegion?112:44),L=byRegion?15:60,R=byRegion?W-69:W-14;
+  const H=opts.H||(byRegion?430:310),top=byRegion?118:54,bottom=H-(byRegion?112:44),L=byRegion?15:60,R=byRegion?W-69:W-14;
   const lo=Math.min(0,Math.min(...all)<0?Math.min(...all)*1.05:0);
   const hi=Math.max(ref*1.14,Math.max(...all)*1.16,1e-9);
   const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top),yZero=y(0);
@@ -4768,8 +4993,7 @@ function v41MultiRegionBars(series,formatter,W,opts){
   const verticalRegionLabels=barW+gap<54;
   const goodColor='#009B91',badColor='#F5AA41';
   const goodColors=[goodColor],badColors=[badColor];
-  const good=(value,planned)=>{
-    if(!Number.isFinite(value))return null;
+  const good=(value,planned)=>{    if(!Number.isFinite(value))return null;
     if(isReal){
       if(!Number.isFinite(planned)||Math.abs(planned)<1e-12)return null;
       const ratio=value/planned;
@@ -4849,17 +5073,25 @@ function v41MultiRegionBars(series,formatter,W,opts){
 window.__SSC_RENDER_SUPER_TREND=(el,history)=>{
   if(!el||!Array.isArray(history)||!history.length)return;
   const w=Math.max(460,el.clientWidth||760);
-  const points=history.map(r=>({label:r.competencia,value:r.score===null||r.score===undefined?null:Number.isFinite(Number(r.score))?Number(r.score):null}));
-  el.innerHTML=v41LineSVG([{name:"Superintendência",points}],"score",w,{ref:12,refLbl:"Meta 12",showMean:true});
+  const points=history.map(r=>({label:sscPeriodo(r.competencia),value:r.score===null||r.score===undefined?null:Number.isFinite(Number(r.score))?Number(r.score):null}));
+  el.innerHTML=v41LineSVG([{name:"Superintendência",points}],"score",w,{ref:12,refLbl:"Meta 12",showMean:true,lastAbove:true});
   const svg=el.querySelector("svg");if(svg){svg.removeAttribute("width");svg.removeAttribute("height");svg.style.width="100%";svg.style.height="auto";svg.style.display="block"}
 };
 function v41MountCharts(){
+  // Tela cheia: o gráfico ocupa a altura livre abaixo do título/legenda (antes ficava com a altura fixa, só no topo).
+  const fs=document.fullscreenElement||document.querySelector('.ssc-chart-fullscreen-fallback');
+  const ZOOM=1.2; // textos 20% maiores na tela cheia
   document.querySelectorAll(".v41-lc").forEach(el=>{
-    const w=el.clientWidth,spec=V41_CHARTS[+el.dataset.lc];
+    let w=el.clientWidth,spec=V41_CHARTS[+el.dataset.lc],opts=spec?.opts;
     if(!w||!spec)return;
+    if(fs&&fs.contains(el)){
+      const livre=fs.getBoundingClientRect().bottom-el.getBoundingClientRect().top-36;
+      w=Math.round(w/ZOOM);
+      opts={...(opts||{}),H:Math.max(240,Math.round(livre/ZOOM))};
+    }
     el.innerHTML=spec.series.length>2
-      ?v41MultiRegionBars(spec.series,spec.formatter,Math.max(1,w),spec.opts)
-      :v41LineSVG(spec.series,spec.formatter,Math.max(300,w),spec.opts);
+      ?v41MultiRegionBars(spec.series,spec.formatter,Math.max(1,w),opts)
+      :v41LineSVG(spec.series,spec.formatter,Math.max(300,w),opts);
   });
 }
 let v41ResizeT;window.addEventListener("resize",()=>{clearTimeout(v41ResizeT);v41ResizeT=setTimeout(v41MountCharts,150)});
@@ -5252,6 +5484,7 @@ function sscTableCoordinateChecks(){
 }
 function renderAllRegionTables(){
   if(!allRegionTables)return;
+  sscAnaliticoBar();
   sscTableBindFilters();
   sscTableSyncFilters();
   sscTableCoordinateChecks();
@@ -5277,7 +5510,7 @@ function renderAllRegionTables(){
         const name=orientation==="posicao"?label+" — "+region:label;
         return `<section class="card all-tables-card">
           ${v41TableHead(region,coord,name)}
-          ${table(rowsFor(region,coord),"",null,true)}
+          ${sscAnaliticoTable(region,coord)}
         </section>`;
       }).join("")}
     </div>`).join("");
@@ -5439,8 +5672,9 @@ function execJustificationsForBlock(block){
   return out;
 }
 async function execLoadJustifications(){
-  // Funcionalidade de justificativas suspensa nesta etapa.
+  // dez/2026: justificativas no novo modelo (semana + visão). Ver sscLoadJust.
   EXEC_JUST_MAP.clear(); EXEC_JUST_DELETED_MAP.clear();
+  await sscLoadJust();
   return;
 
   try{
@@ -5758,8 +5992,7 @@ function execOpenTableJust(encoded){
     <div class="exec-just-editor-footer"><span id="execCount0" class="exec-charcount">${value.length}/${EXEC_JUST_MAX}</span>
       <button id="execJustInlineSave" class="exec-save" type="button" onclick="execSaveJust(0, '${encoded}', true)">Salvar justificativa</button>
     </div>
-  </div>`;
-  bg.classList.add("open");
+  </div>`;  bg.classList.add("open");
   // O comando principal também fica dentro do editor, independente do rodapé da modal.
   if(footerSave){footerSave.style.setProperty("display","inline-flex","important");}
 }
@@ -6068,6 +6301,7 @@ window.__SSC_SET_WEEKS=(fotografias)=>{
 function sscPeriodo(ym){const [ano,mes]=String(ym).split('-').map(Number);return SSC_MONTHS[mes-1]+'/'+ano;}
 function sscRowKey(periodo,r){return [periodo,r['Região'],r['Coordenação'],r['Indicador']].join('¦');}
 document.getElementById('sscIndicatorMode')?.addEventListener('change',()=>updateEvolutionAll());
+document.getElementById('sscEvoVisao')?.addEventListener('change',()=>updateEvolutionAll());
 window.__SSC_SET_HISTORY=(indicadores,notas)=>{
   SSC_HIST_ROWS=new Map();SSC_HIST_NOTAS=new Map();
   for(const item of indicadores||[]){
@@ -6233,8 +6467,9 @@ function updateEvolutionAll(){
         const points=periods.map(period=>{
           const hist=sscRowAt(period,row);
           if(!hist)return {label:period,value:null,meta:null};
-          return {label:period,value:mode==="real"?number(hist["Realizado"]):numericAdvance(hist),
-            meta:mode==="real"?number(hist["Planejado"]):null};
+          const visao=document.getElementById("sscEvoVisao")?.value||"acumulado";
+          return {label:period,value:mode==="real"?sscPick(hist,"Realizado",visao):(visao==="mensal"?sscAdv(hist,"mensal"):numericAdvance(hist)),
+            meta:mode==="real"?sscPick(hist,"Planejado",visao):null};
         });
         return {name:region,points};
       }).filter(Boolean).filter(se=>se.points.some(p=>Number.isFinite(p.value)));
@@ -6616,7 +6851,7 @@ function v50Podium(region){
 }
 function v50RenderCockpit(region){
   const el=document.getElementById("v50Cockpit");if(!el)return;
-  const per=v50MonthPeriods(),rk=V50_CAN_RANK();
+  const per=v50MonthPeriods(),rk=false; // dez/2026: sem ranking quando uma regional é selecionada
   const now=regionScore(region),prev=v50Prev(region),d=Number.isFinite(prev)?now-prev:null;
   const coords=COORD_ORDER.filter(c=>c!=="Gerência"&&rowsFor(region,c).length);
   const rows=coords.flatMap(c=>rowsFor(region,c)),cnt=v41Counts(rows),n=cnt.ok+cnt.part+cnt.bad||1;
@@ -6658,6 +6893,8 @@ function v50RenderCockpit(region){
 
 function render(region){
   const geral=region==="__GERAL__";
+  document.body.classList.toggle("ssc-regional-mode",!geral);
+  document.body.classList.toggle("ssc-geral-mode",geral);
   const hero=document.getElementById("regionHero");
   const coordSection=document.querySelector("#view-general .coord-section");
   if(hero)hero.style.display=geral?"none":"";
@@ -6668,12 +6905,7 @@ function render(region){
     renderRankings(REGION_ORDER.find(r=>rowsFor(r,"Gerência").length)||"");
     renderAllCoordinationRanking(REGION_ORDER.find(r=>DATA.some(x=>x["Região"]===r))||"");
     const regions=REGION_ORDER.filter(r=>DATA.some(x=>x["Região"]===r));
-    managerCard.innerHTML='<section class="card manager-card"><div class="manager-head"><div class="manager-title"><h2>Resumo das Gerências</h2><p>Notas oficiais de todas as regionais autorizadas em '+CURRENT_PERIOD+'.</p></div></div>'+
-    '<div class="ssc-geral-cards">'+regions.map(reg=>{
-      const value=regionScore(reg);
-      const score=Number.isFinite(value)?formatScore(value):"—";
-      return '<article class="ssc-geral-card"><small>GERÊNCIA REGIONAL</small><strong>'+reg+'</strong><b>'+score+'</b><span>Nota da Gerência / 10</span></article>';
-    }).join('')+'</div></section>';
+    managerCard.innerHTML=''; // dez/2026: Resumo das Gerências retirado do filtro Geral
     return;
   }
   renderHero(region);
@@ -6736,6 +6968,8 @@ const execPptButton=document.getElementById("exportButton");
 if(execPptButton)execPptButton.addEventListener("click",()=>alert("A geração do PowerPoint será implementada posteriormente pelo botão, conforme definido."));
 
 detailToggle.addEventListener("click",()=>{
+  // dez/2026: "Ver detalhes" leva ao Analítico filtrado na regional.
+  sscOpenAnalitico(regionSelect.value);return;
   detailArea.classList.toggle("open");
 
   detailToggle.innerHTML=
@@ -6747,21 +6981,251 @@ detailToggle.addEventListener("click",()=>{
 function inicializarPainel(){
   const regs=REGION_ORDER.filter(reg=>DATA.some(x=>x["Região"]===reg));
   const prev=regionSelect.value;
-  const podeGeral=['criador','superint'].includes(window.__SSC_ROLE)&&regs.length>1;
-  regionSelect.innerHTML=(podeGeral?'<option value="__GERAL__">Geral</option>':'')+
+  // dez/2026: todos têm "Geral"; gerentes e coordenadores veem nele só o ranking já liberado.
+  const acessoTotal=['criador','superint'].includes(window.__SSC_ROLE);
+  const podeGeral=regs.length>=1&&(!acessoTotal||regs.length>1);
+  regionSelect.innerHTML=(podeGeral?'<option value="__GERAL__">'+(acessoTotal?'Geral':'Geral · ranking liberado')+'</option>':'')+
     regs.map(reg=>`<option value="${reg}">${reg}</option>`).join('');
   if(regs.includes(prev)||(prev==="__GERAL__"&&podeGeral))regionSelect.value=prev;
   populateTableExportRegions();
   if(regionSelect.options.length){
     if(!regs.includes(prev)&&!(prev==="__GERAL__"&&podeGeral))regionSelect.value=regs[0];
     if(tableExportRegion && tableExportRegion.options.length && regs.includes(regionSelect.value)) tableExportRegion.value=regionSelect.value;
-    render(regionSelect.value);
-    renderComparisonAll();
+    render(regionSelect.value);    renderComparisonAll();
     populateEvolutionFilters();
   }
 }
 
 // Atualizar a tela ativa após a troca de competência, sem recarregar a página.
+
+
+/* ==========================================================================
+   SSC dez/2026 — Analítico (Mensal/Acumulado por semana), justificativas,
+   dados do Comitê e da Superintendência. Funções novas, isoladas.
+   ========================================================================== */
+// Indicadores que pertencem à Superintendência: não aparecem na RR.
+// Conferir os nomes exatos da base (comparação sem acento e em maiúsculas).
+const SSC_SUPERINT_ONLY=[/PERDAS NAO TECNICAS/,/\bATC\b/,/CAPEX (DA )?DIRETORIA/,/REDUCAO (DE |DOS )?NAO LIDOS/,/\bIAR\b/,/INDICE DE ARRECADACAO/];
+function sscIsSuperintOnly(ind){const t=execNorm(ind);return SSC_SUPERINT_ONLY.some(rx=>rx.test(t));}
+let SSC_CURRENT_COMP="";
+const SSC_AN={view:"mensal",week:null};
+let SSC_JUST=[];
+const SSC_JUST_MIN=30,SSC_JUST_MAX=350;
+
+function sscCompStart(){return SSC_CURRENT_COMP?SSC_CURRENT_COMP+"-01":"";}
+function sscCompEnd(){if(!SSC_CURRENT_COMP)return "";const [y,m]=SSC_CURRENT_COMP.split("-").map(Number);const d=new Date(Date.UTC(y,m,0));return d.toISOString().slice(0,10);}
+function sscFmtDM(s){return s?s.slice(8,10)+"/"+s.slice(5,7):"";}
+// Semanas lançadas da competência em análise (fotografias em indicadores_semanais)
+function sscWeeksOfComp(){
+  return [...SSC_WEEK_META.entries()].filter(([,m])=>m.comp===SSC_CURRENT_COMP)
+    .map(([label,m])=>({label,start:m.start,end:m.end,rows:m.rows.filter(r=>!sscIsSuperintOnly(r["Indicador"])),num:sscWeekNumber(m.comp,m.start)}))
+    .sort((a,b)=>a.start.localeCompare(b.start));
+}
+function sscAnWeek(){const w=sscWeeksOfComp();if(!w.length)return null;return w.find(x=>x.start===SSC_AN.week)||w[w.length-1];}
+function sscPrevWeek(week){const w=sscWeeksOfComp();const i=w.findIndex(x=>x.start===week?.start);return i>0?w[i-1]:null;}
+function sscLatestWeek(){const w=sscWeeksOfComp();return w.length?w[w.length-1]:null;}
+// Todas as segundas-feiras que cobrem o mês (para mostrar semanas sem lançamento)
+function sscAllWeekStarts(){
+  if(!SSC_CURRENT_COMP)return [];
+  const [y,m]=SSC_CURRENT_COMP.split("-").map(Number),first=new Date(Date.UTC(y,m-1,1)),last=new Date(Date.UTC(y,m,0));
+  let d=new Date(first.getTime()-((first.getUTCDay()+6)%7)*86400000);const out=[];
+  while(d<=last){out.push(d.toISOString().slice(0,10));d=new Date(d.getTime()+7*86400000);}
+  return out;
+}
+// Avanço de uma linha: visão 'mensal' usa as chaves "… Mês"; 'acumulado' as chaves do card.
+function sscPick(row,field,visao){return number(row?.[visao==="mensal"?field+" Mês":field]);}
+function sscAdv(row,visao){
+  const given=sscPick(row,"Avanço",visao);if(given!==null)return given;
+  const p=sscPick(row,"Planejado",visao),r=sscPick(row,"Realizado",visao),t=execNorm(row?.["Indicador"]);
+  if(p===null||r===null||Math.abs(p)<1e-12)return null;
+  if(t.includes("OPEX"))return r/p;
+  if(v41LowerBetter(row?.["Indicador"]))return Math.abs(r)<1e-12?null:p/r;
+  return r/p;
+}
+// true = dentro da meta; false = fora; null = sem dado
+function sscGood(row,visao){
+  const ind=row?.["Indicador"];
+  if(execIsIRL(ind)){const r=sscPick(row,"Realizado",visao);return r===null?null:r<=.25+1e-9;}
+  const a=sscAdv(row,visao);if(a===null)return null;
+  const o=v42IndOpts(ind,row?.["Coordenação"]);
+  return o.lowerBetter?a<=o.ref+1e-9:a>=o.ref-1e-9;
+}
+// queda dentro do mês: piorou em relação à semana lançada anterior
+function sscDrop(row,prev,visao){
+  if(!prev)return false;
+  const ind=row?.["Indicador"];
+  if(execIsIRL(ind)){const a=sscPick(row,"Realizado",visao),b=sscPick(prev,"Realizado",visao);return a!==null&&b!==null&&a>b+1e-9;}
+  const a=sscAdv(row,visao),b=sscAdv(prev,visao);if(a===null||b===null)return false;
+  const o=v42IndOpts(ind,row?.["Coordenação"]);
+  return o.lowerBetter?a>b+1e-9:a<b-1e-9;
+}
+function sscPctTxt(v){return Number.isFinite(v)?(v*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"–";}
+
+/* ---------- Justificativas (tabela superintendencia_justificativas) ---------- */
+const sscJustKey=(visao,semana,reg,coord,ind)=>[visao,semana,reg,coord,ind].map(x=>String(x??"").trim()).join("¦");
+function sscJustGet(visao,semana,reg,coord,ind){return SSC_JUST.find(j=>sscJustKey(j.visao||"mensal",j.semana_inicio,j.regiao,j.coordenacao,j.indicador)===sscJustKey(visao,semana,reg,coord,ind))||null;}
+function sscJustLatest(visao,reg,coord,ind){
+  const list=SSC_JUST.filter(j=>(j.visao||"mensal")===visao&&j.regiao===reg&&j.coordenacao===coord&&j.indicador===ind&&String(j.justificativa||"").trim());
+  list.sort((a,b)=>String(a.semana_inicio).localeCompare(String(b.semana_inicio))||String(a.atualizado_em||"").localeCompare(String(b.atualizado_em||"")));
+  return list.at(-1)||null;
+}
+// Última justificativa de qualquer visão (mensal tem prioridade, por ser a mais recente da semana)
+function sscJustLatestAny(reg,coord,ind){return sscJustLatest("mensal",reg,coord,ind)||sscJustLatest("acumulado",reg,coord,ind);}
+function sscCanWrite(reg,coord){
+  const p=window.__SSC_PERFIL||{},role=window.__SSC_ROLE;
+  if(role==="criador"||role==="superint")return true;
+  if(role==="gerente")return p.regiao===reg;
+  if(role==="coordenador")return p.regiao===reg&&p.coordenacao===coord;
+  return false;
+}
+async function sscLoadJust(){
+  // TODO Supabase (etapa de integração): ler superintendencia_justificativas do período
+  // (colunas novas: visao 'mensal'|'acumulado', atualizado_em). Por ora as justificativas
+  // ficam só na memória da página e se perdem ao recarregar.
+  sscAfterJust();
+}
+function sscAfterJust(){
+  if(document.getElementById("view-tables")?.classList.contains("active"))renderAllRegionTables();
+  window.__SSC_ON_JUST_CHANGE?.();
+}
+window.__SSC_RELOAD_JUST=sscLoadJust;
+const sscEnc=o=>encodeURIComponent(JSON.stringify(o)).replaceAll("'","%27");
+function sscJustCell(row,visao,semana,semanaFim,required){
+  const reg=String(row["Região"]??""),coord=String(row["Coordenação"]??""),ind=String(row["Indicador"]??"");
+  const exact=sscJustGet(visao,semana,reg,coord,ind),latest=sscJustLatest(visao,reg,coord,ind);
+  const can=sscCanWrite(reg,coord);
+  const ctx=sscEnc({visao,semana,semanaFim,reg,coord,ind,eff:String(row["Eficiência"]??"")});
+  const shown=exact||latest;
+  if(shown){
+    const tag=visao==="mensal"&&shown.semana_inicio!==semana?'<em>de '+sscFmtDM(shown.semana_inicio)+'</em> ':"";
+    const txt=String(shown.justificativa);
+    return '<div class="ssc-just-cell"><button type="button" class="ssc-just-snippet" onclick="sscOpenJust(\''+ctx+'\')">'+tag+svgTextEscape(txt.length>150?txt.slice(0,149)+"…":txt)+'</button>'+
+      (required&&!exact?'<span class="ssc-just-need">'+(can?"Atualizar nesta semana":"Sem comentário desta semana")+'</span>':"")+'</div>';
+  }
+  if(!required)return '<span class="ssc-just-na">Não exigida</span>';
+  return can?'<button type="button" class="ssc-just-btn" onclick="sscOpenJust(\''+ctx+'\')">Justificar</button>':'<span class="ssc-just-pend">Pendente</span>';
+}
+function sscOpenJust(enc){
+  const c=JSON.parse(decodeURIComponent(enc)),exact=sscJustGet(c.visao,c.semana,c.reg,c.coord,c.ind),can=sscCanWrite(c.reg,c.coord);
+  const value=String(exact?.justificativa||"");
+  const bg=document.getElementById("execJustModalBg"),save=document.getElementById("execJustModalFooterSave"),fb=document.getElementById("execJustModalSaveStatus");
+  document.getElementById("execJustModalTitle").textContent="Justificativa — "+c.reg+" · "+c.ind;
+  const quando=c.visao==="mensal"?"Semana de "+sscFmtDM(c.semana)+" a "+sscFmtDM(c.semanaFim)+" · visão mensal":"Mês "+EXEC_PERIOD+" · visão acumulada";
+  const hist=SSC_JUST.filter(j=>(j.visao||"mensal")===c.visao&&j.regiao===c.reg&&j.coordenacao===c.coord&&j.indicador===c.ind&&j.semana_inicio!==c.semana)
+    .sort((a,b)=>String(b.semana_inicio).localeCompare(String(a.semana_inicio)));
+  document.getElementById("execJustModalBody").innerHTML='<div class="exec-just-editor"><h4>'+svgTextEscape(c.reg+" · "+c.coord+" · "+c.ind)+'</h4><small>'+svgTextEscape(quando)+'</small>'+
+    (can?'<textarea id="sscJustText" maxlength="'+SSC_JUST_MAX+'" placeholder="Escreva entre '+SSC_JUST_MIN+' e '+SSC_JUST_MAX+' caracteres…">'+svgTextEscape(value)+'</textarea>'+
+      '<div class="exec-just-editor-footer"><span id="sscJustCount" class="exec-charcount">'+value.length+'/'+SSC_JUST_MAX+'</span>'+(exact?'<button type="button" class="exec-save ssc-just-del" onclick="sscDeleteJust(\''+enc+'\')">Excluir</button>':"")+'</div>'
+      :'<div class="exec-readonly-text">'+svgTextEscape(value||"Sem justificativa registrada para este período.")+'</div>')+
+    (hist.length?'<div class="ssc-just-hist"><b>Semanas anteriores</b>'+hist.map(j=>'<p><em>'+sscFmtDM(j.semana_inicio)+'</em> '+svgTextEscape(j.justificativa)+'</p>').join("")+'</div>':"")+'</div>';
+  if(fb)fb.textContent="";
+  if(save){save.style.display=can?"inline-flex":"none";save.disabled=false;save.textContent="Salvar justificativa";save.onclick=()=>sscSaveJust(enc);}
+  const ta=document.getElementById("sscJustText");if(ta)ta.addEventListener("input",()=>{document.getElementById("sscJustCount").textContent=ta.value.length+"/"+SSC_JUST_MAX;});
+  bg.classList.add("open");
+}
+// TODO Supabase: substituir por POST/PATCH/DELETE em superintendencia_justificativas.
+let SSC_JUST_SEQ=0;
+function sscJustStore(op,payload,id){
+  if(op==="delete"){SSC_JUST=SSC_JUST.filter(j=>j.id!==id);return;}
+  if(id){const j=SSC_JUST.find(x=>x.id===id);if(j)Object.assign(j,payload);return;}
+  SSC_JUST.push({...payload,id:"local-"+(++SSC_JUST_SEQ)});
+}
+async function sscSaveJust(enc){
+  const c=JSON.parse(decodeURIComponent(enc)),txt=String(document.getElementById("sscJustText")?.value||"").trim(),fb=document.getElementById("execJustModalSaveStatus"),btn=document.getElementById("execJustModalFooterSave");
+  if(txt.length<SSC_JUST_MIN||txt.length>SSC_JUST_MAX){if(fb)fb.textContent="A justificativa deve ter entre "+SSC_JUST_MIN+" e "+SSC_JUST_MAX+" caracteres.";return;}
+  const exact=sscJustGet(c.visao,c.semana,c.reg,c.coord,c.ind);
+  const payload={periodo:EXEC_PERIOD,semana_inicio:c.semana,semana_fim:c.semanaFim,regiao:c.reg,coordenacao:c.coord,indicador:c.ind,visao:c.visao,
+    justificativa:txt,eficiencia_snapshot:c.eff||"",autor_nome:(window.__SSC_PERFIL?.nome||window.__SSC_PERFIL?.email||"Plataforma"),apagado:false,atualizado_em:new Date().toISOString()};
+  if(btn){btn.disabled=true;btn.textContent="Salvando…";}
+  try{
+    sscJustStore("save",payload,exact?.id||null);
+    sscAfterJust();
+    execCloseJustModal();
+  }catch(e){console.error(e);if(fb)fb.textContent="Não foi possível salvar: "+(e.message||e);}
+  finally{if(btn){btn.disabled=false;btn.textContent="Salvar justificativa";}}
+}
+async function sscDeleteJust(enc){
+  const c=JSON.parse(decodeURIComponent(enc)),exact=sscJustGet(c.visao,c.semana,c.reg,c.coord,c.ind);
+  if(!exact?.id||!confirm("Excluir esta justificativa? A exclusão é definitiva."))return;
+  try{sscJustStore("delete",null,exact.id);sscAfterJust();execCloseJustModal();}
+  catch(e){alert("Não foi possível excluir: "+(e.message||e));}
+}
+
+/* ---------- Analítico ---------- */
+function sscAnRows(region,coord){
+  if(SSC_AN.view==="acumulado")return rowsFor(region,coord);
+  const w=sscAnWeek();return w?w.rows.filter(r=>r["Região"]===region&&r["Coordenação"]===coord):[];
+}
+function sscAnRequired(row,visao,prev){
+  if(visao==="acumulado")return v41Status(row)!=="ok"&&v41Status(row)!=="na";
+  return sscGood(row,"mensal")===false||sscDrop(row,prev,"mensal");
+}
+function sscAnaliticoTable(region,coord){
+  if(SSC_AN.view==="acumulado"){
+    const rows=rowsFor(region,coord);
+    return table(rows,"",null,true,{visao:"acumulado",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"acumulado")});
+  }
+  const w=sscAnWeek();
+  if(!w)return '<div class="ssc-an-empty">Nenhuma semana lançada em '+svgTextEscape(EXEC_PERIOD)+'. Use a visão Acumulado ou lance uma semana pelo script de carga.</div>';
+  const pw=sscPrevWeek(w);
+  const prevOf=r=>pw?.rows.find(x=>x["Região"]===r["Região"]&&x["Coordenação"]===r["Coordenação"]&&x["Indicador"]===r["Indicador"])||null;
+  const raw=w.rows.filter(r=>r["Região"]===region&&r["Coordenação"]===coord&&String(r["Indicador"]??"").trim());
+  if(!raw.length)return '<div class="ssc-an-empty">Sem indicadores desta coordenação na semana selecionada.</div>';
+  // Mesmas colunas da tabela original; Planejado/Realizado/Avanço passam a ser os do mês (chaves "… Mês").
+  const mes=raw.map(r=>{const m={...r,__src:r};for(const k of ["Planejado","Realizado","Avanço"])if(r[k+" Mês"]!==undefined&&r[k+" Mês"]!==null&&r[k+" Mês"]!=="")m[k]=r[k+" Mês"];return m;});
+  return table(mes,"",null,true,{visao:"mensal",semana:w.start,semanaFim:w.end,required:m=>sscAnRequired(m.__src,"mensal",prevOf(m.__src))});
+}
+function sscAnaliticoBar(){
+  const el=document.getElementById("sscAnaliticoInfo");if(!el)return;
+  const weeks=sscWeeksOfComp(),sel=sscAnWeek(),starts=sscAllWeekStarts();
+  const vis='<div class="ssc-an-seg" role="group" aria-label="Visão dos valores"><button type="button" class="'+(SSC_AN.view==="mensal"?"on":"")+'" onclick="sscSetAnView(\'mensal\')">Mensal</button><button type="button" class="'+(SSC_AN.view==="acumulado"?"on":"")+'" onclick="sscSetAnView(\'acumulado\')">Acumulado</button></div>';
+  const chips=starts.map((s,i)=>{const w=weeks.find(x=>x.start===s);const on=w&&sel&&w.start===sel.start;const latest=w&&weeks.at(-1)?.start===w.start;
+    const end=new Date(Date.parse(s+"T00:00:00Z")+4*86400000).toISOString().slice(0,10);
+    return w?'<button type="button" class="ssc-an-week '+(on?"on ":"")+(latest?"latest":"")+'" onclick="sscSetAnWeek(\''+s+'\')">S'+(i+1)+' · '+sscFmtDM(s)+'–'+sscFmtDM(end)+(latest?" · mais recente":"")+'</button>'
+      :'<span class="ssc-an-week off">S'+(i+1)+' · '+sscFmtDM(s)+' · sem lançamento</span>';}).join("");
+  el.innerHTML=vis+(SSC_AN.view==="mensal"?'<div class="ssc-an-weeks">'+chips+'</div><span class="ssc-an-note">'+(sel?"Planejado, realizado e avanço do mês na semana S"+sel.num+". Justificativa exigida se fora da meta ou em queda frente à semana anterior lançada.":"Nenhuma semana lançada neste mês.")+'</span>'
+    :'<span class="ssc-an-note">Resultado acumulado do ano (card oficial do mês). Um comentário por indicador no mês.</span>');
+}
+function sscSetAnView(v){SSC_AN.view=v;renderAllRegionTables();}
+function sscSetAnWeek(s){SSC_AN.week=s;SSC_AN.view="mensal";renderAllRegionTables();}
+// Abre o Analítico já filtrado numa regional (link "Ver detalhes das coordenações").
+function sscOpenAnalitico(region){
+  if(region&&region!=="__GERAL__")sscTableRegionState.selected=new Set([region]);
+  switchView("tables");window.__SSC_RR_SIDEBAR_SYNC?.("tables");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ---------- Dados para Comitê e Superintendência (usados pelo plataforma.js) ---------- */
+window.__SSC_COMITE_DATA=()=>{
+  const w=sscLatestWeek(),pw=w?sscPrevWeek(w):null;
+  const out=REGION_ORDER.map(reg=>({regiao:reg,nota:v41ManagerScoreAt(reg,CURRENT_PERIOD),desvios:[]}));
+  if(!w)return {semana:null,regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao))};
+  for(const r of w.rows){
+    if(r["Coordenação"]==="Gerência")continue;
+    const prev=pw?.rows.find(x=>x["Região"]===r["Região"]&&x["Coordenação"]===r["Coordenação"]&&x["Indicador"]===r["Indicador"])||null;
+    const good=sscGood(r,"mensal"),drop=sscDrop(r,prev,"mensal");
+    if(good!==false&&!drop)continue;
+    const box=out.find(x=>x.regiao===r["Região"]);if(!box)continue;
+    const j=sscJustGet("mensal",w.start,r["Região"],r["Coordenação"],r["Indicador"]);
+    box.desvios.push({regiao:r["Região"],coordenacao:r["Coordenação"],indicador:r["Indicador"],bloco:execBlockName(r),
+      meta:formatDataValue(sscPick(r,"Planejado","mensal"),r["Indicador"]),realizado:formatDataValue(sscPick(r,"Realizado","mensal"),r["Indicador"]),
+      avanco:execIsIRL(r["Indicador"])?execIRLClass(sscPick(r,"Realizado","mensal")):sscPctTxt(sscAdv(r,"mensal")),
+      avancoNum:sscAdv(r,"mensal"),avancoAnt:sscAdv(prev,"mensal"),fora:good===false,queda:drop,
+      justificativa:j?.justificativa||"",ctx:sscEnc({visao:"mensal",semana:w.start,semanaFim:w.end,reg:r["Região"],coord:r["Coordenação"],ind:r["Indicador"],eff:String(r["Eficiência"]??"")})});
+  }
+  return {semana:w,regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
+};
+window.__SSC_TABLE=(rows,label,score,opts)=>table(rows,label,score,false,opts);
+window.__SSC_JUST_API={latestAny:sscJustLatestAny,latest:sscJustLatest,get:sscJustGet,open:sscOpenJust,enc:sscEnc,canWrite:sscCanWrite,
+  compStart:sscCompStart,compEnd:sscCompEnd,all:()=>SSC_JUST,isSuperintOnly:sscIsSuperintOnly,rows:()=>DATA,period:()=>EXEC_PERIOD};
+
+function sscPendCount(region,coord){
+  if(SSC_AN.view==="acumulado")return rowsFor(region,coord).filter(r=>sscAnRequired(r,"acumulado")&&!sscJustGet("acumulado",sscCompStart(),region,coord,r["Indicador"])).length;
+  const w=sscAnWeek();if(!w)return 0;const pw=sscPrevWeek(w);
+  return w.rows.filter(r=>r["Região"]===region&&r["Coordenação"]===coord).filter(r=>{
+    const prev=pw?.rows.find(x=>x["Região"]===r["Região"]&&x["Coordenação"]===r["Coordenação"]&&x["Indicador"]===r["Indicador"])||null;
+    return sscAnRequired(r,"mensal",prev)&&!sscJustGet("mensal",w.start,region,coord,r["Indicador"]);}).length;
+}
 
 window.__SSC_RENDER_TABLES=()=>renderAllRegionTables();
 window.__SSC_RENDER_COMPARISON_VISUAL=()=>renderComparisonAll();
@@ -6787,6 +7251,7 @@ window.__SSC_SET_CONTEXT = (comp, fotos) => {
   const [y,m]=String(comp||'2026-10').split('-').map(Number);
   const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   EXEC_PERIOD=(meses[m-1]||'Outubro')+'/'+y;
+  SSC_CURRENT_COMP=String(y)+'-'+String(m).padStart(2,'0');SSC_AN.week=null;
   CURRENT_PERIOD=EXEC_PERIOD;
   const d=new Date(y,m-2,1);
   PREVIOUS_PERIOD=meses[d.getMonth()]+'/'+d.getFullYear();
@@ -6809,6 +7274,7 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
       :r["Desempenho"];
     return {...r,"Mês Anterior":old??null,"Desempenho":desempenho};
   }):[];
+  DATA=DATA.filter(r=>!sscIsSuperintOnly(r["Indicador"])); // dez/2026: indicadores da Superintendência fora da RR
   if(!DATA.length)throw new Error('Não existem indicadores autorizados para este perfil nesta competência.');
   const restrito=!['criador','superint'].includes(role);
   document.querySelectorAll('.ranking-section, #rankingOverview, #miniRankings, #allCoordinationRanking').forEach(el=>{
@@ -6860,6 +7326,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261201-dec-v22"></script>
+<script type="module" src="./plataforma.js?v=20261201-painel-v1"></script>
 </body>
 </html>
