@@ -16,7 +16,7 @@ export async function mountCalendar({db,perfil,navegar}){
  const monthText=m=>date(m+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
  const monday=s=>{const d=date(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
  const offset=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
- const tabs=[['monthly','Visão mensal'],['weekly','Visão semanal'],['schedule','Cronograma'],['onepage','One Page da Agenda'],['catalog','Catálogo de Reports']];
+ const tabs=[['monthly','Visão mensal'],['weekly','Visão semanal'],['schedule','Cronograma'],['onepage','One Page da Agenda'],['catalog','Catálogo de Reports'],['people','Pessoas']];
  const cats=['Operação','Indicadores','Qualidade','Orçamento','Gestão'];
  const models=[
  ['Card RR','Indicadores','Mensal','Fechamento mensal','Marco de referência: 6º dia útil.'],
@@ -35,7 +35,7 @@ export async function mountCalendar({db,perfil,navegar}){
  ['Anexo VI','Qualidade','Semanal','Parcial','Entrega de controle periódico.'],
  ['Plano de Horas Extras','Gestão','Semanal','Parcial','Acompanhamento semanal de horas extras.'],
  ['Gestão Financeira | OPEX / CAPEX','Orçamento','Mensal','Parcial','Aderência financeira, realizado e projeções.']];
- const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral'};
+ const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral',peopleSearch:'',peopleView:'person'};
  let registeredParticipants=[],agendaContacts=[],accountParticipants=[];
  async function loadParticipants(){
   if(!admin)return;
@@ -228,14 +228,55 @@ export async function mountCalendar({db,perfil,navegar}){
    ];
    $('calMetrics').innerHTML=values.map((x,i)=>'<div class="cal-metric" style="--tone:'+x.tone+';--tone-soft:'+x.tone+'19"><div class="cal-metric-icon" aria-hidden="true">'+x.icon+'</div><div class="cal-metric-info"><b class="cal-num">'+x.value+'</b><strong>'+x.label+'</strong><span>'+x.sub+'</span><div class="cal-metric-meter"><i style="width:'+(i===0?100:Math.round(x.value/count*100))+'%"></i></div></div></div>').join('');
  }
+
+ function peopleOf(r){
+  const list=Array.isArray(r.participant_emails)?r.participant_emails:[];
+  return list.length?list.map(email=>({email:String(email).toLowerCase(),name:registeredParticipants.find(p=>p.email===String(email).toLowerCase())?.nome||String(email)}))
+    :r.info_owner?[{email:'',name:r.info_owner}]:[];
+ }
+ const initials=name=>String(name||'?').trim().split(/\s+/).slice(0,2).map(x=>x.charAt(0).toUpperCase()).join('');
  function monthly(){
   const d=date(state.month+'-01'),off=(d.getDay()+6)%7,n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),cells=Math.ceil((off+n)/7)*7;
   const head='<div class="cal-day-head">'+['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].map(t=>'<span>'+t+'</span>').join('')+'</div>';
-  const days=Array.from({length:cells},(_,i)=>{const x=offset(d,i-off),ds=iso(x),ev=filtered().filter(r=>r.publish_due===ds);
-   return '<button class="cal-day '+(ds.slice(0,7)!==state.month?'dim ':'')+(ds===today?'today ':'')+(ds===state.day?'chosen':'')+'" data-cal-day="'+ds+'"><span class="cal-day-num">'+x.getDate()+'</span>'+ev.slice(0,3).map(r=>'<span class="cal-event '+status(r)[0]+(r.atividade_superint?' superint':'')+'" title="'+esc((r.atividade_superint?'Superint · ':'Geral · ')+status(r)[1]+' · '+r.name)+'">'+(r.done?'✓ ':'')+esc(r.name)+(r.recurring?' ↻':'')+(r.atividade_superint?' ◆':'')+'</span>').join('')+(ev.length>3?'<small>+'+(ev.length-3)+' entregas</small>':'')+'</button>'
+  const rs=filtered();
+  const days=Array.from({length:cells},(_,i)=>{
+   const x=offset(d,i-off),ds=iso(x),ev=rs.filter(r=>r.publish_due===ds);
+   const groups=[['late','Atraso'],['scheduled','Programado'],['ongoing','Em andamento'],['done','Concluído'],['late-done','Concluído c/ atraso'],['unscheduled','Sem data']];
+   const counts=groups.map(([k,label])=>{const total=ev.filter(r=>status(r)[0]===k).length;return total?'<span class="cal-status-count '+k+'" title="'+label+'">'+total+'</span>':''}).join('');
+   return '<button class="cal-day '+(ds.slice(0,7)!==state.month?'dim ':'')+(ds===today?'today ':'')+(ds===state.day?'chosen':'')+'" data-cal-day="'+ds+'"><span class="cal-day-num">'+x.getDate()+'</span><span class="cal-day-statuses">'+counts+'</span><small>'+ev.length+' tarefa(s)</small></button>';
   }).join('');
-  const selected=filtered().filter(r=>r.publish_due===state.day);
-  return '<div class="cal-month-layout"><div class="cal-panel"><div class="cal-panel-title"><div><h3>Mapa mensal de entregas</h3><p>Selecione uma data para visualizar os reports.</p></div></div><div style="overflow-x:auto"><div style="min-width:590px">'+head+'<div class="cal-grid">'+days+'</div></div></div></div><aside class="cal-panel cal-side"><h3>'+fmt(state.day)+'</h3><p style="font-size:11px">'+selected.length+' report(s) para o dia</p>'+(selected.length?selected.map(r=>'<div class="cal-item"><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'<small>'+esc(r.info_owner||'Responsável a definir')+'</small><br>'+badge(r)+' '+edit(r)+'</div>').join(''):'<div class="cal-empty">Sem entregas nesta data.</div>')+(admin?'<button class="cal-btn primary" data-ca="newday">+ Agendar neste dia</button>':'')+'</aside></div>';
+  const selected=rs.filter(r=>r.publish_due===state.day),order=['late','scheduled','ongoing','done','late-done'];
+  const groups=order.map(k=>{const arr=selected.filter(r=>status(r)[0]===k);if(!arr.length)return '';
+   return '<div class="cal-day-group"><h4>'+esc(status(arr[0])[1])+' <small>'+arr.length+'</small></h4>'+arr.map(r=>
+    '<div class="cal-item"><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'<div class="cal-assigned-summary">'+
+    (peopleOf(r).length?peopleOf(r).map(p=>'<span class="cal-person-chip"><b>'+esc(initials(p.name))+'</b>'+esc(p.name)+'</span>').join(''):'<small>Sem responsável</small>')+'</div>'+
+    badge(r)+' '+edit(r)+(admin?'<label class="cal-done-action"><input type="checkbox" data-cal-done="'+esc(r.id)+'" data-date="'+esc(r.publish_due||'')+'" '+(r.done?'checked':'')+'> ✓ Feito</label>':'')+
+    '</div>').join('')+'</div>';
+  }).join('');
+  const legend=[['late','Com atraso'],['scheduled','Programado'],['ongoing','Em andamento'],['done','Concluído'],['late-done','Concluído com atraso']].map(([k,l])=>'<span><i class="'+k+'"></i>'+l+'</span>').join('');
+  return '<div class="cal-month-layout"><div class="cal-panel"><div class="cal-panel-title"><div><h3>Mapa mensal de entregas</h3><p>Contagem por situação em cada dia. Clique para abrir a relação de tarefas.</p></div></div><div class="cal-month-legend">'+legend+'</div><div style="overflow-x:auto"><div style="min-width:590px">'+head+'<div class="cal-grid">'+days+'</div></div></div></div><aside class="cal-panel cal-side"><h3>'+fmt(state.day)+'</h3><p>'+selected.length+' atividade(s)</p>'+(groups||'<div class="cal-empty">Sem entregas nesta data.</div>')+(admin?'<button class="cal-btn primary" data-ca="newday">+ Agendar neste dia</button>':'')+'</aside></div>';
+ }
+ function peoplePage(){
+  const rs=filtered(),q=state.peopleSearch.trim().toLowerCase();
+  const persons=new Map();
+  for(const r of rs)for(const p of peopleOf(r)){
+   const id=(p.email||p.name).toLowerCase();
+   if(!persons.has(id))persons.set(id,{...p,tasks:[]});
+   persons.get(id).tasks.push(r);
+  }
+  const people=[...persons.values()].filter(p=>!q||[p.name,p.email,...p.tasks.map(r=>r.name)].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const first=state.peopleView==='person';
+  const head='<div class="cal-panel-title"><div><h3>Atividades por pessoa</h3><p>Entregas dos meses disponíveis conforme os filtros selecionados.</p></div><div class="cal-bar"><button class="cal-btn '+(first?'primary':'')+'" data-ca="personview">Por pessoa</button><button class="cal-btn '+(!first?'primary':'')+'" data-ca="teamview">Semana da equipe</button></div></div>'+
+   '<input id="calPeopleSearch" class="cal-people-search" type="search" placeholder="Buscar pessoa, e-mail ou atividade" value="'+esc(state.peopleSearch)+'">';
+  if(first)return '<div class="cal-panel">'+head+(people.length?'<div class="cal-person-cards">'+people.map(p=>
+   '<article class="cal-person-card"><h4><span class="cal-person-avatar">'+esc(initials(p.name))+'</span>'+esc(p.name)+'</h4><small>'+esc(p.email||'Responsável histórico')+' · '+p.tasks.length+' atividade(s)</small>'+
+   p.tasks.map(r=>'<div class="cal-person-task"><span>'+esc(r.name)+' · '+fmt(r.publish_due)+'</span>'+badge(r)+
+    (admin?'<label><input type="checkbox" data-cal-done="'+esc(r.id)+'" data-date="'+esc(r.publish_due||'')+'" '+(r.done?'checked':'')+'> ✓ Feito</label>':'')+'</div>').join('')+'</article>').join('')+'</div>':'<div class="cal-empty">Nenhuma tarefa atribuída a pessoas neste filtro.</div>')+'</div>';
+  const begin=monday(state.week),days=Array.from({length:7},(_,i)=>iso(offset(begin,i)));
+  return '<div class="cal-panel">'+head+'<div class="cal-team-navigation"><button class="cal-btn" data-ca="weekprev">← Semana anterior</button><strong>'+fmt(days[0])+' a '+fmt(days[6])+'</strong><button class="cal-btn" data-ca="weeknext">Próxima semana →</button></div>'+
+   '<div class="cal-team-scroll"><table class="cal-team-table"><thead><tr><th>Pessoa</th>'+days.map(d=>'<th>'+esc(date(d).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit'}))+'</th>').join('')+'</tr></thead><tbody>'+
+   people.map(p=>'<tr><th>'+esc(p.name)+'</th>'+days.map(d=>'<td>'+p.tasks.filter(r=>r.publish_due===d).map(r=>'<div class="cal-team-task '+status(r)[0]+'" title="'+esc(r.name)+'">'+esc(r.name)+'</div>').join('')+'</td>').join('')+'</tr>').join('')+
+   '</tbody></table></div></div>';
  }
  function weekly(){
   const start=monday(state.week),end=offset(start,6);
@@ -261,8 +302,8 @@ export async function mountCalendar({db,perfil,navegar}){
   submenu.querySelectorAll('.cal-sidebar-child').forEach(item=>item.classList.toggle('active',item.dataset.view==='calendario-'+state.tab));
   group.classList.toggle('cal-current',pages.get(state.tab)?.classList.contains('active')||false);
   $('calPageHeading').textContent=tabs.find(x=>x[0]===state.tab)?.[1]||'Agenda de Reports';
-  $('calPageSubtitle').textContent=state.tab==='monthly'?'Calendário de entregas, responsáveis e orientações':state.tab==='weekly'?'Acompanhamento das entregas por semana':state.tab==='schedule'?'Prazos, responsáveis, conclusão e observações':state.tab==='onepage'?'Síntese executiva das entregas do mês':'Modelos e referências dos reports recorrentes';
-  hero();metrics();$('calOutput').innerHTML=state.tab==='monthly'?monthly():state.tab==='weekly'?weekly():state.tab==='schedule'?schedule():state.tab==='onepage'?onepage():catalog();
+  $('calPageSubtitle').textContent=state.tab==='monthly'?'Calendário de entregas, responsáveis e orientações':state.tab==='weekly'?'Acompanhamento das entregas por semana':state.tab==='schedule'?'Prazos, responsáveis, conclusão e observações':state.tab==='onepage'?'Síntese executiva das entregas do mês':state.tab==='people'?'Distribuição das atividades por pessoa e por semana':'Modelos e referências dos reports recorrentes';
+  hero();metrics();$('calOutput').innerHTML=state.tab==='monthly'?monthly():state.tab==='weekly'?weekly():state.tab==='schedule'?schedule():state.tab==='onepage'?onepage():state.tab==='people'?peoplePage():catalog();
  }
  const field=(name,title,type='text',value='',more='')=>'<div class="cal-field"><label for="calF_'+name+'">'+esc(title)+'</label><input id="calF_'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value||'')+'" '+more+'></div>';
  const select=(name,title,items,value)=>'<div class="cal-field"><label>'+title+'</label><select name="'+name+'">'+items.map(x=>'<option value="'+esc(x)+'" '+(value===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>';
@@ -398,7 +439,7 @@ export async function mountCalendar({db,perfil,navegar}){
    info_owner:(v.info_owner||'').trim(),participant_emails:emails,
    recurring,repeat_weekdays:recurring&&freq==='Semanal'?weekdays:[],
    repeat_until:recurring?v.repeat_until||null:null,repeat_every:1,
-   done:f.has('done'),atividade_superint:f.has('atividade_superint'),
+   done:f.has('done'),done_at:f.has('done')?(state.edit?(state.masters.find(x=>x.id===state.edit)?.done_at||new Date().toISOString()):new Date().toISOString()):null,atividade_superint:f.has('atividade_superint'),
    notes:(v.notes||'').trim(),updated_at:new Date().toISOString()
   };
   if(!data.name)return note('Informe o nome do evento.',true);
@@ -465,6 +506,7 @@ export async function mountCalendar({db,perfil,navegar}){
     state.week=iso(monday(ref));if(allowed(ref.slice(0,7)))state.month=ref.slice(0,7);render();return;
   }
   if(act==='print'){print();return}
+  if(act==='personview'||act==='teamview'){state.peopleView=act==='personview'?'person':'team';render();return}
   if(!admin)return;
   if(act==='people')openPeople();
   if(act==='new')open();
@@ -482,7 +524,7 @@ export async function mountCalendar({db,perfil,navegar}){
   if(e.target.id==='calStatus'){state.status=e.target.value;render()}
   if(e.target.matches('[data-cal-done]')&&admin)done(e.target.dataset.calDone,e.target.checked,e.target.dataset.date);
  });
- panel.addEventListener('input',e=>{if(e.target.id==='calSearch'){state.search=e.target.value;render()}});
+ panel.addEventListener('input',e=>{if(e.target.id==='calSearch'){state.search=e.target.value;render()}if(e.target.id==='calPeopleSearch'){const pos=e.target.selectionStart;state.peopleSearch=e.target.value;render();const field=$('calPeopleSearch');field?.focus();field?.setSelectionRange(pos,pos)}});
  // A primeira página será aberta a partir do menu lateral, após a autenticação.
  render();
 }
