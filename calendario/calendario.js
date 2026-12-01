@@ -304,6 +304,7 @@ export async function mountCalendar({db,perfil,navegar}){
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
   const emails=[...new Set(String(v.participant_emails||'').split(/[;,\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
+  if((v.info_owner||'').trim()&&!emails.length)return note('Informe o e-mail do responsável para receber os avisos e lembretes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
   if(recurring&&!['Diário','Semanal','Quinzenal','Mensal'].includes(freq))return note('Escolha periodicidade diária, semanal, quinzenal ou mensal para a recorrência.',true);
   const weekdays=[...new Set(f.getAll('repeat_weekdays').map(Number))].filter(n=>n>=1&&n<=7);
@@ -331,7 +332,16 @@ export async function mountCalendar({db,perfil,navegar}){
    const ok=await load();
    if(!ok)throw Error('Gravado no Supabase, mas não foi possível atualizar a lista. Recarregue a página.');
    if(!state.masters.some(r=>r.id===saved[0].id))throw Error('O evento foi gravado, mas não retornou na consulta.');
-   close();note('Evento salvo.'+(recurring?' Recorrência permanente configurada.':'')+(emails.length?' Avisos de e-mail aguardando o serviço de envio.':''));
+   close();
+   let notify='';
+   if(emails.length){
+    try{
+     const result=await db.functions.invoke('ssc-agenda-mailer',{body:{}});
+     if(result.error)notify=' Avisos enfileirados; o serviço de e-mail precisa estar configurado ou disponível.';
+     else notify=result.data?.sent>0?' '+result.data.sent+' e-mail(s) aceito(s) pelo provedor.':' Notificações na fila para processamento.';
+    }catch(e){notify=' Notificações na fila para processamento.';}
+   }
+   note('Evento salvo no Supabase.'+(recurring?' Recorrência permanente configurada.':'')+notify);
   }catch(e){note('Falha ao salvar o evento: '+(e.message||e),true)}
   finally{btn.disabled=false}
  }
