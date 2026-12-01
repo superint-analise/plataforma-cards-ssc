@@ -467,7 +467,7 @@ async function renderSuperintendencia(){
 function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
- const keys=[['general','Visão Geral'],['tables','Indicadores do Mês'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo']];
+ const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -489,14 +489,14 @@ function montarMenuRRComite(){
  window.__SSC_RR_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',keys.some(x=>x[0]===view));if(keys.some(x=>x[0]===view))expand(true)};
  const committee=document.createElement('div');committee.className='cal-sidebar-group ssc-committee-sidebar-group';
  const button=document.createElement('button');button.type='button';button.className='nav-item cal-sidebar-parent ssc-committee-sidebar-parent';
- button.dataset.view='comite';button.title='Comitê Operacional — Em construção';
- button.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21V7l8-4 8 4v14M8 10h8M8 14h8M8 18h8"/></svg></span><span class="ssc-nav-label">Comitê <small class="ssc-coming-soon">Em construção</small></span>';
+ button.dataset.view='comite';button.title='Comitê Operacional';
+ button.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21V7l8-4 8 4v14M8 10h8M8 14h8M8 18h8"/></svg></span><span class="ssc-nav-label">Comitê</span>';
  committee.append(button);nav.insertBefore(committee,group.nextSibling);
  const main=document.querySelector('.main');
  const page=document.createElement('section');page.className='view-section';page.id='view-comite';
  page.innerHTML='<div class="page-head"><div class="page-title"><h1>Comitê Operacional</h1><p>Em construção</p></div></div><section class="card ssc-committee-placeholder"><h2>Em construção</h2><p>Os indicadores mensais do Comitê Operacional serão disponibilizados nesta área.</p></section>';
  main?.appendChild(page);
- button.addEventListener('click',()=>navegar('comite'));
+ button.addEventListener('click',()=>{if(document.getElementById('view-ssc-comite')){navegar('ssc-comite');window.__SSC_DEC_RENDER_COMITE?.()}else navegar('comite')});
 }
 function montarSecoes(comps){
   montarSuperintendencia(comps);
