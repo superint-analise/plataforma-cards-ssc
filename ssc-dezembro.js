@@ -104,7 +104,7 @@ export function mountDecemberPages({db,perfil,navegar,getCompetencia}){
   create('ssc-speech','Speech','.ssc-sup-sidebar-group .cal-sidebar-children',speech);
   create('ssc-onepage','Onepage','.ssc-sup-sidebar-group .cal-sidebar-children',x=>viewer(x,'onepage'));
   create('ssc-span-super','Span of Control','.ssc-sup-sidebar-group .cal-sidebar-children',x=>viewer(x,'super'));
-  create('ssc-comite','Comitê','.ssc-committee-sidebar-group',comite);
+  create('ssc-comite','Comitê','.ssc-nonexistent-comite-submenu',comite); // O menu principal existente abre esta página.
  }
  window.__SSC_DEC_RENDER_COMITE=()=>{const root=document.querySelector('#view-ssc-comite .ssc-dec-root');if(root)comite(root).catch(console.error)};
  create('ssc-span-regional','Span of Control','.ssc-rr-sidebar-group .cal-sidebar-children',x=>viewer(x,'rr'));
