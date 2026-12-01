@@ -175,7 +175,7 @@ export async function mountCalendar({db,perfil,navegar}){
    const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,notes,atividade_superint,updated_at';
    const [monthly,series,occurrences]=await Promise.all([
     db.from('ssc_agenda_reports').select(fields).in('report_month',[current,next]).limit(3000),
-    db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lte('publish_due',next+'-31').limit(3000),
+    db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lt('publish_due',advance(next,1)+'-01').limit(3000),
     db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lte('occurrence_date',next+'-31').limit(5000)
    ]);
    for(const r of [monthly,series,occurrences])if(r.error)throw r.error;
@@ -251,7 +251,7 @@ export async function mountCalendar({db,perfil,navegar}){
  function close(){ $('calModal').innerHTML='';document.body.style.overflow='';state.edit=null }
  function open(record=null,due='',template=null){
   if(!admin)return;
-  const r=record||{atividade_superint:false,report_month:(due||state.day||state.month+'-01').slice(0,7),name:template?.[0]||'',category:template?.[1]||'Gestão',frequency:template?.[2]||'Mensal',info_type:template?.[3]||'Parcial',period_start:'',period_end:'',publish_due:due,info_owner:'',notes:template?.[4]||'',recurring:false,done:false};
+  const r=record||{atividade_superint:false,report_month:(due||state.month+'-01').slice(0,7),name:template?.[0]||'',category:template?.[1]||'Gestão',frequency:template?.[2]||'Mensal',info_type:template?.[3]||'Parcial',period_start:'',period_end:'',publish_due:due||'',info_owner:'',notes:template?.[4]||'',recurring:false,done:false};
   if(!allowed(r.report_month))return note('Mês fora da janela operacional.',true);
   state.edit=record?.id||null;
   $('calModal').innerHTML='<div class="cal-overlay"><form id="calForm" class="cal-dialog"><header><h3>'+(record?'Editar report':'Novo report')+'</h3><button type="button" class="cal-btn" data-ca="close">Fechar</button></header><div class="cal-fields">'+
