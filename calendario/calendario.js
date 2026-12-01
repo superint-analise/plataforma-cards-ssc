@@ -164,7 +164,8 @@ export async function mountCalendar({db,perfil,navegar}){
     const when=iso(d);if(!occursOn(r,when))continue;
     const marked=checks.get(r.id+'|'+when);
     seen.set(r.id+'|'+when,{...r,publish_due:when,report_month:when.slice(0,7),
-      done:marked===undefined?(when===r.publish_due?Boolean(r.done):false):marked,
+      done:marked===undefined?(when===r.publish_due?Boolean(r.done):false):Boolean(marked.done),
+      done_at:marked===undefined?(when===r.publish_due?r.done_at:null):marked.done_at,
       series_date:r.publish_due,occurrence_date:when,virtual:when!==r.publish_due});
    }
   }
@@ -178,7 +179,7 @@ export async function mountCalendar({db,perfil,navegar}){
  const audienceBadge=r=>r.atividade_superint
   ?'<span class="cal-audience cal-audience-superint" title="Atividade restrita à Superintendência">Superint</span>'
   :'<span class="cal-audience cal-audience-general" title="Atividade Geral">Geral</span>';
- const status=r=>r.done?['done','Concluído']:r.publish_due&&r.publish_due<today?['late','Com atraso']:r.recurring?['ongoing','Em andamento']:r.publish_due?['scheduled','Programado']:['unscheduled','A programar'];
+ const status=r=>r.done?(r.done_at&&r.publish_due&&r.done_at.slice(0,10)>r.publish_due?['late-done','Concluído com atraso']:['done','Concluído']):r.publish_due&&r.publish_due<today?['late','Com atraso']:r.recurring?['ongoing','Em andamento']:r.publish_due?['scheduled','Programado']:['unscheduled','Sem data'];
  const filtered=()=>rows().filter(r=>(!state.category||r.category===state.category)&&(!state.status||status(r)[0]===state.status)&&(!state.search||[r.name,r.info_owner,r.notes,r.category].join(' ').toLowerCase().includes(state.search.toLowerCase()))).sort((a,b)=>(a.publish_due||'9999').localeCompare(b.publish_due||'9999')||a.name.localeCompare(b.name,'pt-BR'));
  const badge=r=>'<span class="cal-state '+status(r)[0]+'">'+status(r)[1]+'</span>';
  const edit=r=>admin?'<button class="cal-btn" data-ca="edit" data-id="'+esc(r.id)+'">Editar</button>':'';
@@ -190,16 +191,16 @@ export async function mountCalendar({db,perfil,navegar}){
  async function load(){
   if(state.busy)return false;state.busy=true;note('Carregando eventos e recorrências…');
   try{
-   const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,notes,atividade_superint,updated_at';
+   const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,done_at,notes,atividade_superint,updated_at';
    const [monthly,series,occurrences]=await Promise.all([
     db.from('ssc_agenda_reports').select(fields).in('report_month',[current,next]).limit(3000),
     db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lt('publish_due',advance(next,1)+'-01').limit(3000),
-    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lt('occurrence_date',advance(next,1)+'-01').limit(5000)
+    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done,done_at').gte('occurrence_date',current+'-01').lt('occurrence_date',advance(next,1)+'-01').limit(5000)
    ]);
    for(const r of [monthly,series,occurrences])if(r.error)throw r.error;
    const map=new Map;for(const r of [...(monthly.data||[]),...(series.data||[])])map.set(r.id,r);
    state.masters=[...map.values()];
-   const checks=new Map((occurrences.data||[]).map(x=>[x.report_id+'|'+x.occurrence_date,x.done]));
+   const checks=new Map((occurrences.data||[]).map(x=>[x.report_id+'|'+x.occurrence_date,{done:x.done,done_at:x.done_at}]));
    state.data=expandAgenda(state.masters,checks);
    render();note('Dados sincronizados. Recorrências projetadas automaticamente nos meses visíveis.');return true;
   }catch(e){note('Erro ao consultar Agenda: '+(e.message||e),true);return false}
@@ -221,9 +222,9 @@ export async function mountCalendar({db,perfil,navegar}){
    const rs=filtered(),count=rs.length||1;
    const values=[
     {value:rs.length,label:'Reports no mês',sub:'Registros no filtro atual',tone:'#009B91',icon:'▤'},
-    {value:rs.filter(r=>r.publish_due).length,label:'Reports programados',sub:'Data de entrega definida',tone:'#59AFC4',icon:'▦'},
+    {value:rs.filter(r=>!r.done&&r.publish_due&&r.publish_due<today).length,label:'Com atraso',sub:'Entregas pendentes após o prazo',tone:'#F5AA41',icon:'!'},
     {value:rs.filter(r=>r.done).length,label:'Reports concluídos',sub:'Entregas marcadas com check',tone:'#007C73',icon:'✓'},
-    {value:rs.filter(r=>!r.done&&(!r.publish_due||r.publish_due<today)).length,label:'Pontos de atenção',sub:'Sem data ou com atraso',tone:'#F5AA41',icon:'!'}
+    {value:rs.filter(r=>!r.publish_due).length,label:'Sem data',sub:'Entregas sem prazo definido',tone:'#59AFC4',icon:'▦'}
    ];
    $('calMetrics').innerHTML=values.map((x,i)=>'<div class="cal-metric" style="--tone:'+x.tone+';--tone-soft:'+x.tone+'19"><div class="cal-metric-icon" aria-hidden="true">'+x.icon+'</div><div class="cal-metric-info"><b class="cal-num">'+x.value+'</b><strong>'+x.label+'</strong><span>'+x.sub+'</span><div class="cal-metric-meter"><i style="width:'+(i===0?100:Math.round(x.value/count*100))+'%"></i></div></div></div>').join('');
  }
@@ -239,7 +240,7 @@ export async function mountCalendar({db,perfil,navegar}){
  function weekly(){
   const start=monday(state.week),end=offset(start,6);
   const days=Array.from({length:7},(_,i)=>{const d=offset(start,i),key=iso(d),rs=visibleRows().filter(r=>r.publish_due===key).filter(r=>(!state.category||r.category===state.category)&&(!state.status||status(r)[0]===state.status)&&(!state.search||[r.name,r.info_owner,r.notes].join(' ').toLowerCase().includes(state.search.toLowerCase())));
-   return '<div class="cal-week-day'+(key===today?' cal-week-today':'')+'"><h4>'+esc(d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}))+' <span class="cal-week-count">'+rs.length+'</span></h4>'+(i===0?'<div class="cal-week-entry">Lembrete · Report semanal</div>':'')+(rs.length?rs.map(r=>'<div class="cal-week-entry '+status(r)[0]+(r.atividade_superint?' superint':'')+'"><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+(r.recurring?' <span class="cal-recurring-tag">↻ Recorrente</span>':'')+'<br>'+esc(r.info_owner||'A definir')+'<br>'+badge(r)+(r.notes?'<p>'+esc(r.notes)+'</p>':'')+edit(r)+'</div>').join(''):'<small>Sem entregas</small>')+(admin&&allowed(key.slice(0,7))?'<button class="cal-btn" data-ca="newday" data-date="'+key+'">+ Report</button>':'')+'</div>'
+   return '<div class="cal-week-day'+(key===today?' cal-week-today':'')+'"><h4>'+esc(d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}))+' <span class="cal-week-count">'+rs.length+'</span></h4>'+(rs.length?rs.map(r=>'<div class="cal-week-entry '+status(r)[0]+(r.atividade_superint?' superint':'')+'"><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+(r.recurring?' <span class="cal-recurring-tag">↻ Recorrente</span>':'')+'<br>'+esc(r.info_owner||'A definir')+'<br>'+badge(r)+(r.notes?'<p>'+esc(r.notes)+'</p>':'')+edit(r)+'</div>').join(''):'<small>Sem entregas</small>')+(admin&&allowed(key.slice(0,7))?'<button class="cal-btn" data-ca="newday" data-date="'+key+'">+ Report</button>':'')+'</div>'
   }).join('');
   return '<div class="cal-panel"><div class="cal-panel-title"><div><h3>Visão semanal</h3><p>'+fmt(iso(start))+' a '+fmt(iso(end))+'</p></div><div class="cal-bar"><button class="cal-btn" data-ca="weekprev">Anterior</button><button class="cal-btn" data-ca="weeknow">Atual</button><button class="cal-btn" data-ca="weeknext">Próxima</button><button class="cal-btn" data-ca="print">PDF / Imprimir</button></div></div><div class="cal-week-scroll"><div class="cal-week">'+days+'</div></div></div>';
  }
@@ -431,8 +432,8 @@ export async function mountCalendar({db,perfil,navegar}){
  async function done(id,checked,day){if(!admin)return;
   const master=state.masters.find(x=>x.id===id);if(!master)return;
   const request=master.recurring&&day
-   ?db.from('ssc_agenda_ocorrencias').upsert({report_id:id,occurrence_date:day,done:checked,updated_at:new Date().toISOString()},{onConflict:'report_id,occurrence_date'})
-   :db.from('ssc_agenda_reports').update({done:checked,updated_at:new Date().toISOString()}).eq('id',id);
+   ?db.from('ssc_agenda_ocorrencias').upsert({report_id:id,occurrence_date:day,done:checked,done_at:checked?new Date().toISOString():null,updated_at:new Date().toISOString()},{onConflict:'report_id,occurrence_date'})
+   :db.from('ssc_agenda_reports').update({done:checked,done_at:checked?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq('id',id);
   const {error}=await request;if(error)return note('Erro ao atualizar: '+error.message,true);await load();
  }
  async function loadModels(){
