@@ -311,6 +311,7 @@ export async function mountCalendar({db,perfil,navegar}){
   const emails=[...new Set(f.getAll('participant_emails').map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
   const permitted=new Set(registeredParticipants.map(p=>p.email));
   if(emails.some(x=>!permitted.has(x)))return note('Somente usuários cadastrados e aprovados podem receber tarefas.',true);
+  if(!emails.length)return note('Selecione pelo menos uma pessoa cadastrada para receber a tarefa.',true);
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
   if((v.info_owner||'').trim()&&!emails.length)return note('Informe o e-mail do responsável para receber os avisos e lembretes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
