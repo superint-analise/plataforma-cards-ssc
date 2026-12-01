@@ -594,46 +594,59 @@ body.v50-dark.ssc-calendar-active #view-calendario .cal-superint-check{display:f
 #view-calendario .cal-person-line small{display:block;font-size:10px;margin-top:3px;color:var(--v-muted,#647d76)}
 #view-calendario .cal-person-line .cal-bar{flex-shrink:0}
 @media(max-width:600px){#view-calendario .cal-person-line{align-items:flex-start;flex-direction:column}#view-calendario .cal-person-line .cal-bar{width:100%}}
-
-/* Conclusão registrada depois da data prevista (persistência done_at). */
-#view-calendario .cal-state.late-done,#view-calendario .cal-event.late-done{background:rgba(245,170,65,.16)!important;color:#b16d10!important;border-color:rgba(245,170,65,.45)!important}
-
-
-/* Dez/2026: calendario mensal por situacao e visao Pessoas */
-#view-calendario .cal-day-statuses{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:21px;margin-top:6px}
-#view-calendario .cal-status-count{display:inline-flex;justify-content:center;align-items:center;min-width:24px;height:21px;border-radius:5px;padding:0 5px;font-size:11px;font-weight:800;background:#eaf5f2;color:#005852}
-#view-calendario .cal-status-count.late{background:#fff1dc;color:#a35d02}
-#view-calendario .cal-status-count.done{background:#d9f5e9;color:#00766d}
-#view-calendario .cal-status-count.late-done{background:#ffe7c7;color:#975100}
-#view-calendario .cal-status-count.scheduled{background:#e4f1ff;color:#215a91}
-#view-calendario .cal-status-count.ongoing{background:#e8e6fc;color:#5b50a4}
-#view-calendario .cal-month-legend{display:flex;gap:13px;flex-wrap:wrap;padding:10px 14px 13px;font-size:10.5px}
-#view-calendario .cal-month-legend span{display:inline-flex;align-items:center;gap:5px;color:var(--v-muted,#58766e)}
-#view-calendario .cal-month-legend i{width:10px;height:10px;border-radius:3px;background:#e9f2ef}
-#view-calendario .cal-month-legend i.late{background:#f5aa41}
-#view-calendario .cal-month-legend i.done{background:#009b91}
-#view-calendario .cal-month-legend i.late-done{background:#cc8c39}
-#view-calendario .cal-month-legend i.scheduled{background:#5c9ad7}
-#view-calendario .cal-month-legend i.ongoing{background:#8a82c6}
-#view-calendario .cal-day-group{border-top:1px solid rgba(127,155,148,.16);padding-top:10px;margin-top:10px}
-#view-calendario .cal-day-group h4{font-size:11px;font-weight:800;margin:0 0 8px;color:var(--v-ink,#173d39)}
-#view-calendario .cal-day-group h4 small{font-weight:500;margin-left:4px}
-#view-calendario .cal-assigned-summary{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
-#view-calendario .cal-person-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(0,155,145,.16);border-radius:15px;padding:3px 7px;font-size:10px;color:var(--v-ink,#173d39)}
-#view-calendario .cal-person-chip b,#view-calendario .cal-person-avatar{display:inline-flex;justify-content:center;align-items:center;background:#009b91;color:#fff;border-radius:50%;width:22px;height:22px;font-size:9px;flex-shrink:0}
-#view-calendario .cal-done-action{display:inline-flex;align-items:center;gap:5px;margin-left:5px;font-size:10.5px;cursor:pointer}
-#view-calendario .cal-people-search{width:100%;background:var(--v-surface,#fff);border:1px solid rgba(0,155,145,.23);border-radius:8px;padding:10px;margin:6px 0 16px;color:var(--v-ink,#173d39)}
-#view-calendario .cal-person-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-#view-calendario .cal-person-card{background:var(--v-surface,#fff);border:1px solid rgba(0,155,145,.19);border-radius:9px;padding:12px;min-width:0}
-#view-calendario .cal-person-card h4{display:flex;align-items:center;gap:7px;margin:0 0 7px;font-size:12px;color:var(--v-ink,#173d39)}
-#view-calendario .cal-person-card>small{font-size:10px;color:var(--v-muted,#58766e);overflow-wrap:anywhere}
-#view-calendario .cal-person-task{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 0;border-top:1px solid rgba(127,155,148,.15);font-size:10.5px}
-#view-calendario .cal-person-task>span:first-child{flex:1;min-width:120px}
-#view-calendario .cal-person-task label{cursor:pointer;white-space:nowrap}
-#view-calendario .cal-team-navigation{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:9px 0}
-#view-calendario .cal-team-scroll{overflow-x:auto}
-#view-calendario .cal-team-table{border-collapse:collapse;width:100%;min-width:670px;font-size:10.5px}
-#view-calendario .cal-team-table th,#view-calendario .cal-team-table td{padding:10px 8px;vertical-align:top;border:1px solid rgba(127,155,148,.18);text-align:left}
-#view-calendario .cal-team-table th{background:rgba(0,155,145,.10);color:var(--v-ink,#173d39)}
-#view-calendario .cal-team-task{padding:5px;margin-bottom:4px;border-left:3px solid #009b91;border-radius:3px;background:rgba(0,155,145,.08)}
-#view-calendario .cal-team-task.late{border-color:#f5aa41;background:rgba(245,170,65,.09)}
+/* ===== dez/2026: visão mensal com contagem por situação, Pessoas e painel do dia ===== */
+#view-calendario .cal-day-top{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+#view-calendario .cal-pills{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+#view-calendario .cal-pill{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;font-size:10px;font-weight:800;font-style:normal;background:#eef3f0;color:#58746b}
+#view-calendario i.cal-pill{min-width:10px;width:10px;height:10px;padding:0}
+#view-calendario .cal-pill.done{background:#2FA77C;color:#fff}
+#view-calendario .cal-pill.donelate{background:#7FB8A5;color:#073A2E}
+#view-calendario .cal-pill.late{background:#C4453D;color:#fff}
+#view-calendario .cal-pill.scheduled{background:#F5AA41;color:#3A2400}
+#view-calendario .cal-pill.ongoing{background:#3B8FB3;color:#fff}
+#view-calendario .cal-pill.unscheduled{background:#B9C7C3;color:#24403B}
+#view-calendario .cal-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;color:var(--cal-muted)}
+#view-calendario .cal-legend span{display:inline-flex;align-items:center;gap:5px}
+#view-calendario .cal-chip{display:block;max-width:100%;padding:4px 6px;border-radius:6px;font-size:10px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid #9DB3AE;background:#F1F6F4;color:#34524C}
+#view-calendario .cal-chip.done{border-left-color:#2FA77C;background:#E3F5EC;color:#146B4C}
+#view-calendario .cal-chip.donelate{border-left-color:#7FB8A5;background:#EAF4F0;color:#2D6553}
+#view-calendario .cal-chip.late{border-left-color:#C4453D;background:#FCECEA;color:#9C3832}
+#view-calendario .cal-chip.scheduled{border-left-color:#F5AA41;background:#FFF4E2;color:#87591A}
+#view-calendario .cal-chip.ongoing{border-left-color:#3B8FB3;background:#E7F2F8;color:#2A6C88}
+#view-calendario .cal-chip.superint{box-shadow:inset 0 0 0 1px #F5AA4166}
+#view-calendario .cal-side-group{margin:10px 0 4px}
+#view-calendario .cal-side-group h4{display:flex;align-items:center;gap:7px;margin:0 0 2px;font-size:11.5px;color:#31554b;text-transform:uppercase;letter-spacing:.04em}
+#view-calendario .cal-item-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#view-calendario .cal-item-f{display:flex;align-items:center;gap:6px;margin-top:4px}
+#view-calendario .cal-item-a{display:flex;gap:6px;margin-top:6px}
+#view-calendario .cal-quick{border:1px solid #2FA77C;background:#E3F5EC;color:#146B4C;border-radius:7px;font-size:11px;font-weight:800;padding:4px 9px;cursor:pointer}
+#view-calendario .cal-quick:disabled{opacity:.5}
+#view-calendario .cal-avs{display:inline-flex}
+#view-calendario .cal-avs i,#view-calendario .cal-lane-who i,#view-calendario .cal-person-btn i,#view-calendario .cal-person-head i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0B5550;color:#fff;font-size:9.5px;font-weight:800;font-style:normal;border:2px solid #fff;margin-left:-5px}
+#view-calendario .cal-avs i:first-child{margin-left:0}
+#view-calendario .cal-people-layout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);min-height:420px}
+#view-calendario .cal-people-col{border-right:1px solid var(--cal-line);padding:8px;display:flex;flex-direction:column;gap:4px;max-height:640px;overflow:auto}
+#view-calendario .cal-person-btn{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:8px;cursor:pointer;color:#142C29}
+#view-calendario .cal-person-btn i{width:32px;height:32px;margin:0;font-size:11px}
+#view-calendario .cal-person-btn b{display:block;font-size:12.5px}#view-calendario .cal-person-btn small{font-size:11px;color:var(--cal-muted)}
+#view-calendario .cal-person-btn em{color:#C4453D;font-style:normal;font-weight:800}
+#view-calendario .cal-person-btn.on{background:#E7F4EF;border-color:#9FD8CB}
+#view-calendario .cal-people-detail{padding:14px 18px;min-width:0}
+#view-calendario .cal-person-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#view-calendario .cal-person-head i{width:44px;height:44px;margin:0;font-size:15px;background:#009B91}
+#view-calendario .cal-person-head h3{margin:0;font-size:17px;color:#142C29!important}#view-calendario .cal-person-head p{margin:2px 0 0;font-size:11.5px;color:var(--cal-muted)}
+#view-calendario .cal-person-item{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #edf3f0}
+#view-calendario .cal-person-item strong{font-size:12.5px;color:#142C29!important;margin-right:6px}#view-calendario .cal-person-item small{display:block;font-size:10.5px;color:var(--cal-muted)}
+#view-calendario .cal-person-date{display:grid;place-items:center;border-radius:9px;background:#F1F7F3;padding:4px 0}
+#view-calendario .cal-person-date b{font-size:16px;color:#0B5550}#view-calendario .cal-person-date small{font-size:9.5px;text-transform:uppercase;color:var(--cal-muted)}
+#view-calendario .cal-lanes{min-width:980px;display:flex;flex-direction:column}
+#view-calendario .cal-lane{display:grid;grid-template-columns:190px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--cal-line)}
+#view-calendario .cal-lane>div{padding:7px;min-width:0;display:flex;flex-direction:column;gap:4px;border-left:1px solid #eef4f2}
+#view-calendario .cal-lane-h>div{font-size:10.5px;font-weight:800;color:#55736C;text-transform:uppercase;background:#F1F7F3}
+#view-calendario .cal-lane-who{flex-direction:row!important;align-items:center;gap:8px!important}
+#view-calendario .cal-lane-who i{margin:0;width:28px;height:28px}
+#view-calendario .cal-lane-who b{font-size:12px;color:#142C29!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view-calendario .cal-lane-day.today{background:#F3FBF8}
+#view-calendario .cal-state.donelate{background:#EAF4F0;color:#2D6553}
+#view-calendario .cal-state.unscheduled{background:#EEF1F0;color:#5E7A75}
+@media(max-width:760px){#view-calendario .cal-people-layout{grid-template-columns:1fr}#view-calendario .cal-people-col{border-right:0;border-bottom:1px solid var(--cal-line);max-height:260px}#view-calendario .cal-pills{display:none}}
