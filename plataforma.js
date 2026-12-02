@@ -400,7 +400,7 @@ async function renderSuperintendencia(){
   const badOwn=String(d['Cor do Avanço']||'').toUpperCase()==='RUIM'||String(d['Eficiência']||'').includes('⚠');
   return {o,d,mapping,bad,badOwn};
  });
- const risk=rows.filter(x=>x.badOwn).length;
+ const risk=rows.filter(x=>x.badOwn||x.bad.length>0).length;
  const goodCount=rows.length-risk;
  const kpis=[
   ['Nota oficial',score===null?'—':two(score),score===null?'Aguardando resultado oficial':score>=15?'Meta 15 atingida':'Abaixo da Meta 15'],
@@ -412,12 +412,12 @@ async function renderSuperintendencia(){
    '<div class="ssc-sup-kpi"><small>'+escapeHTML(k[0])+'</small><strong style="color:'+(i===0||i===2?score===null?'var(--v-ink,#183b37)':score>=15?'#009B91':'#F5AA41':i===3&&risk?'#F5AA41':'var(--v-ink,#183b37)')+'">'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
+  if(!bad.length)return '';
   const label=mapping.link?mapping.link.label:null;
   const intro=label?'Abertura operacional relacionada a '+label+' — '+bad.length+' desvio(s) desfavorável(is).':'Não há vínculo operacional direto validado para este indicador.';
-  const body=bad.length?'<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Planejado</th><th>Realizado</th><th>Desvio (%)</th></tr></thead><tbody>'+
-    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>':
-    '<p class="ssc-sup-empty">'+(label?'Nenhum desvio negativo encontrado para a correspondência disponível.':'Este indicador é acompanhado no resultado oficial, sem associação regional direta.')+'</p>';
-  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="13"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
+  const body='<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Planejado</th><th>Realizado</th><th>Desvio (%)</th></tr></thead><tbody>'+
+    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>';
+  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="12"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
    '<div class="ssc-sup-just-open"><h3>Justificativas dos desvios</h3>'+sscSupJustificativas(o,{...mapping,bad},comp)+'</div><small>Desvio (%) é o afastamento operacional desfavorável; não equivale a pontos perdidos na nota oficial.</small></div></td></tr>';
  };
  // Mesmo layout da tabela de "Indicadores do Mês" (função table() da página), + Diagnóstico e Justificativas.
@@ -428,15 +428,29 @@ async function renderSuperintendencia(){
  };
  const supRows=rows.map(item=>({...item.d,"Indicador":item.o.indicador,"Região":"Superintendência","Coordenação":"Superintendência",
    "Planejado":formatValue(item.d.Planejado,item.d),"Realizado":formatValue(item.d.Realizado,item.d),"Avanço":supAvanco(item)}));
- const diagCell=(item,i)=>{const {bad,badOwn,mapping}=item;
-  return '<span class="ssc-sup-diag-static '+(bad.length||badOwn?'attention':'neutral')+'">'+(bad.length||badOwn?'Atenção':mapping.link?'Sem desvio':'Sem vínculo')+'</span>';};
- const justCell=(item,i)=>'<button type="button" class="ssc-sup-just-trigger" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' desvio(s) <span aria-hidden="true">⌄</span></button>';
+ const justCell=(item,i)=>{
+  if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
+  return '<button type="button" class="ssc-sup-just-trigger bad" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' '+(item.bad.length===1?'desvio':'desvios')+' <span aria-hidden="true">⌄</span></button>';
+ };
+ const officialStatus=item=>{
+  const color=supNormalize(item.d['Cor do Avanço']||'');
+  if(color==='RUIM'||color==='LARANJA'||color==='VERMELHO'||String(item.d['Eficiência']||'').includes('⚠'))return 'bad';
+  if(color==='BOM'||color==='VERDE'||color==='OK'||String(item.d['Eficiência']||'').includes('✅'))return 'good';
+  const avance=num(item.d['Avanço']),plan=num(item.d.Planejado),real=num(item.d.Realizado);
+  if(item.mapping.link&&plan!==null&&real!==null&&plan!==0){
+   const threshold=item.mapping.link.threshold;
+   return (item.mapping.link.lower?real/plan<=threshold:real/plan>=threshold)?'good':'bad';
+  }
+  return avance===null?'neutral':avance>=1?'good':'bad';
+ };
  const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
-   extraHead:'<th>Diagnóstico</th><th>Justificativas</th>',
-   extraCells:(r,i)=>'<td>'+diagCell(rows[i],i)+'</td><td>'+justCell(rows[i],i)+'</td>',
-   afterRow:(r,i)=>details(rows[i],i)
+   extraHead:'<th>Justificativas</th>',
+   extraCells:(r,i)=>'<td>'+justCell(rows[i],i)+'</td>',
+   indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   realizadoClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   afterRow:(r,i)=>rows[i].bad.length?details(rows[i],i):''
   }):'';
- const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Valores oficiais da competência selecionada. Diagnóstico informa o status; clique na quantidade de desvios em Justificativas para consultar as ocorrências e os comentários das regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
+ const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador e Realizado seguem a situação oficial da meta (verde dentro, laranja fora). Justificativas contam somente regionais fora da meta e abrem apenas quando há desvios.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
  (rows.length?tableHTML:'<p class="ssc-sup-empty">Sem indicadores publicados nesta competência.</p>')+'</section>';
  const noteworthy=rows.flatMap(x=>x.bad.map(y=>({...y,ind:x.o.indicador}))).sort((a,b)=>b.loss-a.loss);
  const movements=[
@@ -455,7 +469,7 @@ async function renderSuperintendencia(){
    const jb=event.target.closest('[data-sup-just]');
    if(jb){window.__SSC_JUST_API?.open(jb.dataset.supJust);return;}
    const trigger=event.target.closest('[data-sup-toggle]');
-   if(!trigger||!box.contains(trigger))return;
+   if(!trigger||!box.contains(trigger)||!rows[Number(trigger.dataset.supToggle)]?.bad.length)return;
    const idx=trigger.dataset.supToggle,detail=box.querySelector('#sscSupDetail'+idx);
    if(!detail)return;
    const open=detail.hidden;
@@ -851,12 +865,13 @@ async function listarUsuarios(){
 function sscSupJustificativas(o,mapping,comp){
  const api=window.__SSC_JUST_API;if(!api)return '—';
  if(mapping.link){
-  const alvo=mapping.bad?.length?mapping.bad:mapping.ranked;
+  const alvo=mapping.bad||[];
+  if(!alvo.length)return '';
   const itens=alvo.slice(0,2).map(x=>{
    const j=api.latestAny(x.reg,x.coord,x.indicador);
    return '<p><span class="src">'+escapeHTML(x.reg)+' · '+escapeHTML(sscShort(x.coord))+' · '+escapeHTML(x.indicador)+'</span>'+(j?escapeHTML(j.justificativa):'<span class="pend">Sem justificativa da regional</span>')+'</p>';
   }).join('');
-  const resto=alvo.length>2?'<span class="src">+'+(alvo.length-2)+' variáveis no Diagnóstico</span>':'';
+  const resto=alvo.length>2?'<span class="src">+'+(alvo.length-2)+' outros desvios identificados</span>':'';
   return '<div class="ssc-sup-just">'+(itens?itens+resto:'<span class="src">Sem desvio nas variáveis regionais ligadas.</span>')+'</div>';
  }
  return '<div class="ssc-sup-just"><span class="src">Sem variável regional ligada a este indicador.</span></div>';
