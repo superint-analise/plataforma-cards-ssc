@@ -3624,7 +3624,7 @@ body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
     <div class="page-head">
       <div class="page-title">
         <h1>Analítico</h1>
-        <p>Resultado de cada indicador por coordenação: mês a mês (semanas lançadas) ou acumulado, com as justificativas.</p>
+        <p>Mensal: dados exclusivos do Onepage ou da base Python (Parcial/Total). Acumulado: indicadores históricos acumulados.</p>
       </div>
 
       <div class="filters ssc-tables-filters">
@@ -3647,7 +3647,7 @@ body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
 
 
     <div id="sscAnaliticoInfo" class="ssc-an-bar"></div>
-    <div id="sscMensalConsolidacao"></div>
+    <div id="sscMensalConsolidacao" hidden></div>
     <div class="ssc-ind-coord-filter"><strong>Coordenações exibidas</strong><div id="sscTableCoordChecks" class="ssc-ind-coord-checks"></div></div>
     <div id="allRegionTables"></div>
   </section>
@@ -5529,6 +5529,7 @@ function renderAllRegionTables(){
   sscAnaliticoBar();
   const mens=document.getElementById('sscMensalConsolidacao');if(mens){mens.hidden=SSC_AN.view!=='mensal';if(!mens.hidden&&window.__SSC_MONTHLY)window.__SSC_MONTHLY.render(mens).catch(console.error);} 
   const controls=document.querySelector('#view-tables .ssc-ind-coord-filter');if(controls)controls.hidden=SSC_AN.view==='mensal';
+  const accumulatedPeriodFilter=document.querySelector('#sscPeriodTables')?.closest('.filter');if(accumulatedPeriodFilter)accumulatedPeriodFilter.hidden=SSC_AN.view==='mensal';
   sscTableBindFilters();
   sscTableSyncFilters();
   sscTableCoordinateChecks();
