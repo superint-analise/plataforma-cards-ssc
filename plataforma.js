@@ -344,6 +344,35 @@ function sscSupMapImpact(rows,official){
  }).filter(Boolean).sort((a,b)=>b.loss-a.loss);
  return {link,ranked};
 }
+// Classificação mensal: respeita status oficial quando disponível, senão calcula
+// com sentido do indicador e regra de meta. Nunca altera a nota publicada.
+function sscSupClassificar(o){
+ const d=o?.dados||o||{},name=supNormalize(o?.indicador||d['Indicador']);
+ const color=supNormalize(d['Cor do Avanço']||'');
+ if(['RUIM','LARANJA','VERMELHO'].includes(color)||String(d['Eficiência']||'').includes('⚠'))return {status:'bad',fonte:'oficial'};
+ if(['OK','BOM','VERDE'].includes(color)||String(d['Eficiência']||'').includes('✅'))return {status:'good',fonte:'oficial'};
+ const p=Number(d.Planejado),r=Number(d.Realizado);
+ if(!Number.isFinite(p)||!Number.isFinite(r)||p===0)return {status:'neutral',fonte:'indisponível'};
+ const lower=/PMSO|ERRO DE LEITURA|NAO LIDOS|PERDAS NAO TECNICAS|FORA PRAZO/.test(name);
+ const threshold=/CAPEX/.test(name)?.9:1;
+ return {status:(lower?r<=p*threshold+1e-9:r>=p*threshold-1e-9)?'good':'bad',fonte:'calculada'};
+}
+// Faixas de outubro/2026: bandas não implicam interpolação exata.
+function sscSupFaixa(ind,real,comp){
+ if(comp!=='2026-10'||!Number.isFinite(Number(real)))return null;
+ const v=Number(real),name=supNormalize(ind);
+ let points=null,dir='higher';
+ if(name.includes('CAPEX')){points=[1146.05,1206.36,1266.68];dir='lower';}
+ else if(name.includes('PMSO')){points=[766.19,806.52,846.85];dir='lower';}
+ else if(name.includes('UNITIZACAO'))points=[919.59,1019,1098.26];
+ else if(name.includes('ARRECADACAO'))points=[97.34,97.70,98.06];
+ else if(name.includes('ERRO DE LEITURA')){points=[10540,11712,12648];dir='lower';}
+ else if(name.includes('NAO LIDOS')){points=[6.14,6.43,6.66];dir='lower';}
+ if(!points)return null;
+ const [a,b,c]=points;
+ if(dir==='higher')return v<a?'0':v<b?'5–10':v<c?'10–15':'15';
+ return v<a?'15':v<b?'10–15':v<c?'5–10':'0';
+}
 function montarSuperintendencia(comps){
  if(!acessoCompleto())return;
  if(!$('view-superintendencia')){
@@ -401,8 +430,9 @@ async function renderSuperintendencia(){
  const rows=official.map(o=>{
   const d=o.dados||{},mapping=sscSupMapImpact(regional,o);
   const bad=mapping.ranked.filter(x=>x.loss>1e-8);
-  const badOwn=String(d['Cor do Avanço']||'').toUpperCase()==='RUIM'||String(d['Eficiência']||'').includes('⚠');
-  return {o,d,mapping,bad,badOwn};
+  const classif=sscSupClassificar(o);
+  const badOwn=classif.status==='bad';
+  return {o,d,mapping,bad,badOwn,classif};
  });
  const risk=rows.filter(x=>x.badOwn||x.bad.length>0).length;
  const goodCount=rows.length-risk;
@@ -410,10 +440,14 @@ async function renderSuperintendencia(){
   ['Nota oficial',score===null?'—':two(score),score===null?'Aguardando resultado oficial':score>=15?'Meta 15 atingida':'Abaixo da Meta 15'],
   ['Mês anterior',prevScore===null?'—':two(prevScore),previous?competenciaLabel(previous.competencia)+(delta===null?'':' · '+(delta>0?'+':'')+two(delta)):'Sem histórico'],
   ['Desempenho',score===null?'—':two(score/15*100)+'%',score===null?'Sem nota oficial':score>=15?'Dentro da meta':'Fora da meta'],
-  ['Eficiência',rows.length?goodCount+' / '+rows.length:'—',rows.length?'Indicadores sem alerta oficial':'Sem indicadores']
+  ['Eficiência',rows.length?goodCount+' / '+rows.length:'—',rows.length?'Indicadores dentro da meta (oficial ou calculada)':'Sem indicadores']
  ];
  const kpiHTML='<div class="ssc-sup-kpis">'+kpis.map((k,i)=>
    '<div class="ssc-sup-kpi"><small>'+escapeHTML(k[0])+'</small><strong style="color:'+(i===0||i===2?score===null?'var(--v-ink,#183b37)':score>=15?'#009B91':'#F5AA41':i===3&&risk?'#F5AA41':'var(--v-ink,#183b37)')+'">'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
+ const faixasHTML=comp==='2026-10'?'<section class="card ssc-sup-bands"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">FAIXAS DE PONTUAÇÃO · OUTUBRO/2026</span><h2>Indicadores e faixas</h2><p>Limites informados para outubro. Intervalos intermediários não são notas exatas; Perdas ATC ainda precisa de regra específica.</p></div></div><div class="ssc-sup-band-grid">'+rows.map(item=>{
+  const band=sscSupFaixa(item.o.indicador,item.d.Realizado,comp);
+  return band?'<div class="ssc-sup-band-row"><span>'+escapeHTML(item.o.indicador)+'</span><b>'+escapeHTML(band)+' pontos</b></div>':'';
+ }).join('')+'</div></section>':'';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
   if(!bad.length)return '';
@@ -453,25 +487,16 @@ async function renderSuperintendencia(){
   if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
   return '<button type="button" class="ssc-sup-just-trigger bad" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' '+(item.bad.length===1?'desvio':'desvios')+' <span aria-hidden="true">⌄</span></button>';
  };
- const officialStatus=item=>{
-  const color=supNormalize(item.d['Cor do Avanço']||'');
-  if(color==='RUIM'||color==='LARANJA'||color==='VERMELHO'||String(item.d['Eficiência']||'').includes('⚠'))return 'bad';
-  if(color==='BOM'||color==='VERDE'||color==='OK'||String(item.d['Eficiência']||'').includes('✅'))return 'good';
-  const avance=num(item.d['Avanço']),plan=num(item.d.Planejado),real=num(item.d.Realizado);
-  if(item.mapping.link&&plan!==null&&real!==null&&plan!==0){
-   const threshold=item.mapping.link.threshold;
-   return (item.mapping.link.lower?real/plan<=threshold:real/plan>=threshold)?'good':'bad';
-  }
-  return avance===null?'neutral':avance>=1?'good':'bad';
- };
+ const officialStatus=item=>item.classif.status;
  const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
    extraHead:'<th>Justificativas</th>',
    extraCells:(r,i)=>'<td>'+justCell(rows[i],i)+'</td>',
+   eficienciaClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    realizadoClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    afterRow:(r,i)=>rows[i].bad.length?details(rows[i],i):''
   }):'';
- const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador e Realizado seguem a situação oficial da meta (verde dentro, laranja fora). Justificativas contam somente regionais fora da meta e abrem apenas quando há desvios.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
+ const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador, Realizado e Eficiência seguem a mesma regra de meta. Nos meses sem cor oficial, a situação é calculada a partir de Planejado e Realizado; justificativas abrem somente com desvios regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
  (rows.length?tableHTML:'<p class="ssc-sup-empty">Sem indicadores publicados nesta competência.</p>')+'</section>';
  const noteworthy=rows.flatMap(x=>x.bad.map(y=>({...y,ind:x.o.indicador}))).sort((a,b)=>b.loss-a.loss);
  const movements=[
@@ -484,7 +509,7 @@ async function renderSuperintendencia(){
  const icons={up:'<path d="m4 16 6-6 4 4 6-7"/><path d="M15 7h5v5"/>',down:'<path d="m4 8 6 6 4-4 6 7"/><path d="M15 17h5v-5"/>',warn:'<path d="M12 4 2.8 19h18.4z"/><path d="M12 10v4M12 17h.01"/>',target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>'};
  const readings='<section class="card ssc-sup-readings"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">VISÃO GERENCIAL</span><h2>Leituras do mês</h2><p>Resumo gerencial; os detalhes por indicador estão na tabela acima.</p></div></div><ul class="v50-ins">'+movements.map(x=>'<li class="'+x.kind+'"><svg viewBox="0 0 24 24">'+icons[x.kind]+'</svg><span>'+x.text+'</span></li>').join('')+'</ul></section>';
  const trends='<section class="card ssc-sup-trend"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">EVOLUÇÃO TEMPORAL</span><h2>Histórico da nota oficial</h2><p>Notas mensais publicadas · gráfico interativo com Meta 15 e média histórica.</p></div></div><div class="ssc-sup-trend-legend"><span><i></i>Nota oficial</span><span><em></em>Meta 15</span><span>Média histórica</span></div><div id="sscSupTrendChart" class="ssc-sup-trend-chart v41-lc"></div></section>';
- box.innerHTML=kpiHTML+table+'<div class="ssc-sup-lower-grid">'+trends+readings+'</div>';
+ box.innerHTML=kpiHTML+table+faixasHTML+'<div class="ssc-sup-lower-grid">'+trends+readings+'</div>';
  if(!box.dataset.supDiagBound){
   box.addEventListener('click',event=>{
    const jb=event.target.closest('[data-sup-just]');
