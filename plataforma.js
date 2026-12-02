@@ -79,6 +79,11 @@ async function iniciar(){
   document.body.classList.add('auth-ok');auth.style.display='none';
   await trocarCompetencia(competencia);
   montarSecoes(comps);
+  try{
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261202-parcial-total-v1');
+    mountMonthlyConsolidation({db,perfil});
+    await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
+  }catch(error){console.error('Módulo mensal independente:',error)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
     const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-painel-v1');
@@ -105,6 +110,7 @@ async function trocarCompetencia(comp){
   window.__SSC_SET_CONTEXT?.(comp,semanas);
   window.__CARREGAR_DADOS_SEGUROS(m.map(x=>x.dados),perfil.perfil);
   await mostrarRankingAutorizado();
+  window.__SSC_MONTHLY?.onNewContext?.();
   for(const id of ['sscPeriodoPrincipal','sscPeriodTables','sscPeriodComparison','sscPeriodMemory']){
     const sel=$(id);
     if(sel && [...sel.options].some(opt=>opt.value===comp))sel.value=comp;
@@ -127,6 +133,7 @@ function navegar(view){
   if(view==='comite')renderComite();
   if(view==='sup-speech')renderSpeech();
   if(view==='sup-onepage')renderOnepageSup();
+  if(view==='tables'&&window.__SSC_MONTHLY?.state?.rows){window.__SSC_MONTHLY.render('#sscMensalConsolidacao').catch(console.error);}
   if(view==='sup-span')renderSpanSup();
   if(view==='rr-span')renderSpanRR();
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
@@ -717,7 +724,11 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
  fr.srcdoc=report.html;
  if(tipo==='onepage_superintendencia'){
   sscOpEditorButton();
-  fr.addEventListener('load',()=>{sscOpApplyComments(fr.contentDocument,report.competencia).catch(err=>console.error('Aplicação de justificativas:',err));},{once:true});
+  window.__SSC_MONTHLY?.addOnepageButton?.();
+  fr.addEventListener('load',async()=>{try{
+   await sscOpApplyComments(fr.contentDocument,report.competencia);
+   await window.__SSC_MONTHLY?.applyToOnepage?.(fr.contentDocument,report.competencia,'parcial');
+  }catch(err){console.error('Aplicação do Onepage mensal:',err)}},{once:true});
  }
  pdf.disabled=false;
  status.dataset.competencia=report.competencia;
