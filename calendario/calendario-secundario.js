@@ -1,0 +1,142 @@
+// Calendário secundário: permissão de visualização por lista controlada exclusivamente pelo Criador.
+export async function mountSecondaryCalendar({db,perfil,navegar}){
+ if(document.getElementById('view-calendario-secundario'))return;
+ const creator=perfil?.aprovado===true&&perfil?.perfil==='criador';
+ const uid=perfil?.usuario_id;
+ if(!uid||!perfil?.aprovado)return;
+ const accessTable='ssc_calendario_secundario_acessos';
+ const taskTable='ssc_calendario_secundario_tarefas';
+ let accessRows=[];
+ if(!creator){
+  const {data,error}=await db.from(accessTable).select('usuario_id').eq('usuario_id',uid).maybeSingle();
+  if(error){console.error('Falha ao verificar acesso ao calendário secundário:',error);return;}
+  if(!data)return;
+ }
+ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+ const pad=n=>String(n).padStart(2,'0');
+ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+ const startOfMonth=m=>m+'-01';
+ const shiftMonth=(m,delta)=>{const [y,n]=m.split('-').map(Number);const d=new Date(y,n-1+delta,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+ const dateLabel=s=>new Date(s+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
+ const monthLabel=s=>dateLabel(startOfMonth(s)).replace(/^01 de /,'').replace(/^1 de /,'');
+ const state={month:today().slice(0,7),day:today(),tasks:[],users:[],access:accessRows,editing:null,query:'',busy:false,error:'',loaded:false};
+ const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
+ if(!nav||!main)return;
+ const item=document.createElement('button');
+ item.type='button';item.className='nav-item ssc-sec-menu';
+ item.dataset.view='calendario-secundario';
+ item.innerHTML='<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h8M8 18h5"/></svg></span><span class="ssc-nav-label">Calendário secundário</span>';
+ item.title='Tarefas secundárias · acesso restrito';
+ const calendarNav=nav.querySelector('.cal-sidebar-group:not(.ssc-sup-sidebar-group):not(.ssc-rr-sidebar-group)');
+ calendarNav?.insertAdjacentElement('afterend',item) ?? nav.appendChild(item);
+ const page=document.createElement('section');
+ page.id='view-calendario-secundario';page.className='view-section ssc-sec-page';
+ main.appendChild(page);
+ const setMessage=(message,bad=false)=>{
+  state.error=message;
+  const el=page.querySelector('#sscSecMessage');
+  if(el){el.textContent=message;el.dataset.bad=String(bad);}
+ };
+ async function load(){
+  const beginning=startOfMonth(state.month),ending=startOfMonth(shiftMonth(state.month,1));
+  const requests=[db.from(taskTable).select('id,titulo,descricao,data,concluida,criado_em').gte('data',beginning).lt('data',ending).order('data',{ascending:true}).order('titulo')];
+  if(creator){
+   requests.push(db.from(accessTable).select('usuario_id,concedido_em'));
+   requests.push(db.from('perfis').select('usuario_id,nome,email,perfil,regiao,aprovado').eq('aprovado',true).order('nome'));
+  }
+  const results=await Promise.all(requests);
+  for(const r of results)if(r.error)throw r.error;
+  state.tasks=results[0].data||[];
+  if(creator){state.access=results[1].data||[];state.users=results[2].data||[];}
+  state.loaded=true;render();
+ }
+ function dayView(){
+  const rows=state.tasks.filter(x=>x.data===state.day);
+  return '<div class="ssc-sec-box"><div class="ssc-sec-box-head"><div><strong>'+esc(dateLabel(state.day))+'</strong><small>'+rows.length+' tarefa(s)</small></div>'+(creator?'<button type="button" data-sec-action="new" class="ssc-sec-primary">+ Nova tarefa</button>':'')+'</div>'+
+   (rows.length?rows.map(x=>'<article class="ssc-sec-task'+(x.concluida?' done':'')+'"><div><b>'+esc(x.titulo)+'</b><p>'+esc(x.descricao||'Sem descrição')+'</p><small>'+(x.concluida?'Concluída':'Pendente')+'</small></div>'+
+    (creator?'<div class="ssc-sec-task-actions"><button type="button" data-sec-edit="'+esc(x.id)+'">Editar</button><button type="button" data-sec-toggle="'+esc(x.id)+'">'+(x.concluida?'Reabrir':'Concluir')+'</button><button type="button" data-sec-delete="'+esc(x.id)+'">Excluir</button></div>':'')+'</article>').join(''):'<p class="ssc-sec-muted">Nenhuma tarefa prevista para esta data.</p>')+'</div>';
+ }
+ function calendarView(){
+  const [year,month]=state.month.split('-').map(Number),offset=(new Date(year,month-1,1).getDay()+6)%7,last=new Date(year,month,0).getDate();
+  const cells=Math.ceil((offset+last)/7)*7;
+  const counts=new Map();
+  state.tasks.forEach(t=>counts.set(t.data,(counts.get(t.data)||0)+1));
+  return '<div class="ssc-sec-box"><div class="ssc-sec-weekdays">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="ssc-sec-days">'+Array.from({length:cells},(_,i)=>{
+   const n=i-offset+1;if(n<1||n>last)return '<span class="ssc-sec-blank"></span>';
+   const date=state.month+'-'+pad(n),count=counts.get(date)||0;
+   return '<button type="button" class="ssc-sec-day'+(date===state.day?' selected':'')+(date===today()?' today':'')+'" data-sec-day="'+date+'"><b>'+n+'</b>'+(count?'<small>'+count+' tarefa'+(count===1?'':'s')+'</small>':'')+'</button>';
+  }).join('')+'</div></div>';
+ }
+ function userView(){
+  if(!creator)return '';
+  const allowed=new Set(state.access.map(x=>x.usuario_id));
+  const users=state.users.filter(u=>u.usuario_id!==uid&&(!state.query||[u.nome,u.email,u.regiao,u.perfil].join(' ').toLowerCase().includes(state.query.toLowerCase())));
+  return '<div class="ssc-sec-box ssc-sec-access"><div class="ssc-sec-box-head"><div><strong>Quem pode visualizar</strong><small>Somente o Criador altera esta lista. Os demais usuários não veem este cadastro.</small></div><span class="ssc-sec-counter">'+state.access.length+' autorizado(s)</span></div>'+
+   '<input type="search" id="sscSecSearch" placeholder="Buscar pessoa por nome, e-mail, perfil ou regional" value="'+esc(state.query)+'" aria-label="Buscar pessoas para autorizar">'+
+   '<div class="ssc-sec-users">'+(users.length?users.map(u=>{
+    const on=allowed.has(u.usuario_id);
+    return '<div class="ssc-sec-user"><div><b>'+esc(u.nome||u.email)+'</b><small>'+esc(u.email)+' · '+esc(u.perfil)+(u.regiao?' · '+esc(u.regiao):'')+'</small></div><button type="button" class="'+(on?'ssc-sec-revoke':'ssc-sec-grant')+'" data-sec-user="'+esc(u.usuario_id)+'" data-sec-allow="'+(on?'no':'yes')+'">'+(on?'Retirar acesso':'+ Autorizar')+'</button></div>';
+   }).join(''):'<p class="ssc-sec-muted">Nenhuma pessoa encontrada.</p>')+'</div></div>';
+ }
+ function editor(){
+  if(!creator||!state.editing)return '';
+  const x=state.editing;
+  return '<div class="ssc-sec-overlay"><form id="sscSecForm" class="ssc-sec-editor"><h3>'+(x.id?'Editar tarefa':'Nova tarefa')+'</h3><label>Título<input name="titulo" maxlength="180" required value="'+esc(x.titulo||'')+'"></label><label>Data<input type="date" name="data" required value="'+esc(x.data||state.day)+'"></label><label>Descrição<textarea name="descricao" rows="4" maxlength="5000">'+esc(x.descricao||'')+'</textarea></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancel">Cancelar</button><button type="submit" class="ssc-sec-primary">Salvar tarefa</button></div></form></div>';
+ }
+ function render(){
+  const complete=state.tasks.filter(x=>x.concluida).length;
+  page.innerHTML='<div class="ssc-sec-hero"><div><span>SSC · ACESSO RESTRITO</span><h1>Calendário secundário</h1><p>Tarefas complementares, separadas da agenda principal e visíveis apenas às pessoas autorizadas.</p></div><div class="ssc-sec-nav"><button type="button" data-sec-action="prev" aria-label="Mês anterior">‹</button><strong>'+esc(monthLabel(state.month))+'</strong><button type="button" data-sec-action="next" aria-label="Próximo mês">›</button></div></div>'+
+   '<div class="ssc-sec-stats"><span><b>'+state.tasks.length+'</b> tarefas no mês</span><span><b>'+complete+'</b> concluídas</span><span><b>'+(state.tasks.length-complete)+'</b> pendentes</span></div>'+
+   '<p id="sscSecMessage" class="ssc-sec-message" role="status"></p><div class="ssc-sec-layout"><div>'+calendarView()+dayView()+'</div>'+(creator?'<aside>'+userView()+'</aside>':'')+'</div>'+editor();
+  if(state.error)setMessage(state.error,true);
+ }
+ async function saveAccess(userId,grant,btn){
+  if(!creator)return;
+  btn.disabled=true;
+  const {error}=grant
+    ?await db.from(accessTable).insert({usuario_id:userId,concedido_por:uid})
+    :await db.from(accessTable).delete().eq('usuario_id',userId);
+  if(error){btn.disabled=false;setMessage('Erro ao atualizar acesso: '+error.message,true);return;}
+  await load();
+ }
+ async function taskChange(id,action){
+  if(!creator)return;
+  const row=state.tasks.find(t=>t.id===id);if(!row)return;
+  if(action==='delete'&&!confirm('Excluir esta tarefa do calendário secundário?'))return;
+  const result=action==='delete'
+   ?await db.from(taskTable).delete().eq('id',id)
+   :await db.from(taskTable).update({concluida:!row.concluida,atualizado_em:new Date().toISOString()}).eq('id',id);
+  if(result.error){setMessage(result.error.message,true);return;}
+  await load();
+ }
+ page.addEventListener('click',async e=>{
+  const day=e.target.closest('[data-sec-day]');if(day){state.day=day.dataset.secDay;render();return;}
+  const u=e.target.closest('[data-sec-user]');if(u){await saveAccess(u.dataset.secUser,u.dataset.secAllow==='yes',u);return;}
+  const ed=e.target.closest('[data-sec-edit]');if(ed&&creator){state.editing={...state.tasks.find(x=>x.id===ed.dataset.secEdit)};render();return;}
+  const tog=e.target.closest('[data-sec-toggle]');if(tog){await taskChange(tog.dataset.secToggle,'toggle');return;}
+  const del=e.target.closest('[data-sec-delete]');if(del){await taskChange(del.dataset.secDelete,'delete');return;}
+  const act=e.target.closest('[data-sec-action]');if(!act)return;
+  if(act.dataset.secAction==='prev'||act.dataset.secAction==='next'){
+   state.month=shiftMonth(state.month,act.dataset.secAction==='prev'?-1:1);state.day=startOfMonth(state.month);
+   try{await load()}catch(ex){setMessage('Erro ao carregar mês: '+ex.message,true);}return;
+  }
+  if(act.dataset.secAction==='new'&&creator){state.editing={data:state.day,titulo:'',descricao:''};render();}
+  if(act.dataset.secAction==='cancel'){state.editing=null;render();}
+ });
+ page.addEventListener('input',e=>{if(e.target.id==='sscSecSearch'){state.query=e.target.value;const old=e.target.selectionStart;render();const search=page.querySelector('#sscSecSearch');search?.focus();search?.setSelectionRange(old,old);}});
+ page.addEventListener('submit',async e=>{
+  if(e.target.id!=='sscSecForm'||!creator)return;e.preventDefault();
+  const values=Object.fromEntries(new FormData(e.target).entries());
+  if(!values.titulo?.trim()||!values.data)return;
+  const payload={titulo:values.titulo.trim(),descricao:(values.descricao||'').trim(),data:values.data,atualizado_em:new Date().toISOString()};
+  const existing=state.editing;
+  const response=existing?.id
+   ?await db.from(taskTable).update(payload).eq('id',existing.id)
+   :await db.from(taskTable).insert({...payload,criado_por:uid});
+  if(response.error){setMessage('Falha ao salvar tarefa: '+response.error.message,true);return;}
+  state.editing=null;state.month=values.data.slice(0,7);state.day=values.data;
+  await load();
+ });
+ item.addEventListener('click',async()=>{navegar('calendario-secundario');item.classList.add('active');if(!state.loaded){try{await load()}catch(e){render();setMessage('Falha ao carregar calendário: '+e.message,true);}}else render();});
+ render();
+}
