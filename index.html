@@ -7196,39 +7196,32 @@ async function sscDeleteJust(enc){
 }
 
 /* ---------- Analítico ---------- */
-function sscAnRows(region,coord){
-  if(SSC_AN.view==="acumulado")return rowsFor(region,coord);
-  const w=sscAnWeek();return w?w.rows.filter(r=>r["Região"]===region&&r["Coordenação"]===coord):[];
+function sscAnRows(region,coord){return rowsFor(region,coord);}
+function sscMonthlyPrevRow(row){
+ const rows=window.__SSC_MONTH_PREV?.()||[];
+ return rows.find(prev=>prev["Região"]===row["Região"]&&prev["Coordenação"]===row["Coordenação"]&&execNorm(prev["Indicador"])===execNorm(row["Indicador"]))||null;
 }
 function sscAnRequired(row,visao,prev){
-  if(visao==="acumulado")return v41Status(row)!=="ok"&&v41Status(row)!=="na";
-  return sscGood(row,"mensal")===false||sscDrop(row,prev,"mensal");
+ if(visao==="acumulado")return v41Status(row)!=="ok"&&v41Status(row)!=="na";
+ return sscGood(row,"acumulado")===false||sscDrop(row,prev,"acumulado");
 }
 function sscAnaliticoTable(region,coord){
-  if(SSC_AN.view==="acumulado"){
-    const rows=rowsFor(region,coord);
-    return table(rows,"",null,true,{visao:"acumulado",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"acumulado")});
-  }
-  const w=sscAnWeek();
-  if(!w)return '<div class="ssc-an-empty">Nenhuma semana lançada em '+svgTextEscape(EXEC_PERIOD)+'. Use a visão Acumulado ou lance uma semana pelo script de carga.</div>';
-  const pw=sscPrevWeek(w);
-  const prevOf=r=>pw?.rows.find(x=>x["Região"]===r["Região"]&&x["Coordenação"]===r["Coordenação"]&&x["Indicador"]===r["Indicador"])||null;
-  const raw=w.rows.filter(r=>r["Região"]===region&&r["Coordenação"]===coord&&String(r["Indicador"]??"").trim());
-  if(!raw.length)return '<div class="ssc-an-empty">Sem indicadores desta coordenação na semana selecionada.</div>';
-  // Mesmas colunas da tabela original; Planejado/Realizado/Avanço passam a ser os do mês (chaves "… Mês").
-  const mes=raw.map(r=>{const m={...r,__src:r};for(const k of ["Planejado","Realizado","Avanço"])if(r[k+" Mês"]!==undefined&&r[k+" Mês"]!==null&&r[k+" Mês"]!=="")m[k]=r[k+" Mês"];return m;});
-  return table(mes,"",null,true,{visao:"mensal",semana:w.start,semanaFim:w.end,required:m=>sscAnRequired(m.__src,"mensal",prevOf(m.__src))});
+ const rows=rowsFor(region,coord);
+ if(SSC_AN.view==="acumulado")
+  return table(rows,"",null,true,{visao:"acumulado",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"acumulado")});
+ if(!rows.length)return '<div class="ssc-an-empty">Sem indicadores mensais nesta coordenação.</div>';
+ const monthly=rows.map(r=>{
+  const prev=sscMonthlyPrevRow(r);
+  return {...r,"Mês Anterior":r["Mês Anterior"]??prev?.["Avanço"]??null};
+ });
+ return table(monthly,"",null,true,{visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"mensal",sscMonthlyPrevRow(r))});
 }
 function sscAnaliticoBar(){
-  const el=document.getElementById("sscAnaliticoInfo");if(!el)return;
-  const weeks=sscWeeksOfComp(),sel=sscAnWeek(),starts=sscAllWeekStarts();
-  const vis='<div class="ssc-an-seg" role="group" aria-label="Visão dos valores"><button type="button" class="'+(SSC_AN.view==="mensal"?"on":"")+'" onclick="sscSetAnView(\'mensal\')">Mensal</button><button type="button" class="'+(SSC_AN.view==="acumulado"?"on":"")+'" onclick="sscSetAnView(\'acumulado\')">Acumulado</button></div>';
-  const chips=starts.map((s,i)=>{const w=weeks.find(x=>x.start===s);const on=w&&sel&&w.start===sel.start;const latest=w&&weeks.at(-1)?.start===w.start;
-    const end=new Date(Date.parse(s+"T00:00:00Z")+4*86400000).toISOString().slice(0,10);
-    return w?'<button type="button" class="ssc-an-week '+(on?"on ":"")+(latest?"latest":"")+'" onclick="sscSetAnWeek(\''+s+'\')">S'+(i+1)+' · '+sscFmtDM(s)+'–'+sscFmtDM(end)+(latest?" · mais recente":"")+'</button>'
-      :'<span class="ssc-an-week off">S'+(i+1)+' · '+sscFmtDM(s)+' · sem lançamento</span>';}).join("");
-  el.innerHTML=vis+(SSC_AN.view==="mensal"?'<div class="ssc-an-weeks">'+chips+'</div><span class="ssc-an-note">'+(sel?"Planejado, realizado e avanço do mês na semana S"+sel.num+". Justificativa exigida se fora da meta ou em queda frente à semana anterior lançada.":"Nenhuma semana lançada neste mês.")+'</span>'
-    :'<span class="ssc-an-note">Resultado acumulado do ano (card oficial do mês). Um comentário por indicador no mês.</span>');
+ const el=document.getElementById("sscAnaliticoInfo");if(!el)return;
+ const vis='<div class="ssc-an-seg" role="group" aria-label="Visão dos valores"><button type="button" class="'+(SSC_AN.view==="mensal"?"on":"")+'" onclick="sscSetAnView(\'mensal\')">Mensal</button><button type="button" class="'+(SSC_AN.view==="acumulado"?"on":"")+'" onclick="sscSetAnView(\'acumulado\')">Acumulado</button></div>';
+ el.innerHTML=vis+(SSC_AN.view==="mensal"
+  ?'<span class="ssc-an-note">Fotografia oficial da competência: Planejado, Realizado, Avanço, mês anterior e comentários mensais. Indicadores acumulados no ano continuam acumulados na fonte, não representam necessariamente só o movimento do mês.</span>'
+  :'<span class="ssc-an-note">Resultado acumulado publicado na base oficial do mês. Um comentário por indicador e competência.</span>');
 }
 function sscSetAnView(v){SSC_AN.view=v;renderAllRegionTables();}
 function sscSetAnWeek(s){SSC_AN.week=s;SSC_AN.view="mensal";renderAllRegionTables();}
@@ -7240,24 +7233,24 @@ function sscOpenAnalitico(region){
 }
 
 /* ---------- Dados para Comitê e Superintendência (usados pelo plataforma.js) ---------- */
+// Comitê mensal — fotografia de indicadores, sem dependência da última semana.
 window.__SSC_COMITE_DATA=()=>{
-  const w=sscLatestWeek(),pw=w?sscPrevWeek(w):null;
-  const out=REGION_ORDER.map(reg=>({regiao:reg,nota:v41ManagerScoreAt(reg,CURRENT_PERIOD),desvios:[]}));
-  if(!w)return {semana:null,regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao))};
-  for(const r of w.rows){
-    if(r["Coordenação"]==="Gerência")continue;
-    const prev=pw?.rows.find(x=>x["Região"]===r["Região"]&&x["Coordenação"]===r["Coordenação"]&&x["Indicador"]===r["Indicador"])||null;
-    const good=sscGood(r,"mensal"),drop=sscDrop(r,prev,"mensal");
-    if(good!==false&&!drop)continue;
-    const box=out.find(x=>x.regiao===r["Região"]);if(!box)continue;
-    const j=sscJustGet("mensal",w.start,r["Região"],r["Coordenação"],r["Indicador"]);
-    box.desvios.push({regiao:r["Região"],coordenacao:r["Coordenação"],indicador:r["Indicador"],bloco:execBlockName(r),
-      meta:formatDataValue(sscPick(r,"Planejado","mensal"),r["Indicador"]),realizado:formatDataValue(sscPick(r,"Realizado","mensal"),r["Indicador"]),
-      avanco:execIsIRL(r["Indicador"])?execIRLClass(sscPick(r,"Realizado","mensal")):sscPctTxt(sscAdv(r,"mensal")),
-      avancoNum:sscAdv(r,"mensal"),avancoAnt:sscAdv(prev,"mensal"),fora:good===false,queda:drop,
-      justificativa:j?.justificativa||"",ctx:sscEnc({visao:"mensal",semana:w.start,semanaFim:w.end,reg:r["Região"],coord:r["Coordenação"],ind:r["Indicador"],eff:String(r["Eficiência"]??"")})});
-  }
-  return {semana:w,regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
+ const out=REGION_ORDER.map(reg=>({regiao:reg,nota:v41ManagerScoreAt(reg,CURRENT_PERIOD),desvios:[]}));
+ const rows=DATA.filter(r=>r["Região"]!=="Superintendência"&&String(r["Indicador"]||"").trim());
+ for(const r of rows){
+  const reg=r["Região"],coord=r["Coordenação"],ind=r["Indicador"];
+  const box=out.find(x=>x.regiao===reg);if(!box)continue;
+  const prev=sscMonthlyPrevRow(r),good=sscGood(r,"acumulado"),drop=sscDrop(r,prev,"acumulado");
+  if(good!==false&&!drop)continue;
+  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustGet("acumulado",sscCompStart(),reg,coord,ind);
+  box.desvios.push({regiao:reg,coordenacao:coord,indicador:ind,bloco:execBlockName(r),
+   meta:formatDataValue(r["Planejado"],ind),realizado:formatDataValue(r["Realizado"],ind),
+   avanco:execIsIRL(ind)?execIRLClass(number(r["Realizado"])):sscPctTxt(sscAdv(r,"acumulado")),
+   avancoNum:sscAdv(r,"acumulado"),avancoAnt:sscAdv(prev,"acumulado"),
+   fora:good===false,queda:drop,justificativa:j?.justificativa||"",
+   ctx:sscEnc({visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),reg,coord,ind,eff:String(r["Eficiência"]??"")})});
+ }
+ return {semana:null,referencia:"mensal",regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
 };
 window.__SSC_TABLE=(rows,label,score,opts)=>table(rows,label,score,false,opts);
 window.__SSC_JUST_API={latestAny:sscJustLatestAny,latest:sscJustLatest,get:sscJustGet,open:sscOpenJust,enc:sscEnc,canWrite:sscCanWrite,
