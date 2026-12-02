@@ -366,12 +366,22 @@ function sscSupFaixa(ind,real,comp){
  else if(name.includes('PMSO')){points=[766.19,806.52,846.85];dir='lower';}
  else if(name.includes('UNITIZACAO'))points=[919.59,1019,1098.26];
  else if(name.includes('ARRECADACAO'))points=[97.34,97.70,98.06];
- else if(name.includes('ERRO DE LEITURA')){points=[10540,11712,12648];dir='lower';}
+ else if(name.includes('ERRO DE LEITURA')){
+  // As faixas de realizado são referenciais e não reproduzem a pontuação oficial.
+  // Pontuação máxima exige Avanço = Planejado / Realizado >= 1,10.
+  return '15 somente se avanço ≥ 110%';
+ }
  else if(name.includes('NAO LIDOS')){points=[6.14,6.43,6.66];dir='lower';}
  if(!points)return null;
  const [a,b,c]=points;
  if(dir==='higher')return v<a?'0':v<b?'5–10':v<c?'10–15':'15';
  return v<a?'15':v<b?'10–15':v<c?'5–10':'0';
+}
+function sscSupErroLeituraMetaMax(d){
+ const p=Number(d?.Planejado),r=Number(d?.Realizado);
+ if(!Number.isFinite(p)||!Number.isFinite(r)||r<=0)return null;
+ const avanco=p/r;
+ return {avanco,atingiu:avanco>=1.10-1e-10,limiteRealizado:p/1.10};
 }
 function montarSuperintendencia(comps){
  if(!acessoCompleto())return;
@@ -446,7 +456,10 @@ async function renderSuperintendencia(){
    '<div class="ssc-sup-kpi"><small>'+escapeHTML(k[0])+'</small><strong style="color:'+(i===0||i===2?score===null?'var(--v-ink,#183b37)':score>=15?'#009B91':'#F5AA41':i===3&&risk?'#F5AA41':'var(--v-ink,#183b37)')+'">'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
  const faixasHTML=comp==='2026-10'?'<section class="card ssc-sup-bands"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">FAIXAS DE PONTUAÇÃO · OUTUBRO/2026</span><h2>Indicadores e faixas</h2><p>Limites informados para outubro. Intervalos intermediários não são notas exatas; Perdas ATC ainda precisa de regra específica.</p></div></div><div class="ssc-sup-band-grid">'+rows.map(item=>{
   const band=sscSupFaixa(item.o.indicador,item.d.Realizado,comp);
-  return band?'<div class="ssc-sup-band-row"><span>'+escapeHTML(item.o.indicador)+'</span><b>'+escapeHTML(band)+' pontos</b></div>':'';
+  if(!band)return '';
+  const erro=supNormalize(item.o.indicador).includes('ERRO DE LEITURA')?sscSupErroLeituraMetaMax(item.d):null;
+  const detail=erro?'<small>Avanço: '+two(erro.avanco*100)+'% · máximo de 15 pontos '+(erro.atingiu?'atingido':'não atingido')+' · Realizado necessário ≤ '+two(erro.limiteRealizado)+' · Pontuação oficial: '+(num(item.d['Ponto Desemp. Acumulado'])===null?'não disponível':two(item.d['Ponto Desemp. Acumulado']))+'</small>':'';
+  return '<div class="ssc-sup-band-row"><span>'+escapeHTML(item.o.indicador)+'</span><b>'+escapeHTML(band)+(erro?'':' pontos')+'</b>'+detail+'</div>';
  }).join('')+'</div></section>':'';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
@@ -870,10 +883,11 @@ function renderComite(){
   const d=x.dados||{},p=Number(d['Ponto Desemp. Acumulado']),v=Number(d.Realizado);
   const grade=d['Ponto Desemp. Acumulado']!==null&&d['Ponto Desemp. Acumulado']!==undefined&&d['Ponto Desemp. Acumulado']!==''&&Number.isFinite(p)?p:null;
   const classification=sscSupClassificar(x);
-  return {nome:x.indicador,nota:grade,realizado:Number.isFinite(v)?v:null,status:classification.status,faixa:sscSupFaixa(x.indicador,d.Realizado,competencia),unit:d.Unidade};
+  const max= supNormalize(x.indicador).includes('ERRO DE LEITURA')?sscSupErroLeituraMetaMax(d):null;
+  return {nome:x.indicador,nota:grade,realizado:Number.isFinite(v)?v:null,status:classification.status,faixa:sscSupFaixa(x.indicador,d.Realizado,competencia),max,unit:d.Unidade};
  });
  const nota=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?formatarNota(Number(v)):'—';
- const supRowHTML=supScores.map(x=>'<div class="ssc-cm-onepage-row"><span>'+escapeHTML(x.nome)+'</span><strong class="'+x.status+'">'+(x.nota===null?'Sem pontuação publicada':nota(x.nota)+' pontos')+'</strong><small>'+ (x.faixa?'Faixa: '+escapeHTML(x.faixa)+' pontos · ':'')+(x.status==='good'?'Dentro da meta':x.status==='bad'?'Fora da meta':'Não classificado')+'</small></div>').join('');
+ const supRowHTML=supScores.map(x=>'<div class="ssc-cm-onepage-row"><span>'+escapeHTML(x.nome)+'</span><strong class="'+x.status+'">'+(x.nota===null?'Sem pontuação publicada':nota(x.nota)+' pontos')+'</strong><small>'+ (x.max?'Avanço '+nota(x.max.avanco*100)+'% / 110% para 15 pontos · ':x.faixa?'Faixa: '+escapeHTML(x.faixa)+' pontos · ':'')+(x.status==='good'?'Dentro da meta':x.status==='bad'?'Fora da meta':'Não classificado')+'</small></div>').join('');
 
  const agenda=regs.map((r,i)=>'<button type="button" data-cm-sel="'+escapeHTML(r.regiao)+'" class="'+(i<idx?'done':i===idx?'on':'')+'"><i></i>'+escapeHTML(r.regiao)+'</button>').join('');
  const seats=regs.map(r=>{
