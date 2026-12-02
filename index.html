@@ -3647,6 +3647,7 @@ body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
 
 
     <div id="sscAnaliticoInfo" class="ssc-an-bar"></div>
+    <div id="sscMensalConsolidacao"></div>
     <div class="ssc-ind-coord-filter"><strong>Coordenações exibidas</strong><div id="sscTableCoordChecks" class="ssc-ind-coord-checks"></div></div>
     <div id="allRegionTables"></div>
   </section>
@@ -5526,9 +5527,12 @@ function sscTableCoordinateChecks(){
 function renderAllRegionTables(){
   if(!allRegionTables)return;
   sscAnaliticoBar();
+  const mens=document.getElementById('sscMensalConsolidacao');if(mens){mens.hidden=SSC_AN.view!=='mensal';if(!mens.hidden&&window.__SSC_MONTHLY)window.__SSC_MONTHLY.render(mens).catch(console.error);} 
+  const controls=document.querySelector('#view-tables .ssc-ind-coord-filter');if(controls)controls.hidden=SSC_AN.view==='mensal';
   sscTableBindFilters();
   sscTableSyncFilters();
   sscTableCoordinateChecks();
+  if(SSC_AN.view==='mensal'){allRegionTables.innerHTML='';return;}
   const selected=sscTableSelectedRegions();
   const groups=[];
   const orientation=document.getElementById("sscTablesOrganization")?.value||"padrao";
@@ -6288,6 +6292,39 @@ function buildRegionExportHTML(region,type,scope){
 #view-superintendencia .ssc-sup-band-row{border:1px solid #35776e;border-radius:10px;background:#073c35;color:#ecfffc;padding:12px;display:grid;gap:7px}
 #view-superintendencia .ssc-sup-band-row span{font-size:12px;line-height:1.3}
 #view-superintendencia .ssc-sup-band-row b{color:#ffd18d;font-size:14px}
+
+/* Analítico: painel mensal totalmente independente dos cards acumulados */
+#view-tables #sscMensalConsolidacao[hidden]{display:none!important}
+#view-tables .ssc-mon-shell{background:#0B302C;color:#E9FFF9;border:1px solid #3C796E;border-radius:14px;padding:18px 22px;margin:16px 0;box-shadow:0 8px 30px #0002}
+#view-tables .ssc-mon-heading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+#view-tables .ssc-mon-heading span{font-size:11px;letter-spacing:.08em;color:#83ECDD;font-weight:800}
+#view-tables .ssc-mon-heading h2{font-size:21px;color:#FFF;margin:6px 0}
+#view-tables .ssc-mon-heading p,#view-tables .ssc-mon-foot{color:#D0E9E1;font-size:12px;margin:3px 0}
+#view-tables .ssc-mon-source{background:#14594F;color:#D4FFF5;border-radius:99px;padding:7px 11px;align-self:flex-start}
+#view-tables .ssc-mon-controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:16px 0}
+#view-tables .ssc-mon-controls label{display:grid;gap:5px;color:#ECFFFC;font-size:12px;font-weight:700}
+#view-tables .ssc-mon-controls select,#view-tables .ssc-mon-controls input{background:#082620!important;color:#F1FFFC!important;border:1px solid #6B9C92;border-radius:8px;padding:9px;min-height:39px;font:inherit}
+#view-tables .ssc-mon-controls button{padding:10px 12px;min-height:39px;border-radius:8px;font-weight:800;border:1px solid #7BB9A9;cursor:pointer}
+#view-tables .ssc-mon-primary{background:#009B91!important;color:#FFF!important}
+#view-tables .ssc-mon-secondary{background:#F5AA41!important;color:#312000!important}
+#view-tables .ssc-mon-message{color:#FFCE89;font-weight:650;font-size:12px;margin:8px 0}
+#view-tables .ssc-mon-table-wrap{overflow-x:auto;border:1px solid #40796E;border-radius:10px}
+#view-tables .ssc-mon-table{width:100%;border-collapse:collapse;min-width:820px;font-size:12px;color:#E9FFF9;background:#102F2A}
+#view-tables .ssc-mon-table th{background:#07584F;color:#FFF;text-align:left;padding:11px}
+#view-tables .ssc-mon-table td{border-top:1px solid #3B7469;padding:11px;vertical-align:top;color:#E9FFF9;line-height:1.5}
+#view-tables .ssc-mon-table td:first-child{font-weight:800}
+#view-tables .ssc-mon-table td:last-child{max-width:300px}
+#view-tables .ssc-mon-status{display:inline-block;border-radius:7px;padding:5px 8px;font-weight:800;white-space:nowrap;background:#21564F;color:#FFF}
+#view-tables .ssc-mon-status.bad{background:#F5AA41;color:#362100}
+#view-tables .ssc-mon-status.good{background:#009B91;color:#FFF}
+#view-tables .ssc-mon-empty{padding:18px;color:#D2EAE5;font-size:13px}
+#view-tables .ssc-mon-controls :is(button,input,select):focus-visible{outline:3px solid #F5AA41;outline-offset:2px}
+#view-superintendencia .ssc-sup-table-card .table-wrap table th,
+#view-superintendencia .ssc-sup-table-card .table-wrap table td{border-color:#386F64!important}
+#view-superintendencia .ssc-sup-table-card .table-wrap table{border-collapse:collapse;border-color:#386F64!important}
+#view-superintendencia .ssc-sup-table-card .data-table-block,
+#view-superintendencia .ssc-sup-table-card .table-wrap{border-color:#386F64!important}
+
 </style></head><body>
   <h1>Exportação ${type==="cards"?"Cards":"Email"}</h1>
   <p>Regional selecionada: <strong>${region}</strong> · Conteúdo: <strong>${scope==="cards"?"Cards":"Regional"}</strong> · Período: <strong>${CURRENT_PERIOD}</strong></p>
@@ -7216,14 +7253,12 @@ function sscAnRequired(row,visao,prev){
 }
 function sscAnaliticoTable(region,coord){
  const rows=rowsFor(region,coord);
- if(SSC_AN.view==="acumulado")
+ if(SSC_AN.view==="acumulado"){
   return table(rows,"",null,true,{visao:"acumulado",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"acumulado")});
- if(!rows.length)return '<div class="ssc-an-empty">Sem indicadores mensais nesta coordenação.</div>';
- const monthly=rows.map(r=>{
-  const prev=sscMonthlyPrevRow(r);
-  return {...r,"Mês Anterior":r["Mês Anterior"]??prev?.["Avanço"]??null};
- });
- return table(monthly,"",null,true,{visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),required:r=>sscAnRequired(r,"mensal",sscMonthlyPrevRow(r))});
+ }
+ // Mensal não usa os valores dos cards acumulados. Fonte exclusiva: tabela mensal
+ // consolidada do Onepage ou Python. Sua tabela é exibida no painel próprio acima.
+ return '<div class="ssc-an-empty">Visão Mensal independente acima: utilize a tabela mensal consolidada do Onepage ou Python. Esta tabela de coordenação pertence à visão Acumulado e não é replicada.</div>';
 }
 function sscAnaliticoBar(){
  const el=document.getElementById("sscAnaliticoInfo");if(!el)return;
