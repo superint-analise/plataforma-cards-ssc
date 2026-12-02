@@ -85,7 +85,7 @@ async function iniciar(){
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
   try{
-    const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261202-acessos-v1');
+    const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261202-responsaveis-v2');
     await mountSecondaryCalendar({db,perfil,navegar});
   }catch(error){console.error('Falha isolada no Calendário Secundário:',error)}
 }
