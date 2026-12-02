@@ -84,6 +84,10 @@ async function iniciar(){
     const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-painel-v1');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
+  try{
+    const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261202-acessos-v1');
+    await mountSecondaryCalendar({db,perfil,navegar});
+  }catch(error){console.error('Falha isolada no Calendário Secundário:',error)}
 }
 async function trocarCompetencia(comp){
   competencia=comp;
