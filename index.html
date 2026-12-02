@@ -3401,6 +3401,26 @@ button.ssc-cm-heat-row{all:unset;display:grid;grid-template-columns:100px repeat
 .adm-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12.5px;margin-bottom:8px}
 .adm-line span:last-child{color:#86A9A4;font-size:11.5px}
 .adm-select{height:36px;border-radius:9px;border:1px solid rgba(80,235,225,.3);background:#041A18;color:#E8F6F4;padding:0 10px;width:100%;margin-bottom:10px}
+
+/* Superintendência - situação das metas, contrastes do tema executivo */
+#view-superintendencia .ssc-sup-just-status,
+#view-superintendencia .ssc-sup-just-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:114px;max-width:100%;padding:7px 11px;border-radius:9px;font-size:11px;font-weight:850;white-space:nowrap;line-height:1.3}
+#view-superintendencia .ssc-sup-just-status.good{color:#005b4f;background:#CFF7E9;border:1px solid #5DC8AB;cursor:default}
+#view-superintendencia .ssc-sup-just-trigger.bad{color:#4A2D00;background:#F5AA41;border:1px solid #D58B23;cursor:pointer}
+#view-superintendencia .ssc-sup-just-trigger.bad:hover{background:#FFD18B;border-color:#F5AA41}
+#view-superintendencia .ssc-sup-just-trigger[aria-expanded=true] span{transform:rotate(180deg)}
+#view-superintendencia td.ssc-sup-value.good{background:rgba(0,155,145,.15);color:#006F62;font-weight:800}
+#view-superintendencia td.ssc-sup-value.bad{background:rgba(245,170,65,.19);color:#985600;font-weight:800}
+#view-superintendencia td.ssc-sup-value.neutral{color:var(--v-ink,#173d39)}
+body.v50-dark #view-superintendencia .ssc-sup-just-status.good{color:#E8FFF8;background:#07584F;border-color:#36B4A0}
+body.v50-dark #view-superintendencia .ssc-sup-just-trigger.bad{color:#2B1B00;background:#F5AA41;border-color:#FBC878}
+body.v50-dark #view-superintendencia td.ssc-sup-value.good{background:rgba(0,155,145,.22);color:#85F6D9}
+body.v50-dark #view-superintendencia td.ssc-sup-value.bad{background:rgba(245,170,65,.19);color:#FFCC83}
+body.v50-dark #view-superintendencia td.ssc-sup-value.neutral{color:#E8F6F4}
+#view-superintendencia .ssc-sup-detail-panel .ssc-sup-just-open{margin-top:15px;padding:12px;border-top:1px solid rgba(0,155,145,.3)}
+#view-superintendencia .ssc-sup-just-open h3{font-size:13px;color:var(--v-ink,#173d39);margin:0 0 8px}
+body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
+
 </style>
 <link rel="stylesheet" href="./calendario/calendario.css?v=20261202-contraste-v2">
 </head>
@@ -4117,9 +4137,9 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
 
     return `<tr>
       ${blockCell}
-      <td class="indicator-name">${r["Indicador"]??"-"}</td>
+      <td class="indicator-name ${extra.indicatorClass?extra.indicatorClass(r,idx):""}">${r["Indicador"]??"-"}</td>
       <td class="planned-cell">${formatDataValue(r["Planejado"],r["Indicador"])}</td>
-      <td>${formatDataValue(r["Realizado"],r["Indicador"])}</td>
+      <td class="${extra.realizadoClass?extra.realizadoClass(r,idx):""}">${formatDataValue(r["Realizado"],r["Indicador"])}</td>
       <td class="point-cell calc-col">${formatPoints(r["Pontos"])}</td>
       <td class="weight-cell calc-col">${formatWeight(r["Peso"])}</td>
       <td class="score-cell calc-col">${formatScore(r["Score"])}</td>
@@ -5074,7 +5094,7 @@ window.__SSC_RENDER_SUPER_TREND=(el,history)=>{
   if(!el||!Array.isArray(history)||!history.length)return;
   const w=Math.max(460,el.clientWidth||760);
   const points=history.map(r=>({label:sscPeriodo(r.competencia),value:r.score===null||r.score===undefined?null:Number.isFinite(Number(r.score))?Number(r.score):null}));
-  el.innerHTML=v41LineSVG([{name:"Superintendência",points}],"score",w,{ref:12,refLbl:"Meta 12",showMean:true,lastAbove:true});
+  el.innerHTML=v41LineSVG([{name:"Superintendência",points}],"score",w,{ref:15,refLbl:"Meta 15",showMean:true,lastAbove:true});
   const svg=el.querySelector("svg");if(svg){svg.removeAttribute("width");svg.removeAttribute("height");svg.style.width="100%";svg.style.height="auto";svg.style.display="block"}
 };
 function v41MountCharts(){
