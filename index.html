@@ -4167,7 +4167,7 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
       <td>${formatAdvance(r["Avanço"])}</td>
       <td>${renderPerformanceRow(r)}</td>
       <td>${formatPreviousMonth(r["Mês Anterior"])}</td>
-      <td>${renderEfficiency(r)}</td>
+      <td class="${extra.eficienciaClass?extra.eficienciaClass(r,idx):""}">${extra.eficienciaHTML?extra.eficienciaHTML(r,idx):renderEfficiency(r)}</td>
       ${extra.extraCells?extra.extraCells(r,idx):""}
       ${justCtx?`<td class="ssc-just-td">${sscJustCell(r,justCtx.visao,justCtx.semana,justCtx.semanaFim,justCtx.required(r))}</td>`:""}
     </tr>${extra.afterRow?extra.afterRow(r,idx):""}`;
@@ -6279,6 +6279,15 @@ function buildRegionExportHTML(region,type,scope){
  white-space:pre-line!important;pointer-events:none!important;
 }
 
+
+/* Indicadores da Superintendência: Eficiência recuperada dos dados de todos os meses */
+#view-superintendencia .ssc-sup-table-card td.ssc-sup-value.good .ssc-sup-eff {color:#DEFFF5!important}
+#view-superintendencia .ssc-sup-table-card td.ssc-sup-value.bad .ssc-sup-eff {color:#FFDBA7!important}
+#view-superintendencia .ssc-sup-eff{display:inline-block;font-weight:850;font-size:11px;line-height:1.3}
+#view-superintendencia .ssc-sup-band-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:9px;padding:14px}
+#view-superintendencia .ssc-sup-band-row{border:1px solid #35776e;border-radius:10px;background:#073c35;color:#ecfffc;padding:12px;display:grid;gap:7px}
+#view-superintendencia .ssc-sup-band-row span{font-size:12px;line-height:1.3}
+#view-superintendencia .ssc-sup-band-row b{color:#ffd18d;font-size:14px}
 </style></head><body>
   <h1>Exportação ${type==="cards"?"Cards":"Email"}</h1>
   <p>Regional selecionada: <strong>${region}</strong> · Conteúdo: <strong>${scope==="cards"?"Cards":"Regional"}</strong> · Período: <strong>${CURRENT_PERIOD}</strong></p>
