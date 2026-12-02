@@ -492,6 +492,7 @@ async function renderSuperintendencia(){
    extraHead:'<th>Justificativas</th>',
    extraCells:(r,i)=>'<td>'+justCell(rows[i],i)+'</td>',
    eficienciaClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   eficienciaHTML:(r,i)=>'<span class="ssc-sup-eff" title="'+(rows[i].classif.fonte==='oficial'?'Classificação oficial':'Classificação calculada com Planejado e Realizado')+'">'+(officialStatus(rows[i])==='good'?'Dentro da meta':officialStatus(rows[i])==='bad'?'Fora da meta':'Não disponível')+'</span>',
    indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    realizadoClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    afterRow:(r,i)=>rows[i].bad.length?details(rows[i],i):''
@@ -849,7 +850,7 @@ async function renderSpeech(){
 // TODO Supabase: encaminhamentos em ssc_comite_encaminhamentos (substituídos a cada mês).
 const SSC_COMITE={sel:null,enc:[],seq:0};
 const SSC_BLOCOS=['Segurança','Perdas','Cliente','Qualidade','Produtividade','Orçamento','Leitura','Cobrança'];
-const SSC_SEAT_POS={'Baixada':'left:0%;top:28%','Centro Sul':'right:0%;top:28%','Leste':'left:12%;bottom:0','Oeste':'left:50%;bottom:0;transform:translateX(-50%)','Vale':'right:12%;bottom:0'};
+const SSC_SEAT_POS={'Baixada':'left:0%','Centro Sul':'left:20%','Leste':'left:40%','Oeste':'left:60%','Vale':'left:80%'};
 function renderComite(){
  const root=$('sscComiteRoot');if(!root)return;
  const d=window.__SSC_COMITE_DATA?.();
@@ -859,7 +860,20 @@ function renderComite(){
  if(!regs.some(r=>r.regiao===SSC_COMITE.sel))SSC_COMITE.sel=regs[0].regiao;
  const sel=regs.find(r=>r.regiao===SSC_COMITE.sel),idx=regs.indexOf(sel);
  const tot=regs.reduce((a,r)=>a+r.desvios.length,0),just=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.justificativa).length,0);
- const nota=v=>Number.isFinite(v)?formatarNota(v):'—';
+ const quedas=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.queda).length,0);
+ const fora=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.fora).length,0);
+ const supEntry=notasMensais.find(x=>x.nivel==='Superintendência'&&x.competencia===competencia);
+ const supNota=supEntry&&Number.isFinite(Number(supEntry.score))?Number(supEntry.score):null;
+ const supGap=supNota===null?null:Math.max(0,15-supNota);
+ const supIndicadores=superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD');
+ const supScores=supIndicadores.map(x=>{
+  const d=x.dados||{},p=Number(d['Ponto Desemp. Acumulado']),v=Number(d.Realizado);
+  const grade=d['Ponto Desemp. Acumulado']!==null&&d['Ponto Desemp. Acumulado']!==undefined&&d['Ponto Desemp. Acumulado']!==''&&Number.isFinite(p)?p:null;
+  const classification=sscSupClassificar(x);
+  return {nome:x.indicador,nota:grade,realizado:Number.isFinite(v)?v:null,status:classification.status,faixa:sscSupFaixa(x.indicador,d.Realizado,competencia),unit:d.Unidade};
+ });
+ const supRowHTML=supScores.map(x=>'<div class="ssc-cm-onepage-row"><span>'+escapeHTML(x.nome)+'</span><strong class="'+x.status+'">'+(x.nota===null?'Sem pontuação publicada':nota(x.nota)+' pontos')+'</strong><small>'+ (x.faixa?'Faixa: '+escapeHTML(x.faixa)+' pontos · ':'')+(x.status==='good'?'Dentro da meta':x.status==='bad'?'Fora da meta':'Não classificado')+'</small></div>').join('');
+ const nota=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?formatarNota(Number(v)):'—';
  const agenda=regs.map((r,i)=>'<button type="button" data-cm-sel="'+escapeHTML(r.regiao)+'" class="'+(i<idx?'done':i===idx?'on':'')+'"><i></i>'+escapeHTML(r.regiao)+'</button>').join('');
  const seats=regs.map(r=>{
   const n=r.desvios.length,j=r.desvios.filter(x=>x.justificativa).length,pct=n?Math.round(j/n*100):100,on=r.regiao===SSC_COMITE.sel,sz=on?112:92,inner=on?96:78;
@@ -880,23 +894,28 @@ function renderComite(){
  const heat=regs.map(r=>'<button type="button" class="ssc-cm-heat-row" data-cm-sel="'+escapeHTML(r.regiao)+'"><b style="'+(r.regiao===SSC_COMITE.sel?'color:#FFC56E':'')+'">'+escapeHTML(r.regiao)+'</b>'+
   SSC_BLOCOS.map(b=>{const n=r.desvios.filter(x=>x.bloco===b).length;return '<span class="h'+Math.min(3,n)+'">'+n+'</span>'}).join('')+'</button>').join('');
  const ata=SSC_COMITE.enc.map(e=>'<div class="ssc-cm-ata-row"><span><b>'+escapeHTML(e.regiao)+'</b> · '+escapeHTML(e.indicador)+' — '+escapeHTML(e.texto)+'</span><span>'+escapeHTML(e.responsavel||'—')+'</span><span style="color:#FFC56E">'+escapeHTML(e.prazo?e.prazo.split('-').reverse().slice(0,2).join('/'):'—')+'</span>'+(acessoCompleto()?'<button type="button" data-cm-enc-del="'+e.id+'" aria-label="Excluir encaminhamento">✕</button>':'<span></span>')+'</div>').join('');
- const sem=d.semana?'Semana de '+d.semana.start.slice(8,10)+'/'+d.semana.start.slice(5,7)+' a '+d.semana.end.slice(8,10)+'/'+d.semana.end.slice(5,7)+' · visão mensal':'Nenhuma semana lançada neste mês';
+ const sem='Fotografia dos indicadores da competência '+competencia+' · confronto com a competência anterior';
  root.innerHTML='<div class="ssc-cm-top"><div style="flex:1 1 320px"><div class="ssc-cm-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</div><h1>'+escapeHTML(competenciaLabel(competencia))+'</h1>'+
-  '<div class="ssc-cm-sub">'+tot+' desvios nas regionais · '+just+' justificados · '+(tot-just)+' pendentes · '+escapeHTML(sem)+'</div></div>'+
+  '<div class="ssc-cm-sub">'+fora+' fora da meta · '+quedas+' quedas mensais · '+tot+' situações para análise · '+just+' justificadas · '+(tot-just)+' pendentes · '+escapeHTML(sem)+'</div></div>'+
   '<div class="ssc-cm-agenda"><div class="ssc-cm-sub">Pauta · <b style="color:#fff">'+(idx+1)+' de '+regs.length+'</b> · '+escapeHTML(sel.regiao)+'</div><div class="ssc-cm-agenda-row" style="grid-template-columns:repeat('+regs.length+',minmax(0,1fr))">'+agenda+'</div></div>'+
   '<div class="ssc-cm-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present aria-label="Modo apresentação">⛶</button></div></div>'+
-  '<div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>A mesa</strong><span>clique numa regional para abrir os desvios dela · anel verde = parte justificada · número = nota do mês</span></div>'+
-  '<div class="ssc-cm-table"><div class="ssc-cm-oval"><small>DESVIOS DO MÊS</small><b>'+tot+'</b><div style="display:flex;gap:10px"><span style="color:#5CEADF">'+just+' justificados</span><span style="color:#FFC56E">'+(tot-just)+' pendentes</span></div></div>'+
-  '<div class="ssc-cm-head"><span class="ssc-cm-ring" style="width:104px;height:104px;background:conic-gradient(#50EBE1 0 '+(tot?Math.round(just/tot*100):100)+'%,rgba(255,255,255,.12) 0);box-shadow:0 0 28px rgba(80,235,225,.35)"><span class="ssc-cm-core" style="width:88px;height:88px"><b>'+nota(Number(notasMensais.find(x=>x.nivel==='Superintendência'&&x.competencia===competencia)?.score))+'</b></span></span><b style="font-size:13px">Superintendência</b><span style="font-size:10.5px;color:#86A9A4;letter-spacing:.08em">CABECEIRA</span></div>'+
-  seats+'</div></div>'+
+  '<div class="ssc-cm-card ssc-cm-flow-card"><div class="ssc-cm-card-h"><strong>Contribuições regionais · Meta 15</strong><span>Fluxo dos resultados mensais. Perdas em pontos por regional ainda sem cálculo oficial.</span></div>'+
+  '<div class="ssc-cm-flow-top"><div class="ssc-cm-flow-super"><span>SUPERINTENDÊNCIA</span><b>'+nota(supNota)+'</b><small>Meta: 15,00 · '+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' pontos':'meta atingida')+'</small></div></div>'+
+  '<div class="ssc-cm-connectors"><svg viewBox="0 0 1000 148" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="sscCmArrowMonth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#50EBE1"/></marker></defs>'+
+  regs.map((r,i)=>'<path d="M'+(100+200*i)+' 145 C'+(100+200*i)+' 72 500 105 500 2" fill="none" stroke="'+(r.regiao===SSC_COMITE.sel?'#F5AA41':'#50EBE1')+'" stroke-width="'+(r.regiao===SSC_COMITE.sel?4:2)+'" stroke-opacity=".75" marker-end="url(#sscCmArrowMonth)"/>').join('')+'</svg></div>'+
+  '<div class="ssc-cm-flow-seats">'+seats+'</div>'+
+  '<div class="ssc-cm-flow-footer">'+fora+' fora da meta · '+quedas+' quedas frente ao mês anterior · '+just+' justificadas</div></div>'+
+  '<div class="ssc-cm-card ssc-cm-onepage-card"><div class="ssc-cm-card-h"><strong>Indicadores consolidados · Base do Onepage</strong><span>Notas oficiais disponíveis, faixas estimadas de outubro quando aplicável. Relatório HTML publicado separadamente.</span><button type="button" class="adm-btn ok" data-cm-onepage>Abrir Onepage</button></div>'+
+  (supScores.length?'<div class="ssc-cm-onepage-grid">'+supRowHTML+'</div>':'<div class="ssc-cm-empty">Sem indicadores oficiais da Superintendência para a competência selecionada.</div>')+'</div>'+
   '<div class="ssc-cm-panel"><div class="ssc-cm-panel-h"><span class="ssc-cm-dot"></span><strong>'+escapeHTML(sel.regiao)+' justifica</strong><span>'+sel.desvios.length+' desvios · '+sel.desvios.filter(x=>x.justificativa).length+' justificados</span></div>'+
-  (items?'<div class="ssc-cm-items">'+items+'</div>':'<div class="ssc-cm-empty">Nenhum desvio desta regional na semana.</div>')+'</div>'+
+  (items?'<div class="ssc-cm-items">'+items+'</div>':'<div class="ssc-cm-empty">Nenhum desvio ou queda mensal registrado para esta regional.</div>')+'</div>'+
   '<div class="ssc-cm-lower"><div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>Mapa de desvios · regional × bloco</strong><span>clique na linha para abrir a regional</span></div><div class="ssc-cm-heat">'+
   '<div class="ssc-cm-heat-row"><span></span>'+SSC_BLOCOS.map(b=>'<span class="h0" style="background:none">'+b.slice(0,6)+'.</span>').join('')+'</div>'+heat+'</div></div>'+
   '<div class="ssc-cm-card"><div class="ssc-cm-card-h"><strong>Ata · encaminhamentos</strong><button type="button" class="adm-btn ok" data-cm-ata>Exportar ata (PDF)</button></div>'+(ata||'<div class="ssc-cm-empty">Os encaminhamentos registrados nos desvios aparecem aqui.</div>')+'</div></div>'+
   '<div class="ssc-cm-ata-print"><h2>Ata do Comitê Operacional — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+SSC_COMITE.enc.map(e=>'<p><b>'+escapeHTML(e.regiao)+' · '+escapeHTML(e.indicador)+'</b>: '+escapeHTML(e.texto)+' — '+escapeHTML(e.responsavel||'')+' '+escapeHTML(e.prazo||'')+'</p>').join('')+'</div>';
  if(!root.dataset.bound){root.dataset.bound='1';
   root.addEventListener('click',e=>{
+   if(e.target.closest('[data-cm-onepage]')){navegar('sup-onepage');return}
    const s=e.target.closest('[data-cm-sel]');if(s){SSC_COMITE.sel=s.dataset.cmSel;renderComite();return}
    const st=e.target.closest('[data-cm-step]');if(st){const d2=window.__SSC_COMITE_DATA().regionais,i=d2.findIndex(r=>r.regiao===SSC_COMITE.sel);SSC_COMITE.sel=d2[(i+Number(st.dataset.cmStep)+d2.length)%d2.length].regiao;renderComite();return}
    const o=e.target.closest('[data-cm-enc-open]');if(o){const f=o.closest('.ssc-cm-item').querySelector('form');if(f)f.hidden=!f.hidden;return}
