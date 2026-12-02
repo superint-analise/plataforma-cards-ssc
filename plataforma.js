@@ -91,11 +91,15 @@ async function iniciar(){
 }
 async function trocarCompetencia(comp){
   competencia=comp;
-  const [m,s,r]=await Promise.all([
+  const [ano,mes]=comp.split('-').map(Number);
+  const competenciaAnterior=mes===1?`${ano-1}-12`:`${ano}-${String(mes-1).padStart(2,'0')}`;
+  const [m,s,r,anterior]=await Promise.all([
     getAll('indicadores_mensais','dados',q=>q.eq('competencia',comp)),
     getAll('indicadores_semanais','inicio_semana,fim_semana,regiao,coordenacao,indicador,dados',q=>q.eq('competencia',comp).order('inicio_semana')),
-    getAll('ranking_mensal','competencia,regiao,score',q=>q.order('competencia',{ascending:false}))
+    getAll('ranking_mensal','competencia,regiao,score',q=>q.order('competencia',{ascending:false})),
+    getAll('indicadores_mensais','dados',q=>q.eq('competencia',competenciaAnterior))
   ]);
+  window.__SSC_MONTH_PREV=()=>anterior.map(x=>x.dados);
   semanas=s;
   ranking=r;
   window.__SSC_SET_CONTEXT?.(comp,semanas);
