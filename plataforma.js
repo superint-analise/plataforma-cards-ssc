@@ -597,48 +597,78 @@ function montarSpanRR(){
  sscRelPdf('sscSpanRr');
 }
 
-// ---------- Speech ----------
-// TODO Copilot: script Python monta, por regional, a tabela (indicador, sentido, meta, realizado do mês
-// e acumulado, variação, situação) + últimos comentários; envia ao Copilot; recebe positivo/atenção por
-// indicador; depois o resumo dos resumos para a Superintendência.
-// TODO Supabase: tabela ssc_speech (competencia, escopo, indicador, positivo, atencao, origem, editado),
-// substituída a cada geração. Por ora o speech fica só na memória da página.
-const SSC_SPEECH={escopo:'Superintendência',itens:[],edit:null};
+// ---------- Speech (persistido no Supabase por competência) ----------
+const SSC_SPEECH={escopo:'Superintendência',itens:[],edit:null,loaded:null,loading:null,erro:''};
 function sscSpeechIndicadores(escopo){
  if(escopo==='Superintendência')return [...new Set(superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD').map(x=>x.indicador))];
- const rows=window.__SSC_JUST_API?.rows?.()||[];
- return [...new Set(rows.filter(r=>r['Região']===escopo&&r['Coordenação']==='Gerência'&&!window.__SSC_JUST_API.isSuperintOnly(r['Indicador'])).map(r=>r['Indicador']))];
+ const api=window.__SSC_JUST_API,rows=api?.rows?.()||[];
+ return [...new Set(rows.filter(r=>r['Região']===escopo&&r['Coordenação']==='Gerência'&&!api.isSuperintOnly(r['Indicador'])).map(r=>r['Indicador']))];
 }
-function renderSpeech(){
+async function sscSpeechCarregar(){
+ if(SSC_SPEECH.loaded===competencia)return;
+ if(SSC_SPEECH.loading)return SSC_SPEECH.loading;
+ const comp=competencia;
+ SSC_SPEECH.loading=(async()=>{
+  const {data,error}=await db.from('ssc_speech').select('competencia,escopo,indicador,positivo,atencao,origem,editado,atualizado_em').eq('competencia',comp);
+  if(error)throw error;
+  if(competencia===comp){SSC_SPEECH.itens=data||[];SSC_SPEECH.loaded=comp;SSC_SPEECH.erro='';}
+ })();
+ try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null}
+}
+async function renderSpeech(){
  const root=$('sscSpeechRoot');if(!root)return;
+ if(SSC_SPEECH.loaded!==competencia){
+  root.innerHTML='<div class="ssc-op-empty">Carregando Speech do Supabase…</div>';
+  try{await sscSpeechCarregar()}catch(error){SSC_SPEECH.erro=error.message;root.innerHTML='<div class="ssc-op-empty">Falha ao carregar Speech: '+escapeHTML(error.message)+'</div>';return;}
+ }
  const escopos=['Superintendência',...SSC_REGIONAIS];
  const inds=sscSpeechIndicadores(SSC_SPEECH.escopo);
  const item=ind=>SSC_SPEECH.itens.find(x=>x.escopo===SSC_SPEECH.escopo&&x.indicador===ind);
  const cards=inds.map(ind=>{
   const it=item(ind),key=SSC_SPEECH.escopo+'¦'+ind,ed=SSC_SPEECH.edit===key;
   if(ed)return '<div class="ssc-sp-card" style="border-color:rgba(80,235,225,.45)"><h3>'+escapeHTML(ind)+'</h3>'+
-   '<label style="font-size:11px;font-weight:700;color:#5CEADF">Positivo<textarea data-sp="pos">'+escapeHTML(it?.positivo||'')+'</textarea></label>'+
-   '<label style="font-size:11px;font-weight:700;color:#FFC56E">Atenção<textarea data-sp="att">'+escapeHTML(it?.atencao||'')+'</textarea></label>'+
-   '<div class="ssc-sp-foot"><button type="button" class="adm-btn" data-sp-cancel>Cancelar</button><button type="button" class="adm-btn ok" data-sp-save="'+escapeHTML(ind)+'">Salvar</button></div></div>';
+   '<label class="ssc-sp-label positive">Positivo<textarea data-sp="pos" maxlength="5000">'+escapeHTML(it?.positivo||'')+'</textarea></label>'+
+   '<label class="ssc-sp-label warning">Atenção<textarea data-sp="att" maxlength="5000">'+escapeHTML(it?.atencao||'')+'</textarea></label>'+
+   '<div class="ssc-sp-foot"><button type="button" class="adm-btn" data-sp-cancel>Cancelar</button><button type="button" class="adm-btn ok" data-sp-save="'+escapeHTML(ind)+'">Salvar no Supabase</button></div></div>';
   return '<div class="ssc-sp-card"><h3>'+escapeHTML(ind)+'</h3>'+
    (it?'<div class="ssc-sp-pos"><b>Positivo · </b>'+escapeHTML(it.positivo||'—')+'</div><div class="ssc-sp-att"><b>Atenção · </b>'+escapeHTML(it.atencao||'—')+'</div>'
-     :'<div class="ssc-cm-empty">Resumo ainda não gerado para este indicador.</div>')+
-   '<div class="ssc-sp-foot"><span>'+(it?(it.editado?'Editado manualmente':'Gerado automaticamente'):'')+'</span><button type="button" class="adm-btn" data-sp-edit="'+escapeHTML(ind)+'">'+(it?'Editar':'Escrever')+'</button></div></div>';
+     :'<div class="ssc-cm-empty">Resumo ainda não registrado para este indicador.</div>')+
+   '<div class="ssc-sp-foot"><span>'+(it?(it.editado?'Revisado manualmente · ':'')+'Salvo no Supabase':'Aguardando edição')+'</span><button type="button" class="adm-btn" data-sp-edit="'+escapeHTML(ind)+'">'+(it?'Editar':'Escrever')+'</button></div></div>';
  }).join('');
  root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">SUPERINTENDÊNCIA · SPEECH</div><h2>Speech do mês — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+
-  '<p>Resumo por indicador, com pontos positivos e de atenção. Primeiro por regional, depois o resumo da Superintendência. Todo texto é editável.</p></div></div>'+
+  '<p>Pontos positivos e de atenção por indicador. Edições preservadas no Supabase por competência e escopo.</p></div>'+
+  '<div class="ssc-op-actions"><button type="button" class="ssc-op-btn primary" data-sp-print>Exportar Speech (PDF)</button></div></div>'+
   '<div class="ssc-sp-tabs">'+escopos.map(e=>'<button type="button" class="'+(e===SSC_SPEECH.escopo?'on':'')+'" data-sp-tab="'+escapeHTML(e)+'">'+escapeHTML(e)+'</button>').join('')+'</div>'+
-  (inds.length?'<div class="ssc-sp-grid">'+cards+'</div>':'<div class="ssc-op-empty">Sem indicadores para '+escapeHTML(SSC_SPEECH.escopo)+' nesta competência.</div>');
- if(!root.dataset.bound){root.dataset.bound='1';root.addEventListener('click',e=>{
-  const t=e.target.closest('[data-sp-tab]');if(t){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech();return}
-  const ed=e.target.closest('[data-sp-edit]');if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech();return}
-  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech();return}
+  '<div class="ssc-sp-print-heading">Speech · '+escapeHTML(SSC_SPEECH.escopo)+' · '+escapeHTML(competenciaLabel(competencia))+'</div>'+
+  '<p class="ssc-sp-status" role="status">'+escapeHTML(SSC_SPEECH.erro||'')+'</p>'+
+  (inds.length?'<div class="ssc-sp-grid">'+cards+'</div>':'<div class="ssc-op-empty">Sem indicadores disponíveis para '+escapeHTML(SSC_SPEECH.escopo)+' nesta competência.</div>');
+ if(root.dataset.bound)return;
+ root.dataset.bound='1';
+ root.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-sp-tab]');
+  if(t){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech();return;}
+  const ed=e.target.closest('[data-sp-edit]');
+  if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech();return;}
+  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech();return;}
+  if(e.target.closest('[data-sp-print]')){
+   if(SSC_SPEECH.edit){alert('Salve ou cancele a edição antes de gerar o PDF.');return;}
+   document.body.classList.add('ssc-speech-print');
+   const end=()=>document.body.classList.remove('ssc-speech-print');
+   window.addEventListener('afterprint',end,{once:true});
+   window.print();setTimeout(end,1500);return;
+  }
   const sv=e.target.closest('[data-sp-save]');if(!sv)return;
   const card=sv.closest('.ssc-sp-card'),ind=sv.dataset.spSave;
-  const novo={escopo:SSC_SPEECH.escopo,indicador:ind,positivo:card.querySelector('[data-sp="pos"]').value.trim(),atencao:card.querySelector('[data-sp="att"]').value.trim(),editado:true};
-  SSC_SPEECH.itens=SSC_SPEECH.itens.filter(x=>!(x.escopo===novo.escopo&&x.indicador===ind)).concat(novo); // TODO Supabase: upsert em ssc_speech
-  SSC_SPEECH.edit=null;renderSpeech();
- });}
+  const novo={competencia,escopo:SSC_SPEECH.escopo,indicador:ind,
+   positivo:card.querySelector('[data-sp="pos"]').value.trim(),
+   atencao:card.querySelector('[data-sp="att"]').value.trim(),
+   origem:'manual',editado:true,autor_id:perfil.usuario_id,atualizado_em:new Date().toISOString()};
+  sv.disabled=true;sv.textContent='Salvando…';
+  const {error}=await db.from('ssc_speech').upsert(novo,{onConflict:'competencia,escopo,indicador'});
+  if(error){sv.disabled=false;sv.textContent='Tentar novamente';SSC_SPEECH.erro='Não foi possível salvar: '+error.message;root.querySelector('.ssc-sp-status').textContent=SSC_SPEECH.erro;return;}
+  SSC_SPEECH.itens=SSC_SPEECH.itens.filter(x=>!(x.escopo===novo.escopo&&x.indicador===ind)).concat(novo);
+  SSC_SPEECH.edit=null;SSC_SPEECH.erro='';renderSpeech();
+ });
 }
 
 // ---------- Comitê ----------
