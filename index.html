@@ -3421,6 +3421,27 @@ body.v50-dark #view-superintendencia td.ssc-sup-value.neutral{color:#E8F6F4}
 #view-superintendencia .ssc-sup-just-open h3{font-size:13px;color:var(--v-ink,#173d39);margin:0 0 8px}
 body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
 
+
+/* Editor de justificativas do Onepage — padrão executivo e contraste */
+.ssc-op-editor-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(0,12,11,.8);padding:18px}
+.ssc-op-editor-panel{width:min(1050px,100%);max-height:95vh;display:flex;flex-direction:column;background:#0B302C;color:#E8F6F4;border:1px solid #4A8177;border-radius:16px;box-shadow:0 20px 80px #0009;overflow:hidden}
+.ssc-op-editor-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;background:#07584F;padding:20px 24px}
+.ssc-op-editor-head h2{color:#FFF;font-size:20px;margin:0 0 5px}
+.ssc-op-editor-head p{color:#D7F5ED;font-size:12px;margin:0}
+.ssc-op-editor-head button,.ssc-op-edit-row-actions button{background:#14473F;border:1px solid #5C9B8C;color:#F4FFFD;border-radius:9px;padding:9px 13px;cursor:pointer;font-size:12px;font-weight:800}
+.ssc-op-editor-content{padding:18px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.ssc-op-edit-row{background:#103E37;border:1px solid #336D62;padding:14px;border-radius:12px}
+.ssc-op-edit-row-head{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ssc-op-edit-row-head b{font-size:14px;color:#FFF}.ssc-op-edit-row-head span{color:#FFCE82;font-size:11px;font-weight:700}
+.ssc-op-edit-row textarea{width:100%;min-height:82px;resize:vertical;box-sizing:border-box;background:#061F1D;color:#F5FFFD;border:1px solid #619B90;border-radius:8px;padding:10px 12px;font:13px/1.6 inherit}
+.ssc-op-edit-row textarea:focus{outline:2px solid #F5AA41;outline-offset:1px}
+.ssc-op-edit-row-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.ssc-op-edit-row-actions small{color:#BDDCD5;font-size:11px}
+.ssc-op-editor-foot{padding:13px 24px;border-top:1px solid #39786F;display:flex;gap:15px;justify-content:space-between;align-items:center}
+.ssc-op-editor-foot span{font-size:12px;color:#FFCE82}
+.ssc-op-editor-foot .ssc-op-btn{min-width:170px}
+@media(max-width:650px){.ssc-op-editor-overlay{padding:8px}.ssc-op-editor-head,.ssc-op-editor-content,.ssc-op-editor-foot{padding:12px}.ssc-op-edit-row-head{flex-direction:column;align-items:flex-start}}
+
 </style>
 <link rel="stylesheet" href="./calendario/calendario.css?v=20261202-contraste-v2">
 </head>
@@ -7346,6 +7367,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261202-onepages-privados"></script>
+<script type="module" src="./plataforma.js?v=20261202-editor-pdf-v1"></script>
 </body>
 </html>
