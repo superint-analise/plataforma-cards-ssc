@@ -107,25 +107,36 @@ export function mountMonthlyConsolidation({db,perfil}){
  async function consolidate(direction,root){
   if(!permitted)return;
   const rows=state.rows;
+  if(direction==='onepage'&&state.versao==='total'&&state.source==='onepage_html'&&state.comp==='2026-11'&&!state.uploaded){
+   state.error='O Onepage de novembro publicado corresponde à apuração PARCIAL. Não pode ser salvo como TOTAL. Importe um HTML do fechamento ou a base total pelo Python.';renderView(root);return;
+  }
+  if(!rows.length){state.error='Nenhum indicador disponível para consolidar.';renderView(root);return;}
+  if(direction==='onepage'&&state.stored&&state.source==='python'&&!state.uploaded){
+   state.error='Esta versão foi enviada pelo Python. Para substituir a origem pelo Onepage, importe um HTML específico deste período.';renderView(root);return;
+  }
   if(direction==='analitico'&&!state.stored){
-   state.error='Para consolidar Analítico → Onepage, importe primeiro a base pelo Python e selecione sua competência e versão.';renderView(root);return;
+   state.error='Para aplicar Analítico → Onepage, salve primeiro os registros desta versão no Supabase (via Python ou importação HTML).';renderView(root);return;
   }
-  if(direction==='onepage'&&!rows.length){state.error='Não há indicadores no Onepage para consolidar.';renderView(root);return;}
-  if(direction==='onepage'&&state.stored&&state.source==='python'){
-   state.error='Os dados atuais vieram do Python. Use Analítico → Onepage para aplicá-los, ou importe um HTML para substituir.';renderView(root);return;
-  }
-  if(!confirm('Consolidar '+state.comp+' · '+labels[state.versao]+' no sentido '+(direction==='onepage'?'Onepage → Analítico':'Analítico → Onepage')+'? Registros da mesma competência, versão e indicador poderão ser atualizados. O acumulado NÃO será alterado.'))return;
+  if(!confirm('Confirmar consolidação de '+state.comp+' · '+labels[state.versao]+' ('+(direction==='onepage'?'Onepage → Analítico':'Analítico → Onepage')+')? O Acumulado NÃO será modificado.'))return;
   try{
-   if(direction==='onepage')await save(rows,'onepage_html',root);
-   else {
-    // Os registros já estão no banco; a publicação ao Onepage é uma projeção,
-    // nunca regrava o HTML original privado.
-    state.error='Consolidação aprovada: os valores do Analítico serão aplicados ao Onepage no navegador, sem regravar o arquivo original.';
-    const iframe=document.querySelector('#sscOpBox iframe');
-    if(iframe?.contentDocument)await applyToOnepage(iframe.contentDocument,state.comp,state.versao);
-    if(root)renderView(root);
+   if(direction==='onepage'){
+    await save(rows,'onepage_html',root);
+    state.error='Registros consolidados no Analítico Mensal: '+rows.length+' indicadores.';
+   }else{
+    const frame=document.querySelector('#sscOpBox iframe');
+    const doc=frame?.contentDocument;
+    if(doc){
+     const result=await applyToOnepage(doc,state.comp,state.versao);
+     if(result.count){
+      await window.__SSC_REAPPLY_ONEPAGE_COMMENTS?.(doc,state.comp);
+      state.error=result.count+' indicadores atualizados no Onepage exibido. Atenção: gráficos SVG do HTML original NÃO são recalculados. Para publicar gráficos coerentes, gere novamente o HTML pelo Python.';
+     }else state.error='Nenhum painel correspondente no Onepage aberto. Confira se é a competência correta.';
+    }else{
+     state.error='Consolidação registrada no Supabase. Ao abrir o Onepage desta competência, os valores disponíveis serão projetados na página. Gráficos SVG exigem regeneração do HTML pelo Python.';
+    }
    }
-  }catch(e){state.error='Erro na consolidação: '+e.message;if(root)renderView(root);}
+   renderView(root);
+  }catch(e){state.error='Erro na consolidação: '+e.message;renderView(root);}
  }
  async function applyToOnepage(doc,comp,versao){
   const {data,error}=await db.from(table).select('indicador,valores,justificativa,fonte').eq('competencia',comp).eq('versao',versao);
@@ -150,20 +161,40 @@ export function mountMonthlyConsolidation({db,perfil}){
   const pdf=document.getElementById('sscOpPdf');
   if(!pdf||document.getElementById('sscOpConsolidar'))return;
   const group=document.createElement('span');group.className='ssc-mon-op-actions';
-  group.innerHTML='<select id="sscOpConsolidarVersao" aria-label="Consolidação parcial ou total"><option value="parcial">Parcial</option><option value="total">Total</option></select><button type="button" class="ssc-op-btn primary" id="sscOpConsolidar">Consolidar mês</button>';
+  group.innerHTML='<select id="sscOpConsolidarVersao" aria-label="Selecionar mês parcial ou total"><option value="parcial">Parcial</option><option value="total">Total</option></select>'+
+   '<button type="button" class="ssc-op-btn primary" id="sscOpConsolidar">Consolidar mês · Onepage → Analítico</button>'+
+   '<button type="button" class="ssc-op-btn" id="sscOpImportarAnalitico">Consolidar mês · Analítico → Onepage</button>';
   pdf.insertAdjacentElement('beforebegin',group);
+  const selected=()=>group.querySelector('#sscOpConsolidarVersao').value;
   group.querySelector('#sscOpConsolidar').addEventListener('click',async()=>{
    const reportComp=document.querySelector('#sscOpStatus')?.dataset.competencia||'';
-   if(!reportComp){alert('Abra primeiro o arquivo do Onepage.');return;}
    const doc=document.querySelector('#sscOpBox iframe')?.contentDocument;
-   if(!doc){alert('Onepage indisponível.');return;}
-   state.comp=reportComp;state.versao=group.querySelector('select').value;
-   state.rows=parseHTML(doc.documentElement.outerHTML);state.source='onepage_html';state.uploaded=null;
-   const existing=await db.from(table).select('indicador',{count:'exact',head:true}).eq('competencia',state.comp).eq('versao',state.versao);
-   if(existing.error){alert(existing.error.message);return;}
-   if(!confirm('Consolidar Onepage de '+state.comp+' ('+state.versao+') no Analítico Mensal? '+state.rows.length+' indicadores encontrados. '+(existing.count?'Já existem '+existing.count+' registros que poderão ser substituídos.':'Nenhum registro anterior.')+' O Acumulado será preservado.'))return;
-   try{await save(state.rows,'onepage_html');alert('Consolidação registrada: '+state.rows.length+' indicadores em '+state.comp+' ('+state.versao+').');}
-   catch(err){alert('Falha ao consolidar: '+err.message)}
+   if(!reportComp||!doc){alert('Abra primeiro um Onepage da competência desejada.');return;}
+   if(reportComp==='2026-11'&&selected()==='total'){
+    alert('O arquivo publicado de novembro é PARCIAL. Para consolidar o TOTAL, é necessário importar o HTML do fechamento ou enviar a base total via Python.');return;
+   }
+   const rows=parseHTML(doc.documentElement.outerHTML);
+   if(!rows.length){alert('Nenhum indicador reconhecido neste HTML.');return;}
+   const {count,error}=await db.from(table).select('indicador',{count:'exact',head:true}).eq('competencia',reportComp).eq('versao',selected());
+   if(error){alert(error.message);return;}
+   if(!confirm('Consolidar '+rows.length+' indicadores do Onepage '+reportComp+' · '+selected()+' no Analítico? '+(count?count+' registros existentes poderão ser substituídos. ':'')+'O Acumulado será preservado.'))return;
+   state.comp=reportComp;state.versao=selected();state.rows=rows;state.source='onepage_html';state.uploaded=null;
+   try{await save(rows,'onepage_html');alert('Consolidação concluída: '+rows.length+' indicadores em '+reportComp+' ('+selected()+').');}
+   catch(err){alert('Falha ao consolidar: '+err.message);}
+  });
+  group.querySelector('#sscOpImportarAnalitico').addEventListener('click',async()=>{
+   const reportComp=document.querySelector('#sscOpStatus')?.dataset.competencia||'';
+   const doc=document.querySelector('#sscOpBox iframe')?.contentDocument;
+   if(!reportComp||!doc){alert('Abra primeiro o Onepage correspondente.');return;}
+   const versao=selected();
+   const {count,error}=await db.from(table).select('indicador',{count:'exact',head:true}).eq('competencia',reportComp).eq('versao',versao);
+   if(error){alert(error.message);return;}
+   if(!count){alert('Não há dados consolidados em '+reportComp+' · '+versao+'. Envie a base pelo Python ou importe o HTML primeiro.');return;}
+   if(!confirm('Aplicar '+count+' indicadores da base do Analítico '+reportComp+' · '+versao+' no Onepage? Isso atualiza valores e textos exibidos, mas NÃO recalcula os gráficos SVG.'))return;
+   const result=await applyToOnepage(doc,reportComp,versao);
+   if(result.error){alert(result.error);return;}
+   await window.__SSC_REAPPLY_ONEPAGE_COMMENTS?.(doc,reportComp);
+   alert(result.count+' painéis receberam os dados consolidados. Para um PDF com gráficos atualizados, gere novamente o HTML pelo Python.');
   });
  }
  window.__SSC_MONTHLY={render,load,applyToOnepage,addOnepageButton,state,parseHTML,
