@@ -426,8 +426,25 @@ async function renderSuperintendencia(){
   const r=num(d.Realizado),p=num(d.Planejado);if(r===null||p===null||p===0)return null;
   return mapping.link?.lower?(r===0?null:p/r):r/p; // calculado quando a base não traz o Avanço
  };
- const supRows=rows.map(item=>({...item.d,"Indicador":item.o.indicador,"Região":"Superintendência","Coordenação":"Superintendência",
-   "Planejado":formatValue(item.d.Planejado,item.d),"Realizado":formatValue(item.d.Realizado,item.d),"Avanço":supAvanco(item)}));
+ // Mês Anterior: comparar o Avanço do mês imediatamente anterior do mesmo indicador.
+ // O banco só traz essa coluna preenchida a partir de junho/2026; não modificar a fonte oficial.
+ const prevComp=(()=>{
+  const [y,m]=comp.split('-').map(Number);
+  return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');
+ })();
+ const prevIndicators=new Map(superIndicadores.filter(x=>x.competencia===prevComp&&x.indicador!=='SCORE DO CARD')
+   .map(x=>[supNormalize(x.indicador),x.dados||{}]));
+ const supRows=rows.map(item=>{
+  const previousData=prevIndicators.get(supNormalize(item.o.indicador));
+  const currentAvanco=supAvanco(item);
+  const previousAvanco=previousData?num(previousData['Avanço']):null;
+  const oldValue=item.d['Mês Anterior'];
+  const previousValue=oldValue!==null&&oldValue!==undefined&&oldValue!==''?oldValue:previousAvanco;
+  // Desempenho utiliza o comparativo já adotado no restante da tabela, sem inventar valor.
+  return {...item.d,"Indicador":item.o.indicador,"Região":"Superintendência","Coordenação":"Superintendência",
+   "Planejado":formatValue(item.d.Planejado,item.d),"Realizado":formatValue(item.d.Realizado,item.d),
+   "Avanço":currentAvanco,"Mês Anterior":previousValue};
+ });
  const justCell=(item,i)=>{
   if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
   return '<button type="button" class="ssc-sup-just-trigger bad" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' '+(item.bad.length===1?'desvio':'desvios')+' <span aria-hidden="true">⌄</span></button>';
