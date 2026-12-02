@@ -543,6 +543,92 @@ function sscRelHTML(id,{eyebrow,titulo,texto,extra=''}){
  return '<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+escapeHTML(eyebrow)+'</div><h2>'+escapeHTML(titulo)+'</h2><p id="'+id+'Status">'+escapeHTML(texto)+'</p></div>'+
   '<div class="ssc-op-actions">'+extra+'<button type="button" class="ssc-op-btn primary" id="'+id+'Pdf" disabled>Exportar PDF</button></div></div><div id="'+id+'Box"></div>';
 }
+
+const SSC_OP_EDITOR={competencia:null,items:[],loaded:false};
+function sscOpCommentNodes(doc){
+ return [...(doc?.querySelectorAll('.just')||[])].map((el,index)=>{
+  const panel=el.closest('.painel,.reg-card,.sec')||el.parentElement;
+  const title=panel?.querySelector('.painel-cab .chip,.sec-cab h3,.reg-head h3')?.textContent?.trim()||'Comentário '+(index+1);
+  const slot=panel?.querySelector('[data-slot]')?.getAttribute('data-slot');
+  const key=(slot||title).trim().slice(0,150)+'__'+index;
+  return {el,index,key,title};
+ });
+}
+function sscOpAnaliticoSuggestion(title){
+ const api=window.__SSC_JUST_API;
+ if(!api?.rows||!api?.latestAny)return null;
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+ const searched=norm(title);
+ if(!searched)return null;
+ const rows=(api.rows()||[]).filter(r=>{
+  const ind=norm(r['Indicador']);
+  return ind===searched || (searched.length>=6&&ind.length>=6&&(ind.startsWith(searched+' ')||searched.startsWith(ind+' ')));
+ });
+ const comments=[];
+ for(const r of rows){
+  const j=api.latestAny(r['Região'],r['Coordenação'],r['Indicador']);
+  if(j?.justificativa?.trim()){
+   const value=String(j.justificativa).trim(),line=r['Região']+' / '+r['Coordenação']+': '+value;
+   if(!comments.includes(line))comments.push(line);
+  }
+ }
+ return comments.length?comments.join('\n'):null;
+}
+async function sscOpApplyComments(doc,comp){
+ const nodes=sscOpCommentNodes(doc);
+ SSC_OP_EDITOR.competencia=comp;
+ if(!nodes.length){SSC_OP_EDITOR.items=[];return;}
+ const {data,error}=await db.from('ssc_onepage_justificativas').select('chave,texto,origem').eq('competencia',comp);
+ if(error){console.error('Justificativas do Onepage:',error);return;}
+ const saved=new Map((data||[]).map(x=>[x.chave,x]));
+ SSC_OP_EDITOR.items=nodes.map(({el,index,key,title})=>{
+  const original=el.textContent?.trim()||'';
+  const suggested=sscOpAnaliticoSuggestion(title);
+  const manual=saved.get(key);
+  const current=manual?manual.texto:(suggested||original);
+  el.textContent=current;
+  el.setAttribute('data-ssc-op-key',key);
+  return {index,key,title,original,suggested,text:current,origem:manual?.origem||(suggested?'analitico':'arquivo')};
+ });
+}
+function sscOpEditorOpen(){
+ const iframe=$('sscOpBox')?.querySelector('iframe'),doc=iframe?.contentDocument;
+ if(!doc||!SSC_OP_EDITOR.items.length){alert('Abra o Onepage antes de editar.');return;}
+ document.getElementById('sscOpEditDialog')?.remove();
+ const overlay=document.createElement('div');overlay.id='sscOpEditDialog';
+ overlay.className='ssc-op-editor-overlay';
+ const rows=SSC_OP_EDITOR.items.map((item,i)=>{
+  return '<article class="ssc-op-edit-row"><div class="ssc-op-edit-row-head"><b>'+escapeHTML(item.title)+'</b><span>'+escapeHTML(item.origem==='manual'?'Editado':item.suggested?'Analítico':'Arquivo original')+'</span></div>'+
+   '<textarea data-op-edit-index="'+i+'" maxlength="6000" rows="3" aria-label="Justificativa de '+escapeHTML(item.title)+'">'+escapeHTML(item.text)+'</textarea>'+
+   '<div class="ssc-op-edit-row-actions">'+(item.suggested?'<button type="button" data-op-use-analitico="'+i+'">Usar justificativa do Analítico</button>':'<small>Sem comentário correspondente disponível no Analítico; edição manual permitida.</small>')+'</div></article>';
+ }).join('');
+ overlay.innerHTML='<div class="ssc-op-editor-panel" role="dialog" aria-modal="true" aria-label="Editar justificativas do Onepage">'+
+  '<div class="ssc-op-editor-head"><div><h2>Editar justificativas do Onepage</h2><p>Competência '+escapeHTML(sscRelCompLabel(SSC_OP_EDITOR.competencia))+'. Alterações aparecem no HTML e no PDF, sem modificar a página Analítico.</p></div><button type="button" data-op-close>Fechar</button></div>'+
+  '<div class="ssc-op-editor-content">'+rows+'</div><div class="ssc-op-editor-foot"><span id="sscOpEditorMessage" role="status"></span><button type="button" class="ssc-op-btn primary" data-op-save>Salvar justificativas</button></div></div>';
+ document.body.appendChild(overlay);
+ overlay.addEventListener('click',async event=>{
+  if(event.target.closest('[data-op-close]')){overlay.remove();return;}
+  const src=event.target.closest('[data-op-use-analitico]');
+  if(src){const ix=Number(src.dataset.opUseAnalitico),v=SSC_OP_EDITOR.items[ix]?.suggested;if(v!==null&&v!==undefined)overlay.querySelector('[data-op-edit-index="'+ix+'"]').value=v;return;}
+  const save=event.target.closest('[data-op-save]');if(!save)return;
+  save.disabled=true;const status=overlay.querySelector('#sscOpEditorMessage');status.textContent='Salvando no Supabase…';
+  const items=SSC_OP_EDITOR.items.map((item,i)=>({...item,text:overlay.querySelector('[data-op-edit-index="'+i+'"]').value.trim()}));
+  const payload=items.map(item=>({competencia:SSC_OP_EDITOR.competencia,chave:item.key,texto:item.text,origem:item.suggested&&item.text===item.suggested?'analitico':'manual',editado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}));
+  const {error}=await db.from('ssc_onepage_justificativas').upsert(payload,{onConflict:'competencia,chave'});
+  if(error){save.disabled=false;status.textContent='Falha ao salvar: '+error.message;return;}
+  const live=sscOpCommentNodes(doc);
+  for(const [i,item] of items.entries()){if(live[i])live[i].el.textContent=item.text;}
+  SSC_OP_EDITOR.items=items.map(item=>({...item,origem:item.suggested&&item.text===item.suggested?'analitico':'manual'}));
+  overlay.remove();
+ });
+}
+function sscOpEditorButton(){
+ const pdf=$('sscOpPdf');if(!pdf||$('sscOpEdit'))return;
+ const button=document.createElement('button');button.id='sscOpEdit';button.type='button';button.className='ssc-op-btn';button.textContent='Editar justificativas';
+ button.addEventListener('click',sscOpEditorOpen);
+ pdf.insertAdjacentElement('beforebegin',button);
+}
+
 const sscRelCompLabel=c=>/^\d{4}-\d{2}$/.test(c)?competenciaLabel(c):c;
 async function sscRelLoad(id,tipo,rotulo,regiao=''){
  const box=$(id+'Box'),pdf=$(id+'Pdf'),status=$(id+'Status');if(!box)return;
@@ -569,18 +655,46 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
   fr.style.height=Math.max(620,Math.ceil(el.scrollHeight)+12)+'px';
  }catch(ex){console.warn('Ajuste visual do relatório:',ex)}},{once:true});
  fr.srcdoc=report.html;
+ if(tipo==='onepage_superintendencia'){
+  sscOpEditorButton();
+  fr.addEventListener('load',()=>{sscOpApplyComments(fr.contentDocument,report.competencia).catch(err=>console.error('Aplicação de justificativas:',err));},{once:true});
+ }
  pdf.disabled=false;
  status.dataset.competencia=report.competencia;
  status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
  return true;
 }
 function sscRelPdf(id){
- const b=$(id+'Pdf');if(!b||b.dataset.bound)return;b.dataset.bound='1';
- b.addEventListener('click',()=>{const fr=$(id+'Box')?.querySelector('iframe');if(!fr)return;
-  try{const body=fr.contentDocument.body,zoom=body.style.zoom;body.style.zoom='';
-   fr.contentWindow.addEventListener('afterprint',()=>{body.style.zoom=zoom},{once:true});
-   fr.contentWindow.focus();fr.contentWindow.print();
-  }catch(e){alert('Não foi possível abrir a impressão: '+(e.message||e));}});
+ const button=$(id+'Pdf');if(!button||button.dataset.bound)return;button.dataset.bound='1';
+ button.addEventListener('click',async()=>{
+  const frame=$(id+'Box')?.querySelector('iframe'),doc=frame?.contentDocument;if(!doc)return;
+  if(id==='sscOp' && doc.fonts?.ready)await doc.fonts.ready;
+  let old=doc.getElementById('sscLongPagePrint');old?.remove();
+  if(id==='sscSpanSup'||id==='sscSpanRr'){
+   // Usar página de PDF com dimensões calculadas pelo layout HTML, em vez de A3 multipágina.
+   const sheet=doc.querySelector('.sheet')||doc.body;
+   const oldZoom=doc.body.style.zoom;
+   doc.body.style.zoom='';
+   await doc.fonts?.ready;
+   const width=Math.ceil(Math.max(sheet.scrollWidth,sheet.getBoundingClientRect().width));
+   const height=Math.ceil(Math.max(sheet.scrollHeight,sheet.getBoundingClientRect().height));
+   const mm=25.4/96;
+   const widthMM=Math.min(5000,Math.ceil((width+8)*mm));
+   const heightMM=Math.min(5000,Math.ceil((height+16)*mm));
+   const style=doc.createElement('style');style.id='sscLongPagePrint';
+   style.textContent='@page{size:'+widthMM+'mm '+heightMM+'mm;margin:0!important}'+
+    '@media print{html,body{margin:0!important;padding:0!important;width:'+width+'px!important;min-height:0!important;overflow:visible!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}'+
+    '.sheet{width:'+width+'px!important;max-width:none!important;margin:0!important;box-shadow:none!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important}'+
+    '.hero,.section,.panel,.metric,.reg-card,.coord{break-inside:avoid!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}}';
+   doc.head.appendChild(style);
+   const clean=()=>{style.remove();doc.body.style.zoom=oldZoom};
+   frame.contentWindow.addEventListener('afterprint',clean,{once:true});
+   frame.contentWindow.focus();
+   frame.contentWindow.print();
+   return;
+  }
+  frame.contentWindow.focus();frame.contentWindow.print();
+ });
 }
 function renderOnepageSup(){sscRelLoad('sscOp','onepage_superintendencia','Onepage')}
 function renderSpanSup(){sscRelLoad('sscSpanSup','span_superintendencia','Span of Control')}
