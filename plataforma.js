@@ -535,64 +535,60 @@ function sscMoverParaGrupo(view,label,childrenId,cls){
  item.title=label;children.appendChild(item);
 }
 
-// ---------- Relatórios gerados (Onepage e Span of Control) ----------
-// Os HTML gerados pelos scripts ficam na pasta relatorios/ do site, com o nome que o script grava:
-//   relatorios/Onepage_Comparacao_Regioes_AAAA-MM.html   (gerar_onepage_completo.py)
-//   relatorios/onepage_teste_light.html                  (Span of Control completo, v15)
-//   relatorios/span_regional_<regional>.html             (Span of Control por regional, v15)
-// A página abre o arquivo sozinha. Se o repositório for público, estes arquivos também ficam públicos.
-// TODO Supabase: mover os HTML para um bucket privado e baixar com o token do usuário (RLS).
-const SSC_REL_DIR='./relatorios/';
-const sscSlug=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+// ---------- Relatórios gerenciais privados (Onepage e Span of Control) ----------
+// Conteúdo integral dos HTMLs originais armazenado em ssc_relatorios_html com RLS.
+// O GitHub hospeda somente a interface, nunca os relatórios confidenciais.
+const sscSlug=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function sscRelHTML(id,{eyebrow,titulo,texto,extra=''}){
  return '<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+escapeHTML(eyebrow)+'</div><h2>'+escapeHTML(titulo)+'</h2><p id="'+id+'Status">'+escapeHTML(texto)+'</p></div>'+
   '<div class="ssc-op-actions">'+extra+'<button type="button" class="ssc-op-btn primary" id="'+id+'Pdf" disabled>Exportar PDF</button></div></div><div id="'+id+'Box"></div>';
 }
-// Carrega o relatório (do site, ou embutido na versão de demonstração) dentro da página.
-async function sscRelLoad(id,arquivos,rotulo){
+const sscRelCompLabel=c=>/^\d{4}-\d{2}$/.test(c)?competenciaLabel(c):c;
+async function sscRelLoad(id,tipo,rotulo,regiao=''){
  const box=$(id+'Box'),pdf=$(id+'Pdf'),status=$(id+'Status');if(!box)return;
- const lista=Array.isArray(arquivos)?arquivos:[arquivos];
- box.innerHTML='<div class="ssc-op-empty">Carregando '+escapeHTML(rotulo)+'…</div>';pdf.disabled=true;
- for(const nome of lista){
-  let html=window.__SSC_RELATORIOS?.[nome]||null;
-  if(!html){try{const r=await fetch(SSC_REL_DIR+nome,{cache:'no-cache'});if(r.ok)html=await r.text();}catch(_){}}
-  if(!html)continue;
-  box.innerHTML='<iframe class="ssc-op-frame" sandbox="allow-scripts allow-same-origin allow-modals" title="'+escapeHTML(rotulo)+'"></iframe>';
-  const fr=box.querySelector('iframe');
-  // Ajusta a largura do relatório à página (sem rolagem lateral) e a altura ao conteúdo.
-  fr.addEventListener('load',()=>{try{
-   const d=fr.contentDocument,el=d.documentElement,w=fr.clientWidth,full=el.scrollWidth;
-   const z=full>w+4?w/full:1;if(z<1)d.body.style.zoom=z;
-   fr.style.height=Math.max(600,Math.ceil(el.scrollHeight*(z<1?1:1))+8)+'px';
-  }catch(_){}},{once:true});
-  fr.srcdoc=html;
-  pdf.disabled=false;status.dataset.arquivo=nome;
-  return true;
+ pdf.disabled=true;
+ box.innerHTML='<div class="ssc-op-empty">Carregando '+escapeHTML(rotulo)+' do Supabase privado…</div>';
+ const selected=$('sscSuperPeriodo')?.value||competencia;
+ let query=db.from('ssc_relatorios_html').select('competencia,html').eq('tipo',tipo).eq('publicado',true).order('competencia',{ascending:false}).limit(1);
+ if(tipo==='span_regional')query=query.eq('regiao',regiao);
+ let result;
+ try{result=await query.maybeSingle();}catch(ex){result={error:ex};}
+ if(result.error){
+  box.innerHTML='<div class="ssc-op-empty">Erro ao consultar o relatório protegido: '+escapeHTML(result.error.message||String(result.error))+'</div>';return false;
  }
- box.innerHTML='<div class="ssc-op-empty">'+escapeHTML(rotulo)+' ainda não publicado. Coloque <code>'+escapeHTML(lista[0])+'</code> na pasta <code>relatorios/</code> do site.</div>';
- return false;
+ const report=result.data;
+ if(!report?.html){
+  box.innerHTML='<div class="ssc-op-empty">Ainda não foi publicado um arquivo '+escapeHTML(rotulo)+(regiao?' para '+escapeHTML(regiao):'')+'. O usuário não precisa procurar arquivos na pasta pública do GitHub.</div>';return false;
+ }
+ box.innerHTML='<iframe class="ssc-op-frame" sandbox="allow-scripts allow-same-origin allow-modals" title="'+escapeHTML(rotulo)+'"></iframe>';
+ const fr=box.querySelector('iframe');
+ fr.addEventListener('load',()=>{try{
+  const doc=fr.contentDocument,el=doc.documentElement,w=fr.clientWidth,full=el.scrollWidth;
+  const zoom=full>w+4?w/full:1;
+  if(zoom<1)doc.body.style.zoom=zoom;
+  fr.style.height=Math.max(620,Math.ceil(el.scrollHeight)+12)+'px';
+ }catch(ex){console.warn('Ajuste visual do relatório:',ex)}},{once:true});
+ fr.srcdoc=report.html;
+ pdf.disabled=false;
+ status.dataset.competencia=report.competencia;
+ status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
+ return true;
 }
 function sscRelPdf(id){
  const b=$(id+'Pdf');if(!b||b.dataset.bound)return;b.dataset.bound='1';
  b.addEventListener('click',()=>{const fr=$(id+'Box')?.querySelector('iframe');if(!fr)return;
-  try{const b=fr.contentDocument.body,z=b.style.zoom;b.style.zoom=''; // PDF no tamanho original do relatório
-   fr.contentWindow.addEventListener('afterprint',()=>{b.style.zoom=z},{once:true});
-   fr.contentWindow.focus();fr.contentWindow.print();}catch(e){alert('Não foi possível abrir a impressão: '+(e.message||e));}});
+  try{const body=fr.contentDocument.body,zoom=body.style.zoom;body.style.zoom='';
+   fr.contentWindow.addEventListener('afterprint',()=>{body.style.zoom=zoom},{once:true});
+   fr.contentWindow.focus();fr.contentWindow.print();
+  }catch(e){alert('Não foi possível abrir a impressão: '+(e.message||e));}});
 }
-// Onepage: competência escolhida nos Cards (ou a mais recente); se faltar, tenta os meses anteriores.
-function sscOnepageArquivos(){
- const comps=[...new Set(notasMensais.filter(x=>x.nivel==='Superintendência').map(x=>x.competencia))].sort().reverse();
- const sel=$('sscSuperPeriodo')?.value;
- const ordem=sel?[sel,...comps.filter(c=>c<sel)]:comps;
- return ordem.map(c=>'Onepage_Comparacao_Regioes_'+c+'.html');
-}
-function renderOnepageSup(){sscRelLoad('sscOp',sscOnepageArquivos(),'Onepage')}
-function renderSpanSup(){sscRelLoad('sscSpanSup','onepage_teste_light.html','Span of Control')}
+function renderOnepageSup(){sscRelLoad('sscOp','onepage_superintendencia','Onepage')}
+function renderSpanSup(){sscRelLoad('sscSpanSup','span_superintendencia','Span of Control')}
 function renderSpanRR(){
  const reg=$('sscSpanRrReg')?.value||perfil.regiao;
  if(!reg){$('sscSpanRrBox').innerHTML='<div class="ssc-op-empty">Perfil sem regional definida.</div>';return}
- const t=$('sscSpanRrTitulo');if(t)t.textContent='Span of Control — Regional '+reg;
- sscRelLoad('sscSpanRr','span_regional_'+sscSlug(reg)+'.html','Span of Control da Regional '+reg);
+ const title=$('sscSpanRrTitulo');if(title)title.textContent='Span of Control — Regional '+reg;
+ sscRelLoad('sscSpanRr','span_regional','Span of Control da Regional '+reg,reg);
 }
 function montarPaginasNovasSuperintendencia(){
  if(!acessoCompleto()||$('view-sup-onepage'))return;
