@@ -102,7 +102,7 @@ export async function mountCalendar({db,perfil,navegar}){
   '<div class="cal-headline-main"><div class="cal-kicker">SSC · GOVERNANÇA DOS REPORTS</div><h1>Uma agenda. <em>Todas as entregas.</em></h1><p>Acompanhe quando a informação deve chegar, qual período ela representa e quando o material precisa estar disponível para a gestão.</p><div class="cal-hero-tags"><span>Operação</span><span>Indicadores</span><span>Qualidade</span><span>Orçamento</span></div></div>'+
   '<div class="cal-headline-stats" id="calHeroStats"></div></div>'+
   '<div class="cal-page-heading"><div><div class="cal-kicker cal-light-kicker">SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS</div><h2 id="calPageHeading">Visão mensal</h2><p id="calPageSubtitle">Calendário de entregas, responsáveis e orientações</p></div>'+
-  '<div class="cal-bar cal-actions"><span class="cal-role">'+(admin?'Administração · edição habilitada':'Consulta · somente leitura')+'</span><button class="cal-btn" data-ca="print">Imprimir / PDF</button>'+(admin?'<button class="cal-btn" data-ca="people">Pessoas / Contatos</button><button class="cal-btn primary" data-ca="new">+ Novo report</button>':'')+'</div></div>'+
+  '<div class="cal-bar cal-actions"><span class="cal-role">'+(admin?'Administração · edição habilitada':'Consulta · somente leitura')+'</span><button class="cal-btn" data-ca="print">Imprimir / PDF</button>'+(admin?'<button class="cal-btn" data-ca="maildiag">Diagnóstico de e-mails</button><button class="cal-btn" data-ca="people">Pessoas / Contatos</button><button class="cal-btn primary" data-ca="new">+ Novo report</button>':'')+'</div></div>'+
   '<div class="cal-month"><button class="cal-btn" data-ca="prev" aria-label="Mês anterior">‹</button><strong id="calMonthTitle"></strong><button class="cal-btn" data-ca="next" aria-label="Próximo mês">›</button><select id="calMonthPicker" aria-label="Selecionar mês"><option value="'+current+'">'+esc(monthText(current))+'</option><option value="'+next+'">'+esc(monthText(next))+'</option></select>'+
   (canSeeSuperint?'<div class="cal-month-visibility"><div class="cal-segments" role="group" aria-label="Visibilidade dos reports"><button type="button" data-cal-visibility="geral" aria-pressed="false">Geral</button><button type="button" data-cal-visibility="todos" aria-pressed="true">Geral + Superint</button><button type="button" data-cal-visibility="superint" aria-pressed="false">Superint</button></div></div>':'<span class="cal-month-visibility cal-general-only">Visão: Geral</span>')+'</div>'+
   '<div class="cal-bar cal-filters"><label class="cal-search-wrap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="calSearch" type="search" placeholder="Buscar report ou responsável" aria-label="Buscar"></label><select id="calCategory" aria-label="Frente de atuação"><option value="">Todas as frentes</option>'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select><select id="calStatus" aria-label="Situação"><option value="">Todas as situações</option><option value="done">Concluídos</option><option value="late">Atrasados</option><option value="scheduled">Programados</option><option value="ongoing">Em andamento</option><option value="unscheduled">A programar</option></select></div>'+
@@ -501,6 +501,31 @@ export async function mountCalendar({db,perfil,navegar}){
    const data=arr.filter(r=>!r.recurring&&!existing.has(r.name.toLocaleLowerCase('pt-BR').trim()+'|'+Boolean(r.atividade_superint))).map(r=>({report_month:next,name:r.name,category:r.category,frequency:r.frequency,info_type:r.info_type,info_owner:r.info_owner,period_start:null,period_end:null,publish_due:null,recurring:false,done:false,atividade_superint:Boolean(r.atividade_superint),notes:''}));
    if(!data.length)return note('Todos os modelos já existem no próximo mês; nenhuma duplicação realizada.');
    const {error}=await db.from('ssc_agenda_reports').insert(data);if(error)return note('Falha na cópia: '+error.message,true);state.month=next;await load();}
+ async function mailDiagnostic(btn){
+  if(!admin)return;
+  btn.disabled=true;note('Consultando eventos do Mailjet. Nenhum e-mail será reenviado.');
+  try{
+   const {data,error}=await db.functions.invoke('ssc-agenda-mailer',{body:{action:'diagnostico'}});
+   if(error||!data?.diagnostic)throw Error(error?.message||data?.error||'Resposta inválida do serviço');
+   const rows=data.results||[];
+   const colors={delivered:'good',opened:'good',clicked:'good',sent:'neutral',queued:'neutral',bounced:'bad',blocked:'bad',spam:'bad'};
+   const tr=rows.map(x=>'<tr><td>'+esc(new Date(x.date).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))+'</td>'+
+     '<td>'+esc(x.recipient_domain)+'</td><td>'+esc(x.platform_status==='sent'?'Aceito pelo provedor':x.platform_status)+'</td>'+
+     '<td><strong class="cal-mail-status '+(colors[String(x.provider_status).toLowerCase()]||'')+'">'+esc(x.provider_status)+'</strong></td>'+
+     '<td>'+esc(x.details||'')+'</td></tr>').join('');
+   const modal=$('calModal');
+   modal.innerHTML='<div class="cal-overlay"><div class="cal-dialog cal-mail-dialog" role="dialog" aria-modal="true">'+
+     '<header><h3>Diagnóstico de entrega · Mailjet</h3><button type="button" class="cal-btn" data-ca="close-maildiag">Fechar</button></header>'+
+     '<p>O status da plataforma confirma a aceitação da API, não a entrega. Envios antigos sem ID do Mailjet podem apresentar apenas correspondência aproximada.</p>'+
+     '<div class="cal-table-scroll"><table><thead><tr><th>Envio</th><th>Domínio destino</th><th>Plataforma</th><th>Mailjet</th><th>Precisão</th></tr></thead><tbody>'+
+     (tr||'<tr><td colspan="5">Nenhum envio recente</td></tr>')+'</tbody></table></div>'+
+     '<footer><button type="button" class="cal-btn" data-ca="close-maildiag">Fechar</button></footer></div></div>';
+   modal.querySelectorAll('[data-ca="close-maildiag"]').forEach(el=>el.addEventListener('click',()=>{modal.innerHTML='';document.body.style.overflow=''}));
+   document.body.style.overflow='hidden';
+   note('Consulta concluída. Verifique o status retornado pelo Mailjet na janela de diagnóstico.');
+  }catch(e){note('Não foi possível consultar a entrega: '+(e.message||e),true)}
+  finally{btn.disabled=false}
+ }
  function print(){document.body.classList.add('cal-print');const end=()=>document.body.classList.remove('cal-print');window.addEventListener('afterprint',end,{once:true});window.print();setTimeout(end,1800)}
  panel.addEventListener('click',e=>{
   const day=e.target.closest('[data-cal-day]');if(day){state.day=day.dataset.calDay;render();return}
@@ -516,6 +541,7 @@ export async function mountCalendar({db,perfil,navegar}){
     state.week=iso(monday(ref));if(allowed(ref.slice(0,7)))state.month=ref.slice(0,7);render();return;
   }
   if(act==='print'){print();return}
+  if(act==='maildiag'){mailDiagnostic(btn);return}
   if(!admin)return;
   if(act==='people')openPeople();
   if(act==='new')open();
