@@ -709,3 +709,64 @@ body.v50-dark #view-calendario-secundario{background:#eef4f2!important;color:#18
 body.v50-dark #view-calendario-secundario .ssc-sec-box{background:#fff!important;color:#183934!important}
 @media(max-width:1050px){#view-calendario-secundario .ssc-sec-layout{grid-template-columns:1fr}}
 @media(max-width:600px){#view-calendario-secundario{padding:12px}#view-calendario-secundario .ssc-sec-hero{padding:20px}#view-calendario-secundario .ssc-sec-day{min-height:48px;padding:5px}#view-calendario-secundario .ssc-sec-day small{font-size:9px}#view-calendario-secundario .ssc-sec-task{flex-direction:column}}
+
+/* SSC Secundário: tema executivo escuro e contraste forte */
+#view-calendario-secundario{--sec-green:#009B91;--sec-orange:#F5AA41;--sec-ink:#E8F6F4;--sec-border:#31615A;--sec-bg:#061F1D;background:var(--sec-bg)!important;color:var(--sec-ink)!important}
+body.v50-dark #view-calendario-secundario{background:#061F1D!important;color:#E8F6F4!important}
+#view-calendario-secundario .ssc-sec-box,body.v50-dark #view-calendario-secundario .ssc-sec-box{background:#0B302C!important;border:1px solid #31615A;color:#E8F6F4!important;box-shadow:0 10px 30px #0002}
+#view-calendario-secundario .ssc-sec-hero{background:linear-gradient(112deg,#07584F,#062824);border:1px solid #367B71}
+#view-calendario-secundario .ssc-sec-hero span{color:#8FE9DE}
+#view-calendario-secundario .ssc-sec-hero p{color:#D0E8E2}
+#view-calendario-secundario .ssc-sec-box-head strong,
+#view-calendario-secundario .ssc-sec-task b,
+#view-calendario-secundario .ssc-sec-user b,
+#view-calendario-secundario .ssc-sec-stats b{color:#F0FFFC}
+#view-calendario-secundario .ssc-sec-box-head small,
+#view-calendario-secundario .ssc-sec-user small,
+#view-calendario-secundario .ssc-sec-muted{color:#BFD9D5}
+#view-calendario-secundario .ssc-sec-stats span{background:#103B35;border:1px solid #31615A;color:#CDE8E2}
+#view-calendario-secundario .ssc-sec-weekdays{color:#BFD9D5}
+#view-calendario-secundario .ssc-sec-day{background:#103B35;border:1px solid #31615A;color:#E8F6F4}
+#view-calendario-secundario .ssc-sec-day small{color:#8FE9DE}
+#view-calendario-secundario .ssc-sec-day:hover,
+#view-calendario-secundario .ssc-sec-day.selected{background:#166359;border-color:#50EBE1;color:#FFFFFF;outline:1px solid #50EBE1}
+#view-calendario-secundario .ssc-sec-day.today b{color:#302002}
+#view-calendario-secundario .ssc-sec-primary{background:#009B91;color:#FFFFFF;border:1px solid #38B9AD;font-weight:800}
+#view-calendario-secundario .ssc-sec-primary:hover{background:#007D75}
+#view-calendario-secundario .ssc-sec-task{border-color:#31615A}
+#view-calendario-secundario .ssc-sec-task p{color:#D5E8E3;font-size:13px}
+#view-calendario-secundario .ssc-sec-task small{color:#FFC56E}
+#view-calendario-secundario .ssc-sec-task small strong{color:#E8F6F4}
+#view-calendario-secundario .ssc-sec-task.done small{color:#80E3CE}
+#view-calendario-secundario .ssc-sec-task-actions button,
+#view-calendario-secundario .ssc-sec-user button,
+#view-calendario-secundario .ssc-sec-editor-actions button:not(.ssc-sec-primary){background:#14473F;border:1px solid #4C8178;color:#F0FFFC}
+#view-calendario-secundario .ssc-sec-user button:hover,
+#view-calendario-secundario .ssc-sec-task-actions button:hover{background:#176659;border-color:#77D9CE}
+#view-calendario-secundario .ssc-sec-user .ssc-sec-revoke{background:#453012;border-color:#A97D32;color:#FFE2A4}
+#view-calendario-secundario .ssc-sec-user .ssc-sec-revoke:hover{background:#604018}
+#view-calendario-secundario .ssc-sec-counter{background:#165449;color:#B8FFF3}
+#view-calendario-secundario .ssc-sec-message{color:#A7F4E7}
+#view-calendario-secundario .ssc-sec-message[data-bad="true"]{color:#FFB8AC}
+#view-calendario-secundario .ssc-sec-editor{background:#0B302C;border:1px solid #458277;color:#E8F6F4}
+#view-calendario-secundario .ssc-sec-editor h3,
+#view-calendario-secundario .ssc-sec-editor label{color:#F0FFFC}
+#view-calendario-secundario .ssc-sec-editor input,
+#view-calendario-secundario .ssc-sec-editor textarea,
+#view-calendario-secundario .ssc-sec-editor select,
+#view-calendario-secundario #sscSecSearch,
+#view-calendario-secundario .ssc-sec-contact-form input{background:#061F1D!important;color:#F0FFFC!important;border:1px solid #548A80;border-radius:8px;min-height:38px;padding:10px;width:100%;font-size:13px}
+#view-calendario-secundario input::placeholder,
+#view-calendario-secundario textarea::placeholder{color:#C0D9D3;opacity:1}
+#view-calendario-secundario select option{color:#E8F6F4;background:#061F1D}
+#view-calendario-secundario .ssc-sec-contact-form label{display:block;margin:10px 0;color:#F0FFFC;font-size:12px;font-weight:700}
+#view-calendario-secundario .ssc-sec-contact-form input{display:block;margin-top:5px}
+#view-calendario-secundario .ssc-sec-contact-form .ssc-sec-editor-actions{margin-bottom:18px}
+#view-calendario-secundario :is(button,input,select,textarea):focus-visible{outline:3px solid #F5AA41;outline-offset:2px}
+#view-calendario-secundario .ssc-sec-user{border-top:1px solid #31615A}
+#view-calendario-secundario .ssc-sec-user b{overflow-wrap:anywhere}
+#view-calendario-secundario .ssc-sec-nav strong{color:#FFFFFF}
+#view-calendario-secundario .ssc-sec-task-actions button{font-size:12px}
+#view-calendario-secundario .ssc-sec-box-head small{font-size:12px}
+#calSidebarChildren .ssc-sec-menu{color:#E8F6F4!important}
+#calSidebarChildren .ssc-sec-menu.active{background:#14574D!important;color:#FFFFFF!important}
