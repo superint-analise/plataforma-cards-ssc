@@ -5638,7 +5638,10 @@ let EXEC_COMPARISON_DATA=null;
 const execComparisonRows=()=>EXEC_COMPARISON_DATA===null?DATA:EXEC_COMPARISON_DATA;
 function execIndicatorsForBlock(block){
   const rows=execComparisonRows().filter(r=>execBlockName(r)===block);
-  return [...new Set(rows.map(r=>execCanonicalIndicator(r["Indicador"])).filter(Boolean))];
+  // Exclusão da Comparação: dois indicadores específicos da Superintendência.
+  const excluded=new Set(['PMSO DA DIRETORIA DE DISTRIBUICAO','UNITIZACAO','UNITIZACAO - BRR R$MM','UNITIZACAO - BRR R$ MM']);
+  const allowed=rows.filter(r=>!excluded.has(execNorm(r["Indicador"])));
+  return [...new Set(allowed.map(r=>execCanonicalIndicator(r["Indicador"])).filter(Boolean))];
 }
 function execRowsForIndicator(block,ind){
   return REGION_ORDER.map(region=>{
@@ -7049,7 +7052,7 @@ function inicializarPainel(){
 const SSC_SUPERINT_ONLY=[/PERDAS NAO TECNICAS/,/\bATC\b/,/CAPEX (DA )?DIRETORIA/,/REDUCAO (DE |DOS )?NAO LIDOS/,/\bIAR\b/,/INDICE DE ARRECADACAO/];
 function sscIsSuperintOnly(ind){const t=execNorm(ind);return SSC_SUPERINT_ONLY.some(rx=>rx.test(t));}
 let SSC_CURRENT_COMP="";
-const SSC_AN={view:"mensal",week:null};
+const SSC_AN={view:"acumulado",week:null};
 let SSC_JUST=[];
 const SSC_JUST_MIN=30,SSC_JUST_MAX=350;
 
