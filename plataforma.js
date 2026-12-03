@@ -865,7 +865,16 @@ function sscSpSource(r){
 function sscSpHistRows(indicador){
  // O histórico de Avanço acumulado não é equivalente ao valor parcial do Onepage.
  const key=sscSpNorm(indicador),group=new Map();
- SSC_SPEECH.history.filter(r=>sscSpNorm(r.indicador)===key).forEach(r=>{
+ // Mapeamento explícito: somente séries conceitualmente equivalentes.
+ const equivalents={
+  'CAPEX R MM':['CAPEX DA DIRETORIA DE DISTRIBUICAO'],
+  'OPEX R MM':['PMSO DA SUPTCIA DE SERVICOS COMERCIAIS'],
+  'ERRO DE LEITURA':['ERRO DE LEITURA'],
+  'CLIENTES NAO LIDOS':['REDUCAO DE NAO LIDOS'],
+  'ARRECADACAO R MM':['ARRECADACAO TOTAL EM 12 MESES']
+ };
+ const targets=equivalents[key]||[key];
+ SSC_SPEECH.history.filter(r=>targets.includes(sscSpNorm(r.indicador))).forEach(r=>{
   const a=r.dados?.['Avanço']==null?NaN:Number(r.dados['Avanço']),p=r.dados?.Planejado==null?NaN:Number(r.dados.Planejado),real=r.dados?.Realizado==null?NaN:Number(r.dados.Realizado);
   const n=Number.isFinite(a)?a:Number.isFinite(p)&&p!==0&&Number.isFinite(real)?real/p:null;
   if(n===null||!Number.isFinite(n))return;
