@@ -504,7 +504,7 @@ async function renderSuperintendencia(){
  const pointsCell=item=>{
   if(comp!=='2026-10')return '';
   const raw=item.d['Ponto Desemp. Acumulado'],value=raw===null||raw===undefined||raw===''?null:num(raw);
-  return '<td class="ssc-sup-points '+(value===null?'':value>=15?'good':'bad')+'" title="Pontuação oficial da variável, mantida conforme Supabase">'+(value===null?'—':two(value)+' / 15')+'</td>';
+  return '<td class="ssc-sup-points '+(value===null?'':value>=15?'good':'bad')+'" title="Pontuação oficial da variável, mantida conforme Supabase">'+(value===null?'—':two(value))+'</td>';
  };
  const justCell=(item,i)=>{
   if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
@@ -533,7 +533,7 @@ async function renderSuperintendencia(){
    '<p class="ssc-sup-impact-no-data">'+(hasMapping?'Nenhuma coordenação fora da meta identificada nos dados vinculados.':'Não há variável regional diretamente mapeada. É necessário validar a origem antes de atribuir impacto.')+'</p>';
   const indIndex=rows.indexOf(rows.find(x=>x.o.indicador===item.o.indicador));
   return '<details class="ssc-sup-impact-item"><summary><span class="ssc-sup-impact-nm">'+escapeHTML(item.o.indicador)+'</span>'+
-    '<span class="ssc-sup-impact-numbers"><b>'+two(item.officialPoint)+'/15</b><small>Distância individual: '+two(item.gap)+'</small></span></summary>'+
+    '<span class="ssc-sup-impact-numbers"><b>'+two(item.officialPoint)+'</b><small>Distância individual: '+two(item.gap)+'</small></span></summary>'+
     '<p>Origem operacional: '+escapeHTML(item.mapping.link?.label||'Não vinculada')+'. Valores abaixo são percentuais de desvio, não pontos da nota oficial.</p>'+
     detail+(ranked.length?'<button type="button" data-sup-focus="'+indIndex+'" class="ssc-sup-impact-open">Abrir justificativas na tabela</button>':'')+'</details>';
  }).join('');
