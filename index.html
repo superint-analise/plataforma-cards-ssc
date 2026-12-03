@@ -3443,6 +3443,79 @@ body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
 .ssc-op-editor-foot .ssc-op-btn{min-width:170px}
 @media(max-width:650px){.ssc-op-editor-overlay{padding:8px}.ssc-op-editor-head,.ssc-op-editor-content,.ssc-op-editor-foot{padding:12px}.ssc-op-edit-row-head{flex-direction:column;align-items:flex-start}}
 
+
+/* SSC 03/12 — Integração visual do Analítico Mensal, Speech e Comitê */
+#sscMensalConsolidacao{display:block;margin:16px 0 22px}
+.ssc-mon-wrap{color:#E6F9F5}
+.ssc-mon-bar,.ssc-op-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ssc-mon-bar{background:linear-gradient(115deg,#073B35,#0C5850);border:1px solid #286E61;border-radius:17px;padding:21px;margin-bottom:15px}
+.ssc-mon-title>span{display:block;color:#63E1CF;font-size:10px;letter-spacing:.14em;font-weight:850}
+.ssc-mon-title h2{color:white;font-size:24px;margin:7px 0}
+.ssc-mon-title p{font-size:12px;color:#B8DCD5;max-width:580px;line-height:1.55}
+.ssc-mon-controls{display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:100%}
+.ssc-mon-filters,.ssc-mon-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.ssc-mon-filters label{font-size:11px;color:#CCF2E8;display:flex;align-items:center;gap:7px}
+.ssc-mon-filters select,.ssc-mon-actions button,.ssc-mon-import{border:1px solid #418D80;border-radius:8px;background:#123D38;color:#F1FFFB;padding:9px 11px;font-size:12px;font-weight:750;cursor:pointer}
+.ssc-mon-actions .ssc-mon-primary{background:#009B91;border-color:#009B91;color:#fff}
+.ssc-mon-actions .ssc-mon-secondary{background:#F5AA41;border-color:#F5AA41;color:#173C32}
+.ssc-mon-import input{display:none}
+.ssc-mon-source{display:inline-block;color:#C6E4DA;border:1px solid #477D74;padding:3px 9px;border-radius:16px;font-weight:750;margin-left:6px}
+.ssc-mon-source.ok{color:#74F2C0;border-color:#25866C}.ssc-mon-source.warn{color:#FBD68B;border-color:#AF8138}
+.ssc-mon-message:not(:empty){margin:9px 0;padding:11px 14px;background:#244D44;border-left:3px solid #F5AA41;border-radius:7px;color:white;font-size:12px}
+.ssc-mon-card{background:#0B302C!important;border:1px solid #32776A!important;overflow:hidden}
+.ssc-mon-card .v41-thead{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:16px 19px}
+.ssc-mon-card .v41-thead-t{display:flex;flex-direction:column;gap:4px;color:#fff}
+.ssc-mon-card .v41-thead-t small{color:#B4D9D0}
+.ssc-mon-card .v41-thead-r{margin-left:auto;display:flex;gap:8px}
+.ssc-mon-card .v41-pill{border-radius:13px;padding:5px 10px;font-size:11px}
+.ssc-mon-card .v41-pill.ok{background:#0B6654;color:#A9FFDD}.ssc-mon-card .v41-pill.bad{background:#77461C;color:#FFE0AE}
+.ssc-mon-grid{width:100%;border-collapse:collapse;min-width:880px;font-size:12px}
+.ssc-mon-grid th{background:#134E44;color:#D4F5E9;padding:12px 11px;text-align:left;position:sticky;top:0}
+.ssc-mon-grid td{padding:12px 11px;border-top:1px solid #27564C;color:#ECFFFA;vertical-align:top}
+.ssc-mon-grid tbody tr:hover{background:rgba(80,235,225,.05)}
+.ssc-mon-grid .block-label{background:#14483F;font-weight:800;color:#72E5D0;max-width:120px}
+.ssc-mon-grid .indicator-name{font-weight:800;min-width:160px}
+.ssc-mon-grid .ssc-mon-just-td{min-width:235px;max-width:400px}
+.ssc-mon-just p,.ssc-mon-just{font-size:11.5px;line-height:1.6;color:#D6F3EC;margin:0}
+.ssc-mon-just summary{cursor:pointer}.ssc-mon-sit{border-radius:15px;padding:4px 8px;display:inline-block;font-weight:750;white-space:nowrap}
+.ssc-mon-sit.good{background:#116E59;color:#9EFFE0}.ssc-mon-sit.bad{background:#754919;color:#FFD8A2}.ssc-mon-sit.neutral{background:#39534C;color:#CEE2DC}
+.ssc-mon-empty,.ssc-mon-loading{padding:22px;background:#133C36;border-radius:12px;color:#DBEFEA}
+.ssc-mon-foot{color:#9BC7BD;font-size:11px;margin:9px 2px 25px}
+.ssc-sp-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
+.ssc-sp-kpi{padding:17px 18px;border:1px solid #34796F;border-radius:13px;background:linear-gradient(135deg,#103E38,#0B302D);display:flex;flex-direction:column;gap:7px;color:#E5FCF5}
+.ssc-sp-kpi small{color:#B6DCD3;font-size:11px}.ssc-sp-kpi strong{font-size:28px;color:#F8FFFD;line-height:1.1}.ssc-sp-kpi span{font-size:11px;color:#76D9C8}
+.ssc-sp-workspace{display:grid;grid-template-columns:minmax(235px,300px) minmax(0,1fr);gap:15px;margin-top:15px;align-items:start}
+.ssc-sp-workspace .ssc-sp-work-grid{margin:0;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.ssc-sp-sidebar{position:sticky;top:18px}
+.ssc-sp-priorities{background:#0B302C;border:1px solid #36796D;border-radius:14px;padding:18px;color:white}
+.ssc-sp-priorities h3{margin:0 0 7px;font-size:15px}.ssc-sp-priorities>p{font-size:11px;color:#B6D9D0;line-height:1.5}
+.ssc-sp-priority{display:grid;grid-template-columns:28px 1fr auto;gap:9px;align-items:center;border-top:1px solid #2B645A;padding:12px 0}
+.ssc-sp-priority .num{color:#6CDCC5;font-size:11px;font-weight:850}
+.ssc-sp-priority div{min-width:0;display:grid;gap:4px}
+.ssc-sp-priority b{font-size:11px;color:#F3FFFD}.ssc-sp-priority small{font-size:10px;color:#B0D8CE}
+.ssc-sp-priority strong{font-size:12px;color:#FFD08B;white-space:nowrap}
+.ssc-contract-budget{background:#0B302C;border:1px solid #306D63;padding:22px;border-radius:16px;color:white}
+.ssc-contract-budget .ssc-sp-tabs{display:flex;gap:8px;margin:16px 0}
+.ssc-contract-budget [data-contract-tab]{padding:11px 17px;border-radius:9px;border:1px solid #438577;background:#133F38;color:#D0ECE4;cursor:pointer;font-weight:800}
+.ssc-contract-budget [data-contract-tab][aria-selected=true]{background:#009B91;color:white;border-color:#009B91}
+.ssc-contract-budget [data-contract-panel][hidden]{display:none!important}
+.ssc-cm-flow-card{border:1px solid #2E7468!important;background:linear-gradient(140deg,#0A362F,#0A2927)!important;overflow:hidden}
+.ssc-cm-flow-card .ssc-cm-card-h{padding:16px 20px;color:#DFF9F1}
+.ssc-cm-flow-top{display:flex;justify-content:center;margin:10px 16px 0}
+.ssc-cm-flow-super{border:1px solid #46A99C;background:#0F5149;border-radius:18px;padding:17px 28px;text-align:center;min-width:300px;box-shadow:0 10px 30px #0002;display:grid;gap:7px}
+.ssc-cm-flow-super span{font-size:11px;font-weight:850;letter-spacing:.1em;color:#A2EADD}
+.ssc-cm-flow-super b{font-size:40px;color:#fff}
+.ssc-cm-flow-super small{font-size:11px;color:#CBECE4}
+.ssc-cm-connectors{height:92px;margin:0 6%}.ssc-cm-connectors svg{height:100%;width:100%}
+.ssc-cm-flow-seats{position:relative;display:flex;justify-content:space-around;gap:9px;min-height:150px;padding:0 13px 16px}
+.ssc-cm-flow-seats .ssc-cm-seat{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;top:auto!important;flex:1;min-width:0}
+.ssc-cm-flow-footer{text-align:center;padding:12px;color:#A8DED2;border-top:1px solid #22594F;font-size:12px}
+.ssc-cm-onepage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:12px}
+.ssc-cm-panel,.ssc-cm-card{border-radius:14px}
+.ssc-cm-heat{overflow-x:auto}.ssc-cm-heat-row{display:grid;grid-template-columns:115px repeat(8,minmax(35px,1fr));gap:6px;align-items:center;padding:8px}
+.ssc-cm-heat-row span{background:#175145;border-radius:7px;padding:7px;text-align:center;color:#CFF3E9;font-size:11px}
+@media(max-width:1050px){.ssc-sp-workspace{grid-template-columns:1fr}.ssc-sp-sidebar{position:static}.ssc-sp-kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.ssc-sp-kpis{grid-template-columns:1fr}.ssc-cm-connectors{display:none}.ssc-cm-flow-seats{flex-wrap:wrap}.ssc-cm-flow-seats .ssc-cm-seat{flex:1 1 105px}.ssc-mon-controls{align-items:flex-start}}
 </style>
 <link rel="stylesheet" href="./calendario/calendario.css?v=20261202-contraste-v2">
 </head>
@@ -3648,7 +3721,7 @@ body.v50-dark #view-superintendencia .ssc-sup-just-open h3{color:#F0FFFC}
 
 
     <div id="sscAnaliticoInfo" class="ssc-an-bar"></div>
-    <div id="sscMensalConsolidacao" hidden></div>
+    <div id="sscMensalConsolidacao"></div>
     <div class="ssc-ind-coord-filter"><strong>Coordenações exibidas</strong><div id="sscTableCoordChecks" class="ssc-ind-coord-checks"></div></div>
     <div id="allRegionTables"></div>
   </section>
@@ -7618,6 +7691,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261203-speech-diagnostico-coordenacoes-v6"></script>
+<script type="module" src="./plataforma.js?v=20261203-speech-comite-mensal-layout-v8"></script>
 </body>
 </html>
