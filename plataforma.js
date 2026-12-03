@@ -1125,8 +1125,10 @@ function renderComite(){
  const tot=regs.reduce((a,r)=>a+r.desvios.length,0),just=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.justificativa).length,0);
  const quedas=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.queda).length,0);
  const fora=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.fora).length,0);
- const supEntry=notasMensais.find(x=>x.nivel==='Superintendência'&&x.competencia===competencia);
- const supNota=supEntry&&Number.isFinite(Number(supEntry.score))?Number(supEntry.score):null;
+ // Exclusivo do Comitê: nota da Superintendência = média aritmética das notas regionais válidas.
+ // Não altera a pontuação oficial usada nos Cards nem nas outras páginas.
+ const notasRegionais=regs.map(r=>r.nota).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).map(Number);
+ const supNota=notasRegionais.length===regs.length&&notasRegionais.length===5?notasRegionais.reduce((total,nota)=>total+nota,0)/notasRegionais.length:null;
  const supGap=supNota===null?null:Math.max(0,15-supNota);
  const supIndicadores=superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD');
  const supScores=supIndicadores.map(x=>{
@@ -1165,7 +1167,7 @@ function renderComite(){
   '<div class="ssc-cm-agenda"><div class="ssc-cm-sub">Pauta · <b style="color:#fff">'+(idx+1)+' de '+regs.length+'</b> · '+escapeHTML(sel.regiao)+'</div><div class="ssc-cm-agenda-row" style="grid-template-columns:repeat('+regs.length+',minmax(0,1fr))">'+agenda+'</div></div>'+
   '<div class="ssc-cm-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present aria-label="Modo apresentação">⛶</button></div></div>'+
   '<div class="ssc-cm-card ssc-cm-flow-card"><div class="ssc-cm-card-h"><strong>Contribuições regionais · Meta 15</strong><span>Fluxo dos resultados mensais. Perdas em pontos por regional ainda sem cálculo oficial.</span></div>'+
-  '<div class="ssc-cm-flow-top"><div class="ssc-cm-flow-super"><span>SUPERINTENDÊNCIA</span><b>'+nota(supNota)+'</b><small>Meta: 15,00 · '+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' pontos':'meta atingida')+'</small></div></div>'+
+  '<div class="ssc-cm-flow-top"><div class="ssc-cm-flow-super"><span>SUPERINTENDÊNCIA · MÉDIA DAS 5 REGIONAIS</span><b>'+nota(supNota)+'</b><small>Meta: 15,00 · '+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' pontos':'meta atingida')+'</small></div></div>'+
   '<div class="ssc-cm-connectors"><svg viewBox="0 0 1000 148" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="sscCmArrowMonth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#50EBE1"/></marker></defs>'+
   regs.map((r,i)=>'<path d="M'+(100+200*i)+' 145 C'+(100+200*i)+' 72 500 105 500 2" fill="none" stroke="'+(r.regiao===SSC_COMITE.sel?'#F5AA41':'#50EBE1')+'" stroke-width="'+(r.regiao===SSC_COMITE.sel?4:2)+'" stroke-opacity=".75" marker-end="url(#sscCmArrowMonth)"/>').join('')+'</svg></div>'+
   '<div class="ssc-cm-flow-seats">'+seats+'</div>'+
