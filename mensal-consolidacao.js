@@ -98,8 +98,13 @@ export function mountMonthlyConsolidation({db,perfil}){
    indicador:r.indicador,ordem:r.ordem||i+1,valores:r.valores||{},justificativa:r.justificativa||'',
    fonte:source,origem_arquivo:state.uploaded?.name||(source==='onepage_html'?'Onepage de '+state.comp:'Base do Analítico'),
    atualizado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}));
-  const {error}=await db.from(table).upsert(payload,{onConflict:'competencia,versao,indicador'});
+  // Substituição integral em uma transação no PostgreSQL: elimina registros obsoletos
+  // da MESMA competência e apuração, sem afetar outros meses ou o acumulado.
+  const {data:count,error}=await db.rpc('ssc_substituir_mensal',{
+   p_competencia:state.comp,p_versao:state.versao,p_registros:payload
+  });
   if(error)throw Error(error.message);
+  if(count!==payload.length)throw Error('Quantidade gravada diferente da origem. Confira a consolidação.');
   state.rows=payload;state.stored=true;state.source=source;
   if(root)renderView(root);
   return payload.length;
@@ -117,7 +122,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   if(direction==='analitico'&&!state.stored){
    state.error='Para aplicar Analítico → Onepage, salve primeiro os registros desta versão no Supabase (via Python ou importação HTML).';renderView(root);return;
   }
-  if(!confirm('Confirmar consolidação de '+state.comp+' · '+labels[state.versao]+' ('+(direction==='onepage'?'Onepage → Analítico':'Analítico → Onepage')+')? O Acumulado NÃO será modificado.'))return;
+  if(!confirm('Confirmar substituição de '+state.comp+' · '+labels[state.versao]+' ('+(direction==='onepage'?'Onepage → Analítico':'Analítico → Onepage')+')? Os valores e justificativas anteriores dessa apuração serão substituídos. Outros meses e o Acumulado NÃO serão modificados.'))return;
   try{
    if(direction==='onepage'){
     await save(rows,'onepage_html',root);
@@ -128,7 +133,8 @@ export function mountMonthlyConsolidation({db,perfil}){
     if(doc){
      const result=await applyToOnepage(doc,state.comp,state.versao);
      if(result.count){
-      await window.__SSC_REAPPLY_ONEPAGE_COMMENTS?.(doc,state.comp);
+      // Evitar reaplicar justificativas antigas depois da substituição.
+      
       state.error=result.count+' indicadores atualizados no Onepage exibido. Atenção: gráficos SVG do HTML original NÃO são recalculados. Para publicar gráficos coerentes, gere novamente o HTML pelo Python.';
      }else state.error='Nenhum painel correspondente no Onepage aberto. Confira se é a competência correta.';
     }else{
@@ -145,16 +151,18 @@ export function mountMonthlyConsolidation({db,perfil}){
   let changed=0;
   for(const panel of doc.querySelectorAll('.painel')){
    const title=panel.querySelector('.painel-cab .chip')?.textContent?.trim();
-   const row=lookup.get(norm(title));if(!row)continue;
+   const row=lookup.get(norm(title));if(!row){panel.remove();continue;}
    const values=row.valores||{};
+   // Substituir, não acumular: apagar campos que não existem mais na nova origem.
    for(const item of panel.querySelectorAll('.numeros > div')){
     const key=item.querySelector('small')?.textContent?.trim(),b=item.querySelector('b');
-    if(key&&b&&Object.hasOwn(values,key))b.textContent=values[key];
+    if(key&&b)b.textContent=Object.hasOwn(values,key)?String(values[key]??''):'—';
    }
    const just=panel.querySelector('.just');
-   if(just&&row.justificativa!==undefined)just.textContent=row.justificativa;
+   if(just)just.textContent=String(row.justificativa??'');
    changed++;
   }
+  // Não deixar cards de indicadores excluídos após substituição.
   return {count:changed};
  }
  function addOnepageButton(){
@@ -177,7 +185,7 @@ export function mountMonthlyConsolidation({db,perfil}){
    if(!rows.length){alert('Nenhum indicador reconhecido neste HTML.');return;}
    const {count,error}=await db.from(table).select('indicador',{count:'exact',head:true}).eq('competencia',reportComp).eq('versao',selected());
    if(error){alert(error.message);return;}
-   if(!confirm('Consolidar '+rows.length+' indicadores do Onepage '+reportComp+' · '+selected()+' no Analítico? '+(count?count+' registros existentes poderão ser substituídos. ':'')+'O Acumulado será preservado.'))return;
+   if(!confirm('Consolidar '+rows.length+' indicadores do Onepage '+reportComp+' · '+selected()+' no Analítico? '+(count?count+' registros existentes serão integralmente substituídos. ':'')+'O Acumulado será preservado.'))return;
    state.comp=reportComp;state.versao=selected();state.rows=rows;state.source='onepage_html';state.uploaded=null;
    try{await save(rows,'onepage_html');alert('Consolidação concluída: '+rows.length+' indicadores em '+reportComp+' ('+selected()+').');}
    catch(err){alert('Falha ao consolidar: '+err.message);}
@@ -193,7 +201,8 @@ export function mountMonthlyConsolidation({db,perfil}){
    if(!confirm('Aplicar '+count+' indicadores da base do Analítico '+reportComp+' · '+versao+' no Onepage? Isso atualiza valores e textos exibidos, mas NÃO recalcula os gráficos SVG.'))return;
    const result=await applyToOnepage(doc,reportComp,versao);
    if(result.error){alert(result.error);return;}
-   await window.__SSC_REAPPLY_ONEPAGE_COMMENTS?.(doc,reportComp);
+   // A justificativa do Analítico é definitiva; não reaplicar comentários antigos.
+   
    alert(result.count+' painéis receberam os dados consolidados. Para um PDF com gráficos atualizados, gere novamente o HTML pelo Python.');
   });
  }
