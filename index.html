@@ -7420,24 +7420,92 @@ function sscOpenAnalitico(region){
 
 /* ---------- Dados para Comitê e Superintendência (usados pelo plataforma.js) ---------- */
 // Comitê mensal — fotografia de indicadores, sem dependência da última semana.
+// Pontuação de competência exclusiva do Comitê. Não reutiliza Score/Pontos acumulados.
+// Pesos e faixas: os mesmos da página Memória de Cálculo.
+function sscComitePontuar(ind,coord,real,avan){
+ const key=execNorm(ind);
+ if(key==="IRL"){
+  if(real===null)return null;
+  return real<=.25?1:real<=.45?.9:real<=.65?.8:0;
+ }
+ if(avan===null||!Number.isFinite(avan))return null;
+ // A rotina histórica da Memória contém as regras por coordenação e indicador.
+ const pontos=previousPointsForRow({"Coordenação":coord,"Indicador":ind,"Mês Anterior":avan});
+ return pontos===null||!Number.isFinite(pontos)?null:Math.max(0,Math.min(1,pontos));
+}
+function sscComiteMensalIndicadores(){
+ const prevRows=window.__SSC_MONTH_PREV?.()||[];
+ const prevMap=new Map(prevRows.map(r=>[[r["Região"],r["Coordenação"],execNorm(r["Indicador"])].join("¦"),r]));
+ const snapshot=DATA.filter(r=>r["Região"]!=="Superintendência"&&r["Coordenação"]!=="Gerência"&&String(r["Indicador"]||"").trim());
+ return snapshot.map(row=>{
+  const ind=row["Indicador"],coord=row["Coordenação"],key=execNorm(ind);
+  const old=prevMap.get([row["Região"],coord,key].join("¦"));
+  const explicitPlan=number(row["Planejado Mês"]),explicitReal=number(row["Realizado Mês"]);
+  const plan=number(row["Planejado"]),real=number(row["Realizado"]);
+  const oldPlan=number(old?.["Planejado"]),oldReal=number(old?.["Realizado"]);
+  const estoque=/IRL|IQG|RECLAM|ATENDIMENTO NO PRAZO|ADERENCIA|AIS|CLIENTES NAO LIDOS|ARRECADACAO TOTAL EM 12 MESES/.test(key);
+  // Quando existem campos mensais explícitos, esses têm prioridade absoluta.
+  // Para volumes acumulados, somente diferença entre dois meses é a movimentação mensal.
+  // Taxas/índices NÃO podem ser subtraídos; a fotografia do mês é identificada como tal.
+  let planned=null,realized=null,origem='';
+  if(explicitPlan!==null&&explicitReal!==null){
+   planned=explicitPlan;realized=explicitReal;origem='mensal_explicito';
+  }else if(estoque){
+   planned=plan;realized=real;origem='fotografia_indice';
+  }else if(old&&plan!==null&&real!==null&&oldPlan!==null&&oldReal!==null){
+   planned=plan-oldPlan;realized=real-oldReal;origem='delta_acumulado';
+  }
+  // Não gerar pontos quando há divisão inválida ou uma diferença incompatível.
+  let avanco=null;
+  if(planned!==null&&realized!==null){
+   if(key==="IRL")avanco=realized;
+   else if(Math.abs(planned)>1e-12){
+    const menor=v41LowerBetter(ind)&&!key.includes("OPEX");
+    avanco=menor?(Math.abs(realized)<1e-12?null:planned/realized):realized/planned;
+   }
+  }
+  const weight=v41Weight(row);
+  const pontos=sscComitePontuar(ind,coord,realized,avanco);
+  return {...row,planejadoMensal:planned,realizadoMensal:realized,avancoMensal:avanco,
+   pontosMensal:pontos,pesoMensal:weight,
+   scoreMensal:pontos===null||weight===null?null:pontos*weight*10,
+   origemMensal:origem};
+ });
+}
 window.__SSC_COMITE_DATA=()=>{
- const out=REGION_ORDER.map(reg=>({regiao:reg,nota:v41ManagerScoreAt(reg,CURRENT_PERIOD),desvios:[]}));
- const rows=DATA.filter(r=>r["Região"]!=="Superintendência"&&String(r["Indicador"]||"").trim());
- for(const r of rows){
+ const mensais=sscComiteMensalIndicadores();
+ const out=REGION_ORDER.map(reg=>{
+  const all=mensais.filter(x=>x["Região"]===reg),coords=[...new Set(all.map(x=>x["Coordenação"]))];
+  const coordenacoes=coords.map(nome=>{
+   const rows=all.filter(x=>x["Coordenação"]===nome);
+   const validos=rows.filter(x=>x.scoreMensal!==null);
+   const completo=validos.length===rows.length&&validos.length>0;
+   const nota=completo?validos.reduce((t,x)=>t+x.scoreMensal,0):null;
+   return {nome,nota,indicadores:rows.length,calculados:validos.length};
+  });
+  const completas=coordenacoes.filter(x=>x.nota!==null);
+  const nota=completas.length===coordenacoes.length&&completas.length>0?
+   completas.reduce((t,x)=>t+x.nota,0)/completas.length:null;
+  return {regiao:reg,nota,coordenacoes,desvios:[]};
+ });
+ for(const r of mensais){
   const reg=r["Região"],coord=r["Coordenação"],ind=r["Indicador"];
   const box=out.find(x=>x.regiao===reg);if(!box)continue;
-  const prev=sscMonthlyPrevRow(r),good=sscGood(r,"acumulado"),drop=sscDrop(r,prev,"acumulado");
-  if(good!==false&&!drop)continue;
-  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustGet("acumulado",sscCompStart(),reg,coord,ind)||sscExampleGet(reg,coord,ind);
-
+  if(r.pontosMensal===null||r.pontosMensal>=1-1e-10)continue;
+  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustLatest("mensal",reg,coord,ind);
+  const p=r.planejadoMensal,real=r.realizadoMensal;
+  const display=v=>v===null?"—":formatDataValue(v,ind);
   box.desvios.push({regiao:reg,coordenacao:coord,indicador:ind,bloco:execBlockName(r),
-   meta:formatDataValue(r["Planejado"],ind),realizado:formatDataValue(r["Realizado"],ind),
-   avanco:execIsIRL(ind)?execIRLClass(number(r["Realizado"])):sscPctTxt(sscAdv(r,"acumulado")),
-   avancoNum:sscAdv(r,"acumulado"),avancoAnt:sscAdv(prev,"acumulado"),
-   fora:good===false,queda:drop,justificativa:j?.justificativa?(j.status==='rascunho_demonstrativo'?'[EXEMPLO NÃO VALIDADO] ':'')+j.justificativa:"",
-   ctx:sscEnc({visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),reg,coord,ind,eff:String(r["Eficiência"]??"")})});
+   meta:display(p),realizado:display(real),
+   avanco:execNorm(ind)==="IRL"?(real===null?"—":real.toLocaleString("pt-BR",{maximumFractionDigits:3})):sscPctTxt(r.avancoMensal),
+   avancoNum:r.avancoMensal,avancoAnt:null,
+   fora:true,queda:false,justificativa:j?.justificativa||"",
+   pontosMensal:r.pontosMensal,scoreMensal:r.scoreMensal,origemMensal:r.origemMensal,
+   ctx:sscEnc({visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),reg,coord,ind,eff:""})});
  }
- return {semana:null,referencia:"mensal",regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
+ return {semana:null,referencia:"competencia",regionais:out.filter(x=>x.coordenacoes.length),
+  metodologia:"Pontos mensais recalculados; peso da Memória de Cálculo; sem usar Score acumulado",
+  avisos:mensais.filter(x=>x.scoreMensal===null).length};
 };
 window.__SSC_TABLE=(rows,label,score,opts)=>table(rows,label,score,false,opts);
 window.__SSC_JUST_API={latestAny:sscJustLatestAny,latest:sscJustLatest,get:sscJustGet,open:sscOpenJust,enc:sscEnc,canWrite:sscCanWrite,
