@@ -4622,17 +4622,25 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
   }
 
   const rowSpanMap={};
-  const afterHTML=normalized.map((r,idx)=>extra.afterRow?extra.afterRow(r,idx)||"":"");
-  groups.forEach(g=>{g.span=g.count;for(let k=g.start;k<g.start+g.count;k++)if(afterHTML[k])g.span++;rowSpanMap[g.start]=g});
+  // Cards da Superintendência: cada bloco tem seu próprio grupo de linhas.
+  // rowspan=0 termina no grupo, independentemente de detalhes ocultos/abertos.
+  const groupedDetails=typeof extra.afterRow==="function";
+  const detailColspan=7+(String(extra.extraHead||"").match(/<th\b/gi)||[]).length+(justCtx?1:0);
+  const afterHTML=normalized.map((r,idx)=>{
+    const html=extra.afterRow?extra.afterRow(r,idx)||"":"";
+    return groupedDetails?html.replace(/(<tr\b[^>]*\bssc-sup-detail-row\b[^>]*>\s*<td\b[^>]*\bcolspan=")\d+(")/i,(_,a,b)=>a+detailColspan+b):html;
+  });
+  const groupEnds=new Set();
+  groups.forEach(g=>{rowSpanMap[g.start]=g;groupEnds.add(g.start+g.count-1)});
 
   const body=normalized.map((r,idx)=>{
     let blockCell="";
     if(rowSpanMap[idx]){
       const g=rowSpanMap[idx];
-      blockCell=`<td class="block-label" rowspan="${g.span}">${g.block}</td>`;
+      blockCell=`<td class="block-label" rowspan="${groupedDetails?0:g.count}">${g.block}</td>`;
     }
 
-    return `<tr>
+    return `${groupedDetails&&rowSpanMap[idx]?"<tbody>":""}<tr>
       ${blockCell}
       <td class="indicator-name ${extra.indicatorClass?extra.indicatorClass(r,idx):""}">${r["Indicador"]??"-"}</td>
       <td class="planned-cell">${formatDataValue(r["Planejado"],r["Indicador"])}</td>
@@ -4646,7 +4654,7 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
       <td class="${extra.eficienciaClass?extra.eficienciaClass(r,idx):""}">${extra.eficienciaHTML?extra.eficienciaHTML(r,idx):renderEfficiency(r)}</td>
       ${extra.extraCells?extra.extraCells(r,idx):""}
       ${justCtx?`<td class="ssc-just-td">${sscJustCell(r,justCtx.visao,justCtx.semana,justCtx.semanaFim,justCtx.required(r))}</td>`:""}
-    </tr>${afterHTML[idx]}`;
+    </tr>${afterHTML[idx]}${groupedDetails&&groupEnds.has(idx)?"</tbody>":""}`;
   }).join("");
 
   const tableId=`tbl-${Math.random().toString(36).slice(2)}`;
@@ -4669,7 +4677,7 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
           <th class="calc-col">Pontos</th><th class="calc-col">Peso</th><th class="calc-col">Score</th>
           <th>Avanço</th><th>Mês Anterior</th><th>Desempenho</th><th>Eficiência</th>${extra.extraHead||""}${justCtx?"<th>Justificativa</th>":""}
         </tr></thead>
-        <tbody>${body}</tbody>
+        ${groupedDetails?body:`<tbody>${body}</tbody>`}
       </table>
     </div>
   </div>`;
@@ -4688,6 +4696,11 @@ function toggleCalcColumns(tableId,button){
   const table=document.getElementById(tableId);
   if(!table)return;
   table.classList.toggle("show-calc");
+  const details=table.querySelectorAll(":scope > tbody > tr.ssc-sup-detail-row > td");
+  if(details.length){
+    const cols=Array.from(table.tHead.rows[0].cells).filter(th=>getComputedStyle(th).display!=="none").length;
+    details.forEach(td=>{td.colSpan=Math.max(1,cols-1)});
+  }
   button.textContent=table.classList.contains("show-calc")
     ? "Ocultar Pontos, Peso e Score"
     : "Mostrar Pontos, Peso e Score";
