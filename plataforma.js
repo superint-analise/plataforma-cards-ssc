@@ -836,84 +836,153 @@ function montarSpanRR(){
  sscRelPdf('sscSpanRr');
 }
 
-// ---------- Speech (persistido no Supabase por competência) ----------
-const SSC_SPEECH={escopo:'Superintendência',pagina:'sup-speech',itens:[],edit:null,loaded:null,loading:null,erro:''};
-function sscSpeechIndicadores(escopo){
- if(escopo==='Superintendência')return [...new Set(superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD').map(x=>x.indicador))];
- const api=window.__SSC_JUST_API,rows=api?.rows?.()||[];
- return [...new Set(rows.filter(r=>r['Região']===escopo&&r['Coordenação']==='Gerência'&&!api.isSuperintOnly(r['Indicador'])).map(r=>r['Indicador']))];
+// ---------- Speech gerencial por variável: Onepage + Supabase ----------
+const SSC_SPEECH={page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],loaded:'',loading:null,error:''};
+const sscSpKey=()=>SSC_SPEECH.comp+'|'+SSC_SPEECH.versao+'|'+SSC_SPEECH.page+'|'+SSC_SPEECH.reg;
+function sscSpEsc(s){return escapeHTML(String(s??''));}
+function sscSpNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
+function sscSpSource(r){
+ const v=r?.valores||{};
+ const match=(...keys)=>Object.entries(v).find(([k,val])=>keys.some(x=>sscSpNorm(x)===sscSpNorm(k))&&val!==null&&val!=='')?.[1];
+ const cls=Object.keys(v).find(k=>/DESFAVORAVEL|FAVORAVEL|NA META/.test(sscSpNorm(k)));
+ return {plan:match('Plan.','Planejado','Meta','Orçado')||'—',real:match('Real','Realizado')||'—',status:cls?(cls+': '+v[cls]):'Sem classificação',kind:cls?/DESFAVORAVEL/.test(sscSpNorm(cls))?'bad':'good':'neutral'};
 }
-async function sscSpeechCarregar(){
- if(SSC_SPEECH.loaded===competencia)return;
+function sscSpFallback(r){
+ if(!r)return 'Não há dados mensais nem justificativas validadas para este indicador. A análise deverá ser complementada antes de apresentação.';
+ const v=sscSpSource(r);
+ return 'Na apuração '+SSC_SPEECH.versao+' de '+competenciaLabel(SSC_SPEECH.comp)+', '+r.indicador+' apresentou realizado de '+v.real+' frente ao planejado/meta de '+v.plan+
+  '. A fonte classifica o resultado como '+v.status+'. '+(r.justificativa?'A justificativa registrada informa: '+r.justificativa+'.':'Ainda não há justificativa registrada para explicar as causas do resultado.')+
+  ' Impactos e encaminhamentos não informados devem ser validados antes da reunião.';
+}
+async function sscSpLoad(){
+ const key=sscSpKey();if(SSC_SPEECH.loaded===key)return;
  if(SSC_SPEECH.loading)return SSC_SPEECH.loading;
- const comp=competencia;
+ const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao;
  SSC_SPEECH.loading=(async()=>{
-  const {data,error}=await db.from('ssc_speech').select('competencia,escopo,indicador,positivo,atencao,origem,editado,atualizado_em').eq('competencia',comp);
-  if(error)throw error;
-  if(competencia===comp){SSC_SPEECH.itens=data||[];SSC_SPEECH.loaded=comp;SSC_SPEECH.erro='';}
+  const [reports,monthly]=await Promise.all([
+   db.from('ssc_speech').select('competencia,versao,escopo,indicador,discurso,positivo,atencao,encaminhamento,ordem,origem,revisado,editado,atualizado_em')
+    .eq('competencia',comp).eq('versao',versao),
+   db.from('ssc_mensal_consolidado').select('competencia,versao,indicador,ordem,valores,justificativa').eq('competencia',comp).eq('versao',versao).order('ordem')
+  ]);
+  if(reports.error)throw reports.error;if(monthly.error)throw monthly.error;
+  if(key!==sscSpKey())return;
+  SSC_SPEECH.reports=reports.data||[];SSC_SPEECH.rows=monthly.data||[];SSC_SPEECH.loaded=key;SSC_SPEECH.error='';
  })();
- try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null}
+ try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null;}
 }
-async function renderSpeech(pagina=SSC_SPEECH.pagina){
- const rr=pagina==='rr-speech';
- SSC_SPEECH.pagina=rr?'rr-speech':'sup-speech';
+function sscSpIndicators(scope){
+ const items=new Map(),add=(name,ord,row=null)=>{
+  if(!name)return;const k=sscSpNorm(name);
+  if(!items.has(k))items.set(k,{name,order:ord,row});
+ };
+ if(scope==='Superintendência'){
+  SSC_SPEECH.rows.forEach((r,i)=>add(r.indicador,r.ordem||i+1,r));
+  superIndicadores.filter(x=>x.competencia===SSC_SPEECH.comp&&x.indicador!=='SCORE DO CARD').forEach((r,i)=>add(r.indicador,100+i));
+ }else{
+  const api=window.__SSC_JUST_API,rr=api?.rows?.()||[];
+  rr.filter(r=>r['Região']===scope).forEach((r,i)=>add(r['Indicador'],i+1));
+ }
+ SSC_SPEECH.reports.filter(x=>x.escopo===scope).forEach(x=>add(x.indicador,x.ordem||999));
+ return [...items.values()].sort((a,b)=>a.order-b.order);
+}
+function sscSpItems(scope){
+ return sscSpIndicators(scope).map(x=>{
+  const report=SSC_SPEECH.reports.find(v=>v.escopo===scope&&sscSpNorm(v.indicador)===sscSpNorm(x.name));
+  const source=x.row||SSC_SPEECH.rows.find(v=>sscSpNorm(v.indicador)===sscSpNorm(x.name));
+  return {...x,report,source,discurso:report?.discurso||sscSpFallback(source)};
+ });
+}
+function sscSpDocument(items,scope){
+ const count=items.length,approved=items.filter(x=>x.report?.revisado).length;
+ return '<article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Discurso gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1>'+
+ '<p>'+sscSpEsc(scope)+' · Apuração '+sscSpEsc(SSC_SPEECH.versao)+'</p></header>'+
+ '<section><h2>Abertura da reunião</h2><p>Apresentaremos '+count+' indicadores da competência, distinguindo resultados e justificativas provenientes das fontes mensais. Há '+approved+' discursos revisados e '+(count-approved)+' pendentes de validação.</p></section>'+
+ items.map((x,i)=>'<section class="ssc-sp-document-item"><small>INDICADOR '+(i+1)+' · '+(x.report?.revisado?'APROVADO':'RASCUNHO NÃO REVISADO')+'</small>'+
+ '<h2>'+sscSpEsc(x.name)+'</h2><p>'+sscSpEsc(x.discurso).replaceAll('\n','<br>')+'</p>'+
+ (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
+ '<section><h2>Encerramento</h2><p>Os pontos ainda sem justificativa e os encaminhamentos pendentes devem ser validados pelos respectivos responsáveis. A consolidação preserva os valores e comentários publicados na fonte.</p></section></article>';
+}
+async function renderSpeech(pagina='sup-speech'){
+ const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
  const root=$(rr?'sscRrSpeechRoot':'sscSpeechRoot');if(!root)return;
- if(!rr)SSC_SPEECH.escopo='Superintendência';
- else {
-  const regioes=acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean);
-  if(!regioes.includes(SSC_SPEECH.escopo))SSC_SPEECH.escopo=regioes[0]||'';
+ if(SSC_SPEECH.page!==page){SSC_SPEECH.page=page;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';SSC_SPEECH.mode='indicadores';}
+ const scopes=rr?(acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean)):['Superintendência'];
+ if(rr&&!scopes.includes(SSC_SPEECH.reg)){SSC_SPEECH.reg=scopes[0]||'';SSC_SPEECH.loaded='';}
+ const scope=rr?SSC_SPEECH.reg:'Superintendência',requestKey=sscSpKey();
+ if(SSC_SPEECH.loaded!==requestKey){
+  root.innerHTML='<div class="ssc-op-empty">Carregando discursos e informações mensais…</div>';
+  try{await sscSpLoad()}catch(e){root.innerHTML='<div class="ssc-op-empty">Erro ao carregar Speech: '+sscSpEsc(e.message)+'</div>';return;}
+  if(requestKey!==sscSpKey())return;
  }
- if(SSC_SPEECH.loaded!==competencia){
-  root.innerHTML='<div class="ssc-op-empty">Carregando Speech do Supabase…</div>';
-  try{await sscSpeechCarregar()}catch(error){SSC_SPEECH.erro=error.message;root.innerHTML='<div class="ssc-op-empty">Falha ao carregar Speech: '+escapeHTML(error.message)+'</div>';return;}
- }
- const escopos=rr?(acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean)):['Superintendência'];
- const inds=sscSpeechIndicadores(SSC_SPEECH.escopo);
- const item=ind=>SSC_SPEECH.itens.find(x=>x.escopo===SSC_SPEECH.escopo&&x.indicador===ind);
- const cards=inds.map(ind=>{
-  const it=item(ind),key=SSC_SPEECH.escopo+'¦'+ind,ed=SSC_SPEECH.edit===key;
-  if(ed)return '<div class="ssc-sp-card" style="border-color:rgba(80,235,225,.45)"><h3>'+escapeHTML(ind)+'</h3>'+
-   '<label class="ssc-sp-label positive">Positivo<textarea data-sp="pos" maxlength="5000">'+escapeHTML(it?.positivo||'')+'</textarea></label>'+
-   '<label class="ssc-sp-label warning">Atenção<textarea data-sp="att" maxlength="5000">'+escapeHTML(it?.atencao||'')+'</textarea></label>'+
-   '<div class="ssc-sp-foot"><button type="button" class="adm-btn" data-sp-cancel>Cancelar</button><button type="button" class="adm-btn ok" data-sp-save="'+escapeHTML(ind)+'">Salvar no Supabase</button></div></div>';
-  return '<div class="ssc-sp-card"><h3>'+escapeHTML(ind)+'</h3>'+
-   (it?'<div class="ssc-sp-pos"><b>Positivo · </b>'+escapeHTML(it.positivo||'—')+'</div><div class="ssc-sp-att"><b>Atenção · </b>'+escapeHTML(it.atencao||'—')+'</div>'
-     :'<div class="ssc-cm-empty">Resumo ainda não registrado para este indicador.</div>')+
-   '<div class="ssc-sp-foot"><span>'+(it?(it.editado?'Revisado manualmente · ':'')+'Salvo no Supabase':'Aguardando edição')+'</span><button type="button" class="adm-btn" data-sp-edit="'+escapeHTML(ind)+'">'+(it?'Editar':'Escrever')+'</button></div></div>';
+ const items=sscSpItems(scope),approved=items.filter(x=>x.report?.revisado).length;
+ const opts=[...new Set(['2026-11',...notasMensais.filter(x=>x.nivel==='Superintendência').map(x=>x.competencia),...SSC_SPEECH.rows.map(x=>x.competencia)])].sort().reverse();
+ const choices=opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('');
+ const controls='<div class="ssc-sp-controls"><label>Competência<select data-sp-comp>'+choices+'</select></label>'+
+  '<label>Apuração<select data-sp-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label>'+
+  (rr?'<label>Regional<select data-sp-region>'+scopes.map(e=>'<option'+(e===scope?' selected':'')+'>'+sscSpEsc(e)+'</option>').join('')+'</select></label>':'')+'</div>';
+ const cards=items.map(x=>{
+  const active=SSC_SPEECH.edit===x.name,src=x.source?sscSpSource(x.source):null,report=x.report;
+  if(active)return '<article class="ssc-sp-work-card" data-sp-name="'+sscSpEsc(x.name)+'"><h3>'+sscSpEsc(x.name)+'</h3>'+
+   '<p class="ssc-sp-work-note">Revisão individual · '+sscSpEsc(SSC_SPEECH.comp)+' · '+sscSpEsc(SSC_SPEECH.versao)+'</p>'+
+   '<label>Discurso gerencial<textarea data-sp-text="discurso" rows="8" maxlength="12000">'+sscSpEsc(x.discurso)+'</textarea></label>'+
+   '<label>Encaminhamento<textarea data-sp-text="encaminhamento" rows="3" maxlength="5000">'+sscSpEsc(report?.encaminhamento||'')+'</textarea></label>'+
+   '<div class="ssc-sp-work-actions"><button type="button" data-sp-cancel>Cancelar</button><button type="button" data-sp-save="rascunho">Salvar rascunho</button><button type="button" data-sp-save="aprovado" class="primary">Aprovar discurso</button></div></article>';
+  return '<article class="ssc-sp-work-card"><div class="ssc-sp-work-head"><h3>'+sscSpEsc(x.name)+'</h3><span class="'+(report?.revisado?'approved':'pending')+'">'+(report?.revisado?'Aprovado':'Revisão pendente')+'</span></div>'+
+   (src?'<div class="ssc-sp-work-metrics"><span>Planejado <b>'+sscSpEsc(src.plan)+'</b></span><span>Realizado <b>'+sscSpEsc(src.real)+'</b></span><span>'+sscSpEsc(src.status)+'</span></div>':'')+
+   '<p class="ssc-sp-work-discourse">'+sscSpEsc(x.discurso).replaceAll('\n','<br>')+'</p>'+
+   (report?.encaminhamento?'<p class="ssc-sp-work-note"><b>Encaminhamento:</b> '+sscSpEsc(report.encaminhamento)+'</p>':'')+
+   '<div class="ssc-sp-work-actions"><small>'+(report?'Salvo no Supabase':'Prévia gerada a partir da fonte · não salva')+'</small>'+
+   '<button type="button" data-sp-edit="'+sscSpEsc(x.name)+'">Editar / revisar</button></div></article>';
  }).join('');
- root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+(rr?'RR · SPEECH REGIONAL':'SUPERINTENDÊNCIA · SPEECH')+'</div><h2>Speech do mês — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+
-  '<p>Pontos positivos e de atenção por indicador. Edições preservadas no Supabase por competência e escopo.</p></div>'+
-  '<div class="ssc-op-actions"><button type="button" class="ssc-op-btn primary" data-sp-print>Exportar Speech (PDF)</button></div></div>'+
-  (rr?'<div class="ssc-sp-tabs">'+escopos.map(e=>'<button type="button" class="'+(e===SSC_SPEECH.escopo?'on':'')+'" data-sp-tab="'+escapeHTML(e)+'">'+escapeHTML(e)+'</button>').join('')+'</div>':'')+
-  '<div class="ssc-sp-print-heading">Speech · '+escapeHTML(SSC_SPEECH.escopo)+' · '+escapeHTML(competenciaLabel(competencia))+'</div>'+
-  '<p class="ssc-sp-status" role="status">'+escapeHTML(SSC_SPEECH.erro||'')+'</p>'+
-  (inds.length?'<div class="ssc-sp-grid">'+cards+'</div>':'<div class="ssc-op-empty">Sem indicadores disponíveis para '+escapeHTML(SSC_SPEECH.escopo)+' nesta competência.</div>');
+ root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+(rr?'RR · SPEECH REGIONAL':'SUPERINTENDÊNCIA · SPEECH')+'</div>'+
+ '<h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2>'+
+ '<p>Um discurso por indicador, com resultados, justificativa e encaminhamento. Textos revisados ficam preservados no Supabase.</p></div>'+
+ '<div class="ssc-op-actions"><button class="ssc-op-btn" data-sp-mode="indicadores">Por indicador</button>'+
+ '<button class="ssc-op-btn primary" data-sp-mode="consolidado">Speech consolidado</button><button class="ssc-op-btn" data-sp-pdf>Exportar PDF</button></div></div>'+
+ controls+'<div class="ssc-sp-summary"><b>'+items.length+'</b> indicadores · <b>'+approved+'</b> aprovados · <b>'+(items.length-approved)+'</b> em revisão</div>'+
+ '<p class="ssc-sp-work-error" role="status">'+sscSpEsc(SSC_SPEECH.error)+'</p>'+
+ (SSC_SPEECH.mode==='consolidado'?'<div class="ssc-sp-print-zone">'+sscSpDocument(items,scope)+'</div>':
+ '<div class="ssc-sp-work-grid">'+(cards||'<p>Não há indicadores disponíveis nesta competência e apuração.</p>')+'</div>'+
+ '<div class="ssc-sp-print-zone" hidden>'+sscSpDocument(items,scope)+'</div>');
  if(root.dataset.bound)return;
  root.dataset.bound='1';
+ root.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.matches('[data-sp-comp]')){SSC_SPEECH.comp=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
+  if(t.matches('[data-sp-version]')){SSC_SPEECH.versao=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
+  if(t.matches('[data-sp-region]')&&rr&&scopes.includes(t.value)){SSC_SPEECH.reg=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
+ });
  root.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-sp-tab]');
-  if(t&&rr&&escopos.includes(t.dataset.spTab)){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech('rr-speech');return;}
-  const ed=e.target.closest('[data-sp-edit]');
-  if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech(pagina);return;}
-  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech(pagina);return;}
-  if(e.target.closest('[data-sp-print]')){
-   if(SSC_SPEECH.edit){alert('Salve ou cancele a edição antes de gerar o PDF.');return;}
+  const btn=e.target.closest('button');if(!btn)return;
+  if(btn.dataset.spEdit!==undefined){SSC_SPEECH.edit=btn.dataset.spEdit;SSC_SPEECH.mode='indicadores';renderSpeech(page);return;}
+  if(btn.matches('[data-sp-cancel]')){SSC_SPEECH.edit='';renderSpeech(page);return;}
+  if(btn.dataset.spMode){SSC_SPEECH.mode=btn.dataset.spMode;SSC_SPEECH.edit='';renderSpeech(page);return;}
+  if(btn.matches('[data-sp-pdf]')){
+   if(!items.length){alert('Não há indicadores para exportar.');return;}
+   if(SSC_SPEECH.edit){alert('Salve ou cancele o texto antes de exportar.');return;}
+   if(items.some(x=>!x.report?.revisado)&&!confirm('Há discursos ainda não aprovados. O PDF indicará os rascunhos. Deseja continuar?'))return;
    document.body.classList.add('ssc-speech-print');
-   const end=()=>document.body.classList.remove('ssc-speech-print');
-   window.addEventListener('afterprint',end,{once:true});
-   window.print();setTimeout(end,1500);return;
+   window.addEventListener('afterprint',()=>document.body.classList.remove('ssc-speech-print'),{once:true});
+   window.print();return;
   }
-  const sv=e.target.closest('[data-sp-save]');if(!sv)return;
-  const card=sv.closest('.ssc-sp-card'),ind=sv.dataset.spSave;
-  const novo={competencia,escopo:SSC_SPEECH.escopo,indicador:ind,
-   positivo:card.querySelector('[data-sp="pos"]').value.trim(),
-   atencao:card.querySelector('[data-sp="att"]').value.trim(),
-   origem:'manual',editado:true,autor_id:perfil.usuario_id,atualizado_em:new Date().toISOString()};
-  sv.disabled=true;sv.textContent='Salvando…';
-  const {error}=await db.from('ssc_speech').upsert(novo,{onConflict:'competencia,escopo,indicador'});
-  if(error){sv.disabled=false;sv.textContent='Tentar novamente';SSC_SPEECH.erro='Não foi possível salvar: '+error.message;root.querySelector('.ssc-sp-status').textContent=SSC_SPEECH.erro;return;}
-  SSC_SPEECH.itens=SSC_SPEECH.itens.filter(x=>!(x.escopo===novo.escopo&&x.indicador===ind)).concat(novo);
-  SSC_SPEECH.edit=null;SSC_SPEECH.erro='';renderSpeech(pagina);
+  if(!btn.matches('[data-sp-save]'))return;
+  const card=btn.closest('[data-sp-name]');if(!card)return;
+  const name=card.dataset.spName,discurso=card.querySelector('[data-sp-text="discurso"]').value.trim();
+  const action=card.querySelector('[data-sp-text="encaminhamento"]').value.trim();
+  if(!discurso){SSC_SPEECH.error='Preencha o discurso antes de salvar.';renderSpeech(page);return;}
+  if(rr&&!scopes.includes(scope))return;
+  const original=sscSpItems(scope).find(x=>x.name===name);
+  const previous=original?.report;
+  const payload={competencia:SSC_SPEECH.comp,versao:SSC_SPEECH.versao,escopo:scope,indicador:name,
+   discurso,encaminhamento:action,positivo:previous?.positivo||'',atencao:previous?.atencao||'',
+   ordem:original?.order||999,origem:'manual',editado:true,revisado:btn.dataset.spSave==='aprovado',
+   autor_id:perfil.usuario_id,fonte_referencia:'Onepage e Analítico Mensal',atualizado_em:new Date().toISOString()};
+  btn.disabled=true;btn.textContent='Salvando…';
+  const {data,error}=await db.from('ssc_speech').upsert(payload,{onConflict:'competencia,versao,escopo,indicador'}).select().single();
+  if(error){btn.disabled=false;btn.textContent='Tentar novamente';SSC_SPEECH.error='Falha ao salvar: '+error.message;root.querySelector('.ssc-sp-work-error').textContent=SSC_SPEECH.error;return;}
+  SSC_SPEECH.reports=SSC_SPEECH.reports.filter(r=>!(r.escopo===scope&&sscSpNorm(r.indicador)===sscSpNorm(name))).concat(data);
+  SSC_SPEECH.edit='';SSC_SPEECH.error='Texto salvo em '+SSC_SPEECH.comp+' · '+SSC_SPEECH.versao;
+  renderSpeech(page);
  });
 }
 
