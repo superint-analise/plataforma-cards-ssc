@@ -451,6 +451,11 @@ async function renderSuperintendencia(){
   const badOwn=classif.status==='bad';
   return {o,d,mapping,bad,badOwn,classif};
  });
+ const withPoint=rows.map(x=>{
+   const raw=x.d['Ponto Desemp. Acumulado'];
+   const officialPoint=raw===null||raw===undefined||raw===''?null:num(raw);
+   return {...x,officialPoint,gap:officialPoint===null?null:Math.max(0,15-officialPoint)};
+ });
  const risk=rows.filter(x=>x.badOwn||x.bad.length>0).length;
  const goodCount=rows.length-risk;
  const kpis=[
@@ -461,21 +466,14 @@ async function renderSuperintendencia(){
  ];
  const kpiHTML='<div class="ssc-sup-kpis">'+kpis.map((k,i)=>
    '<div class="ssc-sup-kpi"><small>'+escapeHTML(k[0])+'</small><strong style="color:'+(i===0||i===2?score===null?'var(--v-ink,#183b37)':score>=15?'#009B91':'#F5AA41':i===3&&risk?'#F5AA41':'var(--v-ink,#183b37)')+'">'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
- const faixasHTML=comp==='2026-10'?'<section class="card ssc-sup-bands"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">FAIXAS DE PONTUAÇÃO · OUTUBRO/2026</span><h2>Indicadores e faixas</h2><p>Limites informados para outubro. Intervalos intermediários não são notas exatas; Perdas ATC ainda precisa de regra específica.</p></div></div><div class="ssc-sup-band-grid">'+rows.map(item=>{
-  const band=sscSupFaixa(item.o.indicador,item.d.Realizado,comp);
-  if(!band)return '';
-  const erro=supNormalize(item.o.indicador).includes('ERRO DE LEITURA')?sscSupErroLeituraMetaMax(item.d):null;
-  const detail=erro?'<small>Avanço: '+two(erro.avanco*100)+'% · máximo de 15 pontos '+(erro.atingiu?'atingido':'não atingido')+' · Realizado necessário ≤ '+two(erro.limiteRealizado)+' · Pontuação oficial: '+(num(item.d['Ponto Desemp. Acumulado'])===null?'não disponível':two(item.d['Ponto Desemp. Acumulado']))+'</small>':'';
-  return '<div class="ssc-sup-band-row"><span>'+escapeHTML(item.o.indicador)+'</span><b>'+escapeHTML(band)+(erro?'':' pontos')+'</b>'+detail+'</div>';
- }).join('')+'</div></section>':'';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
   if(!bad.length)return '';
   const label=mapping.link?mapping.link.label:null;
   const intro=label?'Abertura operacional relacionada a '+label+' — '+bad.length+' desvio(s) desfavorável(is).':'Não há vínculo operacional direto validado para este indicador.';
-  const body='<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Planejado</th><th>Realizado</th><th>Desvio (%)</th></tr></thead><tbody>'+
-    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>';
-  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="12"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
+  const body='<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Variável de origem</th><th>Planejado</th><th>Realizado</th><th>Desvio desfavorável (%)</th></tr></thead><tbody>'+
+    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td><b>'+escapeHTML(x.indicador)+'</b></td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>';
+  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="'+(comp==='2026-10'?13:12)+'"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
    '<div class="ssc-sup-just-open"><h3>Justificativas dos desvios</h3>'+sscSupJustificativas(o,{...mapping,bad},comp)+'</div><small>Desvio (%) é o afastamento operacional desfavorável; não equivale a pontos perdidos na nota oficial.</small></div></td></tr>';
  };
  // Mesmo layout da tabela de "Indicadores do Mês" (função table() da página), + Diagnóstico e Justificativas.
@@ -503,14 +501,19 @@ async function renderSuperintendencia(){
    "Planejado":formatValue(item.d.Planejado,item.d),"Realizado":formatValue(item.d.Realizado,item.d),
    "Avanço":currentAvanco,"Mês Anterior":previousValue};
  });
+ const pointsCell=item=>{
+  if(comp!=='2026-10')return '';
+  const raw=item.d['Ponto Desemp. Acumulado'],value=raw===null||raw===undefined||raw===''?null:num(raw);
+  return '<td class="ssc-sup-points '+(value===null?'':value>=15?'good':'bad')+'" title="Pontuação oficial da variável, mantida conforme Supabase">'+(value===null?'—':two(value)+' / 15')+'</td>';
+ };
  const justCell=(item,i)=>{
   if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
   return '<button type="button" class="ssc-sup-just-trigger bad" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' '+(item.bad.length===1?'desvio':'desvios')+' <span aria-hidden="true">⌄</span></button>';
  };
  const officialStatus=item=>item.classif.status;
  const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
-   extraHead:'<th>Justificativas</th>',
-   extraCells:(r,i)=>'<td>'+justCell(rows[i],i)+'</td>',
+   extraHead:(comp==='2026-10'?'<th title="Nota oficial do indicador, entre 0 e 15">Pontuação oficial</th>':'')+'<th>Justificativas</th>',
+   extraCells:(r,i)=>pointsCell(rows[i])+'<td>'+justCell(rows[i],i)+'</td>',
    eficienciaClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    eficienciaHTML:(r,i)=>'<span class="ssc-sup-eff" title="'+(rows[i].classif.fonte==='oficial'?'Classificação oficial':'Classificação calculada com Planejado e Realizado')+'">'+(officialStatus(rows[i])==='good'?'Dentro da meta':officialStatus(rows[i])==='bad'?'Fora da meta':'Não disponível')+'</span>',
    indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
@@ -520,19 +523,46 @@ async function renderSuperintendencia(){
  const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador, Realizado e Eficiência seguem a mesma regra de meta. Nos meses sem cor oficial, a situação é calculada a partir de Planejado e Realizado; justificativas abrem somente com desvios regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
  (rows.length?tableHTML:'<p class="ssc-sup-empty">Sem indicadores publicados nesta competência.</p>')+'</section>';
  const noteworthy=rows.flatMap(x=>x.bad.map(y=>({...y,ind:x.o.indicador}))).sort((a,b)=>b.loss-a.loss);
+ const octoberRanking=comp==='2026-10'?withPoint.filter(x=>x.gap!==null&&x.gap>0).sort((a,b)=>b.gap-a.gap):[];
+ const impactList=octoberRanking.map(item=>{
+  const ranked=item.bad.slice(0,5);
+  const hasMapping=Boolean(item.mapping.link);
+  const detail=ranked.length?'<div class="ssc-sup-impact-coords">'+ranked.map((v,i)=>
+   '<div class="ssc-sup-impact-coord"><b>'+(i+1)+'. '+escapeHTML(v.reg)+' · '+escapeHTML(v.coord)+'</b>'+
+   '<span>Variável: '+escapeHTML(v.indicador)+'</span><span>Desvio operacional desfavorável: '+two(v.loss)+'%</span></div>').join('')+'</div>':
+   '<p class="ssc-sup-impact-no-data">'+(hasMapping?'Nenhuma coordenação fora da meta identificada nos dados vinculados.':'Não há variável regional diretamente mapeada. É necessário validar a origem antes de atribuir impacto.')+'</p>';
+  const indIndex=rows.indexOf(rows.find(x=>x.o.indicador===item.o.indicador));
+  return '<details class="ssc-sup-impact-item"><summary><span class="ssc-sup-impact-nm">'+escapeHTML(item.o.indicador)+'</span>'+
+    '<span class="ssc-sup-impact-numbers"><b>'+two(item.officialPoint)+'/15</b><small>Distância individual: '+two(item.gap)+'</small></span></summary>'+
+    '<p>Origem operacional: '+escapeHTML(item.mapping.link?.label||'Não vinculada')+'. Valores abaixo são percentuais de desvio, não pontos da nota oficial.</p>'+
+    detail+(ranked.length?'<button type="button" data-sup-focus="'+indIndex+'" class="ssc-sup-impact-open">Abrir justificativas na tabela</button>':'')+'</details>';
+ }).join('');
+ const totalIndividual=octoberRanking.reduce((v,item)=>v+item.gap,0);
+ const note='<p class="ssc-sup-impact-explainer">As distâncias individuais somam '+two(totalIndividual)+' pontos, mas <b>não representam o rateio da nota da Superintendência</b>. O afastamento oficial é '+(score===null?'—':two(Math.max(0,15-score)))+' pontos. Coordenadas regionais estão ordenadas pelo percentual desfavorável, não por pontos atribuídos.</p>';
+ const impactBlock=octoberRanking.length?'<div class="ssc-sup-impact-detail"><h3>Indicadores que mais afastaram a pontuação máxima</h3>'+
+    '<p>Abra um indicador para ver as variáveis de origem e as coordenações com desvios relacionados.</p>'+impactList+note+'</div>':'';
+ const topThree=noteworthy.slice(0,3);
  const movements=[
   {kind:delta===null?'target':delta>=0?'up':'down',
    text:delta===null?'A nota oficial deste mês ainda não foi informada.':('A nota oficial '+(delta>=0?'subiu':'caiu')+' <b>'+two(Math.abs(delta))+'</b> frente ao último registro.')},
-  {kind:noteworthy.length?'warn':'up',
-   text:noteworthy.length?'Maior desvio operacional relacionado a <b>'+escapeHTML(noteworthy[0].ind)+'</b> em '+escapeHTML(noteworthy[0].reg)+' / '+escapeHTML(noteworthy[0].coord)+' (<b>'+two(noteworthy[0].loss)+'%</b>).':'Nenhum desvio negativo foi identificado nas correspondências disponíveis.'},
-  {kind:score===null?'target':score>=15?'up':'warn',text:score===null?'Meta oficial: <b>15</b>. A nota da competência selecionada ainda não foi disponibilizada.':score>=15?'Meta <b>15</b> atingida.':'Faltam <b>'+two(15-score)+'</b> pontos para a Meta 15.'}
+  {kind:topThree.length?'warn':'up',
+   text:topThree.length?'<b>Top 3 desvios operacionais:</b> '+topThree.map((v,i)=>(i+1)+'. '+escapeHTML(v.ind)+' → '+escapeHTML(v.reg)+' / '+escapeHTML(v.coord)+' ('+two(v.loss)+'%)').join('; '):'Nenhum desvio negativo foi identificado nas correspondências disponíveis.'},
+  {kind:score===null?'target':score>=15?'up':'warn',
+   text:score===null?'Meta oficial: <b>15</b>. A nota da competência selecionada ainda não foi disponibilizada.':score>=15?'Meta <b>15</b> atingida.':'Faltam <b>'+two(15-score)+'</b> pontos para a Meta 15.'}
  ];
  const icons={up:'<path d="m4 16 6-6 4 4 6-7"/><path d="M15 7h5v5"/>',down:'<path d="m4 8 6 6 4-4 6 7"/><path d="M15 17h5v-5"/>',warn:'<path d="M12 4 2.8 19h18.4z"/><path d="M12 10v4M12 17h.01"/>',target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>'};
- const readings='<section class="card ssc-sup-readings"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">VISÃO GERENCIAL</span><h2>Leituras do mês</h2><p>Resumo gerencial; os detalhes por indicador estão na tabela acima.</p></div></div><ul class="v50-ins">'+movements.map(x=>'<li class="'+x.kind+'"><svg viewBox="0 0 24 24">'+icons[x.kind]+'</svg><span>'+x.text+'</span></li>').join('')+'</ul></section>';
+ const readings='<section class="card ssc-sup-readings"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">VISÃO GERENCIAL</span><h2>Leituras do mês</h2><p>Resumo gerencial; os detalhes por indicador estão na tabela acima.</p></div></div><ul class="v50-ins">'+movements.map(x=>'<li class="'+x.kind+'"><svg viewBox="0 0 24 24">'+icons[x.kind]+'</svg><span>'+x.text+'</span></li>').join('')+'</ul>'+impactBlock+'</section>';
  const trends='<section class="card ssc-sup-trend"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">EVOLUÇÃO TEMPORAL</span><h2>Histórico da nota oficial</h2><p>Notas mensais publicadas · gráfico interativo com Meta 15 e média histórica.</p></div></div><div class="ssc-sup-trend-legend"><span><i></i>Nota oficial</span><span><em></em>Meta 15</span><span>Média histórica</span></div><div id="sscSupTrendChart" class="ssc-sup-trend-chart v41-lc"></div></section>';
- box.innerHTML=kpiHTML+table+faixasHTML+'<div class="ssc-sup-lower-grid">'+trends+readings+'</div>';
+ box.innerHTML=kpiHTML+table+'<div class="ssc-sup-lower-grid">'+trends+readings+'</div>';
  if(!box.dataset.supDiagBound){
   box.addEventListener('click',event=>{
+   const focus=event.target.closest('[data-sup-focus]');
+   if(focus){
+    const idx=Number(focus.dataset.supFocus);
+    const trigger=box.querySelector('[data-sup-toggle="'+idx+'"]');
+    if(trigger){if(trigger.getAttribute('aria-expanded')!=='true')trigger.click();trigger.scrollIntoView({behavior:'smooth',block:'center'});}
+    return;
+   }
    const jb=event.target.closest('[data-sup-just]');
    if(jb){window.__SSC_JUST_API?.open(jb.dataset.supJust);return;}
    const trigger=event.target.closest('[data-sup-toggle]');
