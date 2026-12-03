@@ -1024,7 +1024,7 @@ function sscSpDocument(items,scope){
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
  '<section><h2>Síntese de gestão</h2><p>Metas atingidas são valorizadas sem cobrança de justificativas. Desvios são investigados no nível das coordenações somente com dados da competência e apuração correspondentes. A participação operacional não equivale automaticamente à contribuição na nota oficial. Encaminhamentos são ações gerenciais a validar.</p></section></article>';
 }
-async async function renderSpeech(pagina='sup-speech'){
+async function renderSpeech(pagina='sup-speech'){
  // Mesma interface para Superintendência e RR; não chamar função removida.
  const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
  const root=$(rr?'sscRrSpeechRoot':'sscSpeechRoot');if(!root)return;
