@@ -6347,6 +6347,30 @@ function buildRegionExportHTML(region,type,scope){
 #view-superintendencia .ssc-sup-positive{color:#8BF2D9;font-weight:850}
 #view-superintendencia .ssc-sup-diagnostic-table td,#view-superintendencia .ssc-sup-diagnostic-table th{border-color:#3B756A!important}
 
+
+/* Superintendência — pontos oficiais e ranking de impacto operacional */
+#view-superintendencia .ssc-sup-table-card .ssc-sup-points{font-weight:850;white-space:nowrap;text-align:center;color:#E8F6F4!important}
+#view-superintendencia .ssc-sup-table-card .ssc-sup-points.good{background:#07584F!important;color:#A9FFEC!important}
+#view-superintendencia .ssc-sup-table-card .ssc-sup-points.bad{background:#55401E!important;color:#FFD99A!important}
+#view-superintendencia .ssc-sup-readings .ssc-sup-impact-detail{margin-top:14px;padding-top:15px;border-top:1px solid #3B786D}
+#view-superintendencia .ssc-sup-impact-detail h3{margin:0 0 8px;font-size:15px;color:#F4FFFC;font-weight:850}
+#view-superintendencia .ssc-sup-impact-detail>p{font-size:12px;color:#C2E8E0;line-height:1.5;margin:0 0 12px}
+#view-superintendencia .ssc-sup-impact-item{border:1px solid #3F7F71;border-radius:10px;background:#0C3832;margin:9px 0;overflow:hidden}
+#view-superintendencia .ssc-sup-impact-item[open]{border-color:#F5AA41;background:#133B34}
+#view-superintendencia .ssc-sup-impact-item>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:13px 15px;color:#F1FFFC}
+#view-superintendencia .ssc-sup-impact-nm{font-weight:800;font-size:13px;min-width:0;flex:1}
+#view-superintendencia .ssc-sup-impact-numbers{display:flex;gap:10px;align-items:center;flex-wrap:wrap;text-align:right}
+#view-superintendencia .ssc-sup-impact-numbers>b{color:#FFD18B;font-size:15px}
+#view-superintendencia .ssc-sup-impact-numbers small{font-size:11px;color:#E4F7F2}
+#view-superintendencia .ssc-sup-impact-item>p{padding:0 15px;margin:4px 0 12px;color:#C8EBE2;font-size:12px;line-height:1.5}
+#view-superintendencia .ssc-sup-impact-coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;padding:0 14px 12px}
+#view-superintendencia .ssc-sup-impact-coord{background:#092D29;border-radius:8px;border:1px solid #3B796C;padding:10px 12px;display:grid;gap:5px}
+#view-superintendencia .ssc-sup-impact-coord b{font-size:12px;color:#FFFFFF}
+#view-superintendencia .ssc-sup-impact-coord span{font-size:11px;color:#D0ECE6}
+#view-superintendencia .ssc-sup-impact-item .ssc-sup-impact-open{margin:0 14px 14px;background:#009B91;color:#fff;border:1px solid #69D7C6;border-radius:8px;font-size:12px;font-weight:800;padding:9px 12px;cursor:pointer}
+#view-superintendencia .ssc-sup-impact-explainer{font-size:11px!important;color:#BDDCD4!important;border-left:3px solid #F5AA41;padding:10px 12px;background:#133B34;border-radius:6px}
+@media(max-width:620px){#view-superintendencia .ssc-sup-impact-item>summary{align-items:flex-start;flex-direction:column}#view-superintendencia .ssc-sup-impact-numbers{text-align:left}}
+
 </style></head><body>
   <h1>Exportação ${type==="cards"?"Cards":"Email"}</h1>
   <p>Regional selecionada: <strong>${region}</strong> · Conteúdo: <strong>${scope==="cards"?"Cards":"Regional"}</strong> · Período: <strong>${CURRENT_PERIOD}</strong></p>
@@ -7429,6 +7453,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261202-mensal-separado-consolidacao"></script>
+<script type="module" src="./plataforma.js?v=20261203-impactos-outubro-notas"></script>
 </body>
 </html>
