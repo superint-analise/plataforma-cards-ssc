@@ -80,7 +80,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261203-consolidacao-atomica-v2');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261203-visual-v3');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -1024,6 +1024,7 @@ function sscSpDocument(items,scope){
  '<section><h2>Síntese de gestão</h2><p>Metas atingidas são valorizadas sem cobrança de justificativas. Desvios são investigados no nível das coordenações somente com dados da competência e apuração correspondentes. A participação operacional não equivale automaticamente à contribuição na nota oficial. Encaminhamentos são ações gerenciais a validar.</p></section></article>';
 }
 async function renderSpeech(pagina='sup-speech'){
+ if(pagina!=='rr-speech')return renderSpeechSup();
  const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
  const root=$(rr?'sscRrSpeechRoot':'sscSpeechRoot');if(!root)return;
  if(SSC_SPEECH.page!==page){SSC_SPEECH.page=page;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';SSC_SPEECH.mode='indicadores';}
