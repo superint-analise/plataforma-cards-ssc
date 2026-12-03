@@ -6378,6 +6378,56 @@ function buildRegionExportHTML(region,type,scope){
 .ssc-build-placeholder h3{margin:0;color:#FFFFFF;font-size:25px}
 .ssc-build-placeholder p{margin:0;color:#BDE7DE;max-width:550px;font-size:13px;line-height:1.6}
 
+
+/* SPEECH GERENCIAL — painel individual e roteiro consolidado */
+.ssc-sp-controls{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.ssc-sp-controls label{display:grid;gap:5px;font-size:12px;font-weight:800;color:#D4F2EA}
+.ssc-sp-controls select{min-width:160px;border:1px solid #4E9488;background:#092A26;color:#F1FFFB;border-radius:8px;padding:10px 12px;font:inherit}
+.ssc-sp-summary{border-radius:10px;background:#0B3E37;border:1px solid #3D786D;padding:12px 15px;color:#DDF9F1;font-size:13px;display:flex;gap:8px}
+.ssc-sp-summary b{font-size:17px;color:#FFFFFF}
+.ssc-sp-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;margin-top:15px}
+.ssc-sp-work-card{min-width:0;border-radius:14px;padding:18px;border:1px solid #417B70;background:#0C302B;display:flex;flex-direction:column;gap:10px;color:#E9FFF7}
+.ssc-sp-work-head{display:flex;justify-content:space-between;align-items:start;gap:10px}
+.ssc-sp-work-card h3{font-size:15px;color:#FFFFFF;margin:0;line-height:1.35}
+.ssc-sp-work-head span{border-radius:7px;padding:5px 8px;font-size:10px;font-weight:800;white-space:nowrap}
+.ssc-sp-work-head .approved{background:#087A68;color:#FFFFFF}
+.ssc-sp-work-head .pending{background:#5F451D;color:#FFE1A9}
+.ssc-sp-work-metrics{display:flex;gap:9px;flex-wrap:wrap;font-size:11px;color:#D5F2EC}
+.ssc-sp-work-metrics span{background:#155048;border-radius:7px;padding:7px 10px}
+.ssc-sp-work-metrics b{color:#FFF;font-weight:850}
+.ssc-sp-work-discourse{font-size:12.5px;line-height:1.8;color:#F0FFFC;white-space:normal}
+.ssc-sp-work-note{font-size:11px;color:#D3EEE6;line-height:1.5}
+.ssc-sp-work-actions{display:flex;justify-content:flex-end;align-items:center;gap:9px;flex-wrap:wrap;margin-top:auto}
+.ssc-sp-work-actions small{margin-right:auto;color:#C4E3DC;font-size:11px}
+.ssc-sp-work-actions button{background:#14564C;border:1px solid #61C4B4;color:white;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:800}
+.ssc-sp-work-actions button.primary{background:#009B91}
+.ssc-sp-work-card label{display:grid;gap:6px;font-size:12px;font-weight:800;color:#D5F2EB}
+.ssc-sp-work-card textarea{width:100%;min-width:0;box-sizing:border-box;background:#061F1C;color:#F5FFFC;border:1px solid #639E91;padding:11px;border-radius:9px;line-height:1.6;resize:vertical;font:inherit}
+.ssc-sp-work-error{font-size:12px;color:#FFD18B}
+.ssc-sp-print-zone{margin-top:14px}
+.ssc-sp-print-zone[hidden]{display:none!important}
+.ssc-sp-document{background:#FFFFFF;color:#182E2C;border-radius:13px;padding:35px;max-width:1050px;margin:0 auto;font-size:14px;line-height:1.7}
+.ssc-sp-document header{border-top:8px solid #009B91;border-bottom:1px solid #D6E5E1;padding:18px 0 23px}
+.ssc-sp-document header small{color:#00665D;font-size:11px;letter-spacing:.08em;font-weight:900}
+.ssc-sp-document h1{font-size:28px;line-height:1.25;color:#123C38;margin:10px 0}
+.ssc-sp-document h2{color:#164D47;font-size:17px;margin:10px 0}
+.ssc-sp-document section{margin-top:23px}
+.ssc-sp-document-item{border-top:1px solid #D9E6E3;padding-top:14px;break-inside:avoid}
+.ssc-sp-document-item small{color:#006B5E;font-weight:850;font-size:10px}
+.ssc-sp-document p{margin:8px 0;font-size:13px;color:#243F3B;line-height:1.75}
+@media(max-width:600px){.ssc-sp-work-grid{grid-template-columns:minmax(0,1fr)}.ssc-sp-document{padding:16px}.ssc-sp-work-head{flex-wrap:wrap}}
+@media print{
+ body.ssc-speech-print .sidebar,body.ssc-speech-print .su-toolbar,body.ssc-speech-print .ssc-mobile-header{display:none!important}
+ body.ssc-speech-print .view-section:not(.active){display:none!important}
+ body.ssc-speech-print .view-section.active > *:not(.ssc-sup-page){display:none!important}
+ body.ssc-speech-print .ssc-op-head,body.ssc-speech-print .ssc-sp-controls,body.ssc-speech-print .ssc-sp-summary,
+ body.ssc-speech-print .ssc-sp-work-error,body.ssc-speech-print .ssc-sp-work-grid{display:none!important}
+ body.ssc-speech-print .ssc-sp-print-zone[hidden]{display:block!important}
+ body.ssc-speech-print .ssc-sp-print-zone{display:block!important}
+ body.ssc-speech-print .ssc-sp-document{max-width:none;box-shadow:none;border:0;border-radius:0;padding:0}
+ body.ssc-speech-print .ssc-sp-document section{break-inside:avoid}
+}
+
 </style></head><body>
   <h1>Exportação ${type==="cards"?"Cards":"Email"}</h1>
   <p>Regional selecionada: <strong>${region}</strong> · Conteúdo: <strong>${scope==="cards"?"Cards":"Regional"}</strong> · Período: <strong>${CURRENT_PERIOD}</strong></p>
@@ -7460,6 +7510,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261203-speech-separado-orcamento"></script>
+<script type="module" src="./plataforma.js?v=20261203-speech-gerencial-primeira-geracao"></script>
 </body>
 </html>
