@@ -852,7 +852,7 @@ function montarSpanRR(){
 }
 
 // ---------- Speech gerencial por variável: Onepage + Supabase ----------
-const SSC_SPEECH={page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
+const SSC_SPEECH={page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],regionalRows:[],loaded:'',loading:null,error:''};
 const sscSpKey=()=>SSC_SPEECH.comp+'|'+SSC_SPEECH.versao+'|'+SSC_SPEECH.page+'|'+SSC_SPEECH.reg;
 function sscSpEsc(s){return escapeHTML(String(s??''));}
 function sscSpNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
@@ -862,60 +862,104 @@ function sscSpSource(r){
  const cls=Object.keys(v).find(k=>/DESFAVORAVEL|FAVORAVEL|NA META/.test(sscSpNorm(k)));
  return {plan:match('Plan.','Planejado','Meta','Orçado')||'—',real:match('Real','Realizado')||'—',status:cls?(cls+': '+v[cls]):'Sem classificação',kind:cls?/DESFAVORAVEL/.test(sscSpNorm(cls))?'bad':'good':'neutral'};
 }
-function sscSpHistRows(indicador){
- // O histórico de Avanço acumulado não é equivalente ao valor parcial do Onepage.
- const key=sscSpNorm(indicador),group=new Map();
- // Mapeamento explícito: somente séries conceitualmente equivalentes.
- const equivalents={
-  'CAPEX R MM':['CAPEX DA DIRETORIA DE DISTRIBUICAO'],
-  'OPEX R MM':['PMSO DA SUPTCIA DE SERVICOS COMERCIAIS'],
-  'ERRO DE LEITURA':['ERRO DE LEITURA'],
-  'CLIENTES NAO LIDOS':['REDUCAO DE NAO LIDOS'],
-  'ARRECADACAO R MM':['ARRECADACAO TOTAL EM 12 MESES']
- };
- const targets=equivalents[key]||[key];
- SSC_SPEECH.history.filter(r=>targets.includes(sscSpNorm(r.indicador))).forEach(r=>{
-  const a=r.dados?.['Avanço']==null?NaN:Number(r.dados['Avanço']),p=r.dados?.Planejado==null?NaN:Number(r.dados.Planejado),real=r.dados?.Realizado==null?NaN:Number(r.dados.Realizado);
-  const n=Number.isFinite(a)?a:Number.isFinite(p)&&p!==0&&Number.isFinite(real)?real/p:null;
-  if(n===null||!Number.isFinite(n))return;
-  if(!group.has(r.competencia))group.set(r.competencia,[]);
-  group.get(r.competencia).push(n);
- });
- // Não calcular médias entre coordenações diferentes sem ponderação validada.
- return [...group.entries()].filter(([,v])=>v.length===1).map(([competencia,v])=>({competencia,avanco:v[0]})).sort((a,b)=>a.competencia.localeCompare(b.competencia));
+
+const SSC_SP_MAPPING=[
+ [/^CAPEX/,/CAPEX R MM/],
+ [/^OPEX/,/OPEX R MM/],
+ [/^ERRO DE LEITURA/,/ERRO DE LEITURA/],
+ [/^CLIENTES NAO LIDOS/,/CLIENTES NAO LIDOS/],
+ [/^ADERENCIA DE ENTREGA/,/ADERENCIA/],
+ [/^CORTE NO DISJUNTOR/,/CORTE NO DISJUNTOR/],
+ [/^ARRECADACAO/,/ARRECADACAO R MM/],
+ [/^IQG/,/IQG/],
+ [/^IPP/,/IPP/],
+ [/^LPV$/, /^LPV$/],
+ [/^IPV$/, /^IPV$/],
+ [/^PLANO FISICO.*PERDAS/,/PLANO FISICO.*PERDAS/],
+ [/^PLANO FISICO.*CORE/,/PLANO FISICO.*CORE/],
+ [/^ATENDIMENTO NO PRAZO/,/ATENDIMENTO NO PRAZO/]
+];
+function sscSpMatchIndicator(source,requested){
+ const label=sscSpNorm(requested),candidate=sscSpNorm(source);
+ const map=SSC_SP_MAPPING.find(([from])=>from.test(label));
+ return map?map[1].test(candidate):label===candidate;
 }
-function sscSpHistText(indicador){
- const series=sscSpHistRows(indicador);
- if(!series.length)return 'Não há série histórica acumulada com nome equivalente e uma única origem para este indicador; nenhuma tendência foi inferida.';
- const lastThree=series.slice(-3),first=lastThree[0],last=lastThree.at(-1);
- const pct=n=>(n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
- const diff=(last.avanco-first.avanco)*100,avg=lastThree.reduce((v,r)=>v+r.avanco,0)/lastThree.length;
- const trend=lastThree.length>1?'Variação no avanço entre o primeiro e o último registro do recorte: '+(diff>=0?'+':'')+diff.toLocaleString('pt-BR',{maximumFractionDigits:2})+' pontos percentuais. ':'';
- return 'Histórico acumulado ('+lastThree.length+' competência(s)): '+lastThree.map(x=>x.competencia.slice(5)+'/'+x.competencia.slice(0,4)+' '+pct(x.avanco)).join('; ')+'. Média do avanço no recorte: '+pct(avg)+'. '+trend+'Estes valores são acumulados e não devem ser comparados diretamente com a parcial do Onepage.';
+const sscSpNum=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
+const sscSpFmt=(v,d=1)=>v?.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})??'—';
+function sscSpLower(ind){
+ const n=sscSpNorm(ind);return /OPEX|ERRO DE LEITURA|CLIENTES NAO LIDOS|NAO LIDOS|RECLAMAC|FORA PRAZO/.test(n);
 }
-function sscSpFallback(r,indicador){
- const name=indicador||r?.indicador||'indicador',history=sscSpHistText(name);
- if(!r)return 'Para '+name+', não há resultado desta apuração no Onepage consolidado. '+history+' Não atribuir causas ou encaminhamentos sem dados validados.';
+function sscSpThreshold(ind){return /CAPEX/.test(sscSpNorm(ind))?.9:1}
+function sscSpBreakdown(ind,scope){
+ const valid=SSC_SPEECH.regionalRows.filter(r=>
+  (scope==='Superintendência'||r.regiao===scope)&&
+  r.coordenacao!=='Gerência'&&sscSpMatchIndicator(r.indicador,ind));
+ const output=valid.map(r=>{
+  const p=sscSpNum(r.dados?.Planejado),real=sscSpNum(r.dados?.Realizado);
+  const ratio=p!==null&&p!==0&&real!==null?real/p:sscSpNum(r.dados?.['Avanço']);
+  if(ratio===null)return null;
+  const lower=sscSpLower(ind),threshold=sscSpThreshold(ind),good=lower?ratio<=threshold+1e-9:ratio>=threshold-1e-9;
+  const gap=lower?Math.max(0,ratio-threshold):Math.max(0,threshold-ratio);
+  const pts=sscSpNum(r.dados?.Pontos),peso=sscSpNum(r.dados?.Peso);
+  // Pontos perdidos apenas na régua da própria coordenação; não na nota oficial consolidada.
+  const loss=pts!==null&&peso!==null&&pts>=0&&pts<=1&&peso>=0?Math.max(0,(1-pts)*peso*10):null;
+  return {reg:r.regiao,coord:r.coordenacao,name:r.indicador,ratio,good,gap,plan:p,real,loss,peso};
+ }).filter(Boolean);
+ // Evitar ranking duplicado de mesmo indicador na mesma coordenação.
+ const unique=new Map();output.forEach(x=>unique.set(x.reg+'|'+x.coord+'|'+sscSpNorm(x.name),x));
+ return [...unique.values()];
+}
+function sscSpCoordText(ind,scope){
+ const all=sscSpBreakdown(ind,scope);
+ if(!all.length)return 'Leitura por coordenação: não há dados desagregados para '+competenciaLabel(SSC_SPEECH.comp)+' ('+SSC_SPEECH.versao+') vinculáveis com segurança a este indicador. Não é possível classificar coordenações, nem atribuir o resultado consolidado a elas.';
+ const good=all.filter(x=>x.good),bad=all.filter(x=>!x.good);
+ const sortBest=[...all].sort((a,b)=>(sscSpLower(ind)?a.ratio-b.ratio:b.ratio-a.ratio));
+ const sortBad=[...bad].sort((a,b)=>b.gap-a.gap);
+ const format=x=>x.reg+' / '+x.coord+' ('+sscSpFmt(x.ratio*100)+'% do planejado)';
+ let text='Análise das '+all.length+' coordenações com dados comparáveis: '+good.length+' dentro da meta e '+bad.length+' fora. ';
+ text+='Melhor desempenho: '+format(sortBest[0])+'. ';
+ if(bad.length){
+  text+='Maior desvio desfavorável: '+format(sortBad[0])+'; distância de '+sscSpFmt(sortBad[0].gap*100)+' p.p. até o limite. ';
+  text+='Áreas prioritárias: '+sortBad.slice(0,3).map(format).join('; ')+'. ';
+ }else text+='Nenhuma das coordenações comparáveis ficou fora da meta. ';
+ const loss=bad.filter(x=>x.loss!==null).sort((a,b)=>b.loss-a.loss);
+ if(loss.length){
+  text+='Impacto na pontuação própria das coordenações (peso × pontos não obtidos, sem inferir perda na nota oficial da Superintendência): '+loss.slice(0,3).map(x=>x.reg+' / '+x.coord+': '+sscSpFmt(x.loss,2)+' ponto(s)').join('; ')+'. ';
+ }
+ // Participação operacional só em quantidades aditivas e com categorias únicas, sem percentuais/índices.
+ const additive=/CAPEX|OPEX|ARRECADACAO R MM|CORTE NO DISJUNTOR|ERRO DE LEITURA|PLANO FISICO/.test(sscSpNorm(ind));
+ const aligned=all.filter(x=>x.real!==null&&x.plan!==null);
+ const sum=aligned.reduce((v,x)=>v+x.real,0);
+ if(additive&&aligned.length===all.length&&sum>0){
+  const ranked=[...aligned].sort((a,b)=>b.real-a.real);
+  text+='Participação no volume realizado das coordenações comparáveis: '+ranked.slice(0,3).map(x=>x.reg+' / '+x.coord+' '+sscSpFmt(x.real/sum*100)+'%').join('; ')+'. Isso não representa automaticamente contribuição à nota oficial. ';
+ }
+ return text;
+}
+function sscSpFallback(r,indicador,scope){
+ const name=indicador||r?.indicador||'indicador',regional=sscSpCoordText(name,scope);
+ if(!r)return 'Diagnóstico gerencial de '+name+'. '+regional+' Não há resultado consolidado desta apuração para estabelecer causas ou contribuição à nota oficial.';
  const v=sscSpSource(r);
- const intro='Em '+competenciaLabel(SSC_SPEECH.comp)+' ('+SSC_SPEECH.versao+'), '+name+': realizado '+v.real+' diante de planejado/meta '+v.plan+'. Classificação da fonte: '+v.status+'. ';
- if(v.kind==='good')return intro+'Meta atingida conforme a classificação publicada. Valorizar o resultado e a trajetória, sem cobrar justificativa corretiva. '+history;
- if(v.kind==='bad')return intro+history+' '+(r.justificativa?'Justificativa informada na origem: '+r.justificativa+'.':'Ainda não há justificativa validada para o desvio.')+' Qualquer encaminhamento deverá ser confirmado pela gestão.';
- return intro+history+' A fonte não permite afirmar que a meta foi atingida ou descumprida. '+(r.justificativa?'Comentário informado na origem: '+r.justificativa+'.':'');
+ const intro='Resultado consolidado de '+name+' em '+competenciaLabel(SSC_SPEECH.comp)+' ('+SSC_SPEECH.versao+'): '+v.status+'. ';
+ const positive=v.kind==='good'?'Meta atingida; não é necessário exigir justificativa corretiva. ':'';
+ const concern=v.kind==='bad'?'O indicador ficou abaixo da meta e requer atenção às áreas com maior desvio. ':'';
+ const justification=v.kind==='bad'?(r.justificativa?'Informação registrada pela área: '+r.justificativa+'. ':'Justificativa de causa ainda não validada. '):'';
+ return intro+positive+concern+regional+' '+justification+'Conclusão: priorizar a atuação nas unidades identificadas apenas quando a desagregação da mesma competência estiver disponível e validada.';
 }
 async function sscSpLoad(){
  const key=sscSpKey();if(SSC_SPEECH.loaded===key)return;
  if(SSC_SPEECH.loading)return SSC_SPEECH.loading;
  const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,scope=SSC_SPEECH.page==='rr-speech'?SSC_SPEECH.reg:'Superintendência';
  SSC_SPEECH.loading=(async()=>{
-  const [reports,monthly,historical]=await Promise.all([
+  const [reports,monthly,regional]=await Promise.all([
    db.from('ssc_speech').select('competencia,versao,escopo,indicador,discurso,positivo,atencao,encaminhamento,ordem,origem,revisado,editado,atualizado_em')
     .eq('competencia',comp).eq('versao',versao),
    db.from('ssc_mensal_consolidado').select('competencia,versao,indicador,ordem,valores,justificativa').eq('competencia',comp).eq('versao',versao).order('ordem'),
-   db.from('indicadores_mensais').select('competencia,regiao,coordenacao,indicador,dados').eq('regiao',scope).lt('competencia',comp).order('competencia',{ascending:false}).limit(900)
+   db.from('indicadores_mensais').select('competencia,regiao,coordenacao,indicador,dados').eq('competencia',comp).neq('regiao','Superintendência').limit(2000)
   ]);
-  if(reports.error)throw reports.error;if(monthly.error)throw monthly.error;if(historical.error)throw historical.error;
+  if(reports.error)throw reports.error;if(monthly.error)throw monthly.error;if(regional.error)throw regional.error;
   if(key!==sscSpKey())return;
-  SSC_SPEECH.reports=reports.data||[];SSC_SPEECH.rows=monthly.data||[];SSC_SPEECH.history=historical.data||[];SSC_SPEECH.loaded=key;SSC_SPEECH.error='';
+  SSC_SPEECH.reports=reports.data||[];SSC_SPEECH.rows=monthly.data||[];SSC_SPEECH.regionalRows=regional.data||[];SSC_SPEECH.loaded=key;SSC_SPEECH.error='';
  })();
  try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null;}
 }
@@ -940,7 +984,7 @@ function sscSpItems(scope){
   // O consolidado mensal é da Superintendência: não atribuir os valores às regionais.
   const source=scope==='Superintendência'?(x.row||SSC_SPEECH.rows.find(v=>sscSpNorm(v.indicador)===sscSpNorm(x.name))):null;
   const manuallyEdited=Boolean(report?.editado||report?.revisado);
-  return {...x,report,source,discurso:manuallyEdited&&report?.discurso?report.discurso:sscSpFallback(source,x.name)};
+  return {...x,report,source,discurso:manuallyEdited&&report?.discurso?report.discurso:sscSpFallback(source,x.name,scope)};
  });
 }
 function sscSpDocument(items,scope){
@@ -951,7 +995,7 @@ function sscSpDocument(items,scope){
  items.map((x,i)=>'<section class="ssc-sp-document-item"><small>INDICADOR '+(i+1)+' · '+(x.report?.revisado?'APROVADO':'RASCUNHO NÃO REVISADO')+'</small>'+
  '<h2>'+sscSpEsc(x.name)+'</h2><p>'+sscSpEsc(x.discurso).replaceAll('\n','<br>')+'</p>'+
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
- '<section><h2>Encerramento</h2><p>Resultados acima da meta não exigem justificativa corretiva. O histórico acumulado é apenas uma referência de trajetória e só é apresentado quando há correspondência segura. Encaminhamentos são ações gerenciais opcionais.</p></section></article>';
+ '<section><h2>Encerramento</h2><p>Resultados acima da meta não exigem justificativa corretiva. As análises são transversais entre coordenações da mesma competência, sem utilizar série histórica. Encaminhamentos são ações gerenciais opcionais.</p></section></article>';
 }
 async function renderSpeech(pagina='sup-speech'){
  const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
@@ -987,7 +1031,7 @@ async function renderSpeech(pagina='sup-speech'){
  }).join('');
  root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+(rr?'RR · SPEECH REGIONAL':'SUPERINTENDÊNCIA · SPEECH')+'</div>'+
  '<h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2>'+
- '<p>Um discurso por indicador, com resultados, justificativa e encaminhamento. Textos revisados ficam preservados no Supabase.</p></div>'+
+ '<p>Diagnóstico por coordenação: melhores e piores resultados, concentração de desvios e impactos calculáveis. Sem dados desagregados, nenhuma responsabilidade é atribuída. Textos aprovados permanecem preservados.</p></div>'+
  '<div class="ssc-op-actions"><button class="ssc-op-btn" data-sp-mode="indicadores">Por indicador</button>'+
  '<button class="ssc-op-btn primary" data-sp-mode="consolidado">Speech consolidado</button><button class="ssc-op-btn" data-sp-pdf>Exportar PDF</button></div></div>'+
  controls+'<div class="ssc-sp-summary"><b>'+items.length+'</b> indicadores · <b>'+approved+'</b> aprovados · <b>'+(items.length-approved)+'</b> em revisão</div>'+
