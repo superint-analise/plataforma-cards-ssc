@@ -80,7 +80,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261202-parcial-total-v1');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261203-consolidacao-atomica-v2');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -866,7 +866,7 @@ function sscSpHistRows(indicador){
  // O histórico de Avanço acumulado não é equivalente ao valor parcial do Onepage.
  const key=sscSpNorm(indicador),group=new Map();
  SSC_SPEECH.history.filter(r=>sscSpNorm(r.indicador)===key).forEach(r=>{
-  const a=Number(r.dados?.['Avanço']),p=Number(r.dados?.Planejado),real=Number(r.dados?.Realizado);
+  const a=r.dados?.['Avanço']==null?NaN:Number(r.dados['Avanço']),p=r.dados?.Planejado==null?NaN:Number(r.dados.Planejado),real=r.dados?.Realizado==null?NaN:Number(r.dados.Realizado);
   const n=Number.isFinite(a)?a:Number.isFinite(p)&&p!==0&&Number.isFinite(real)?real/p:null;
   if(n===null||!Number.isFinite(n))return;
   if(!group.has(r.competencia))group.set(r.competencia,[]);
