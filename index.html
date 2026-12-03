@@ -5536,7 +5536,7 @@ function renderAllRegionTables(){
   sscTableBindFilters();
   sscTableSyncFilters();
   sscTableCoordinateChecks();
-  if(SSC_AN.view==='mensal'){allRegionTables.innerHTML='';return;}
+  if(SSC_AN.view==='mensal'){allRegionTables.innerHTML=sscDemoRender();return;}
   const selected=sscTableSelectedRegions();
   const groups=[];
   const orientation=document.getElementById("sscTablesOrganization")?.value||"padrao";
@@ -7206,6 +7206,42 @@ function sscIsSuperintOnly(ind){const t=execNorm(ind);return SSC_SUPERINT_ONLY.s
 let SSC_CURRENT_COMP="";
 const SSC_AN={view:"acumulado",week:null};
 let SSC_JUST=[];
+let SSC_EXAMPLE_JUST=[]; // Rascunhos demonstrativos, separados das justificativas oficiais.
+window.__SSC_RECEIVE_EXAMPLES=(competenciaRecebida,rows)=>{
+ SSC_EXAMPLE_JUST=competenciaRecebida===SSC_CURRENT_COMP?(rows||[]):[];
+ if(SSC_AN.view==='mensal')renderAllRegionTables();
+};
+function sscExampleGet(reg,coord,ind){
+ return SSC_EXAMPLE_JUST.find(x=>x.regiao===reg&&x.coordenacao===coord&&execNorm(x.indicador)===execNorm(ind))||null;
+}
+function sscDemoSummary(ind,comp){
+ if(comp!==SSC_CURRENT_COMP)return '';
+ const a=SSC_EXAMPLE_JUST.filter(x=>execNorm(x.indicador)===execNorm(ind));
+ if(!a.length)return '';
+ const ranked=[...a].sort((x,y)=>Math.abs(Number(y.desvio_pp)||0)-Math.abs(Number(x.desvio_pp)||0));
+ const areas=ranked.slice(0,3).map(x=>x.regiao+' / '+x.coordenacao).join('; ');
+ return 'Síntese demonstrativa de '+comp+': '+a.length+' coordenação(ões) abaixo da meta na fotografia de referência; principais afastamentos: '+areas+'. As diferenças são demonstradas por área, mas não há causas operacionais confirmadas. O texto deve ser revisado com as justificativas mensais oficiais antes da publicação no Onepage.';
+}
+window.__SSC_GET_INDICATOR_SUMMARY=sscDemoSummary;
+function sscDemoRender(){
+ const data=SSC_EXAMPLE_JUST;
+ if(SSC_CURRENT_COMP!=='2026-10')return '<section class="ssc-mon-shell"><h3>Justificativas por coordenação — visão mensal</h3><p>Os exemplos estão disponíveis apenas para outubro/2026. Para os demais meses, é necessário publicar os resultados mensais desagregados das coordenações.</p></section>';
+ if(!data.length)return '<section class="ssc-mon-shell"><h3>Exemplos de outubro</h3><p>Consultando os rascunhos demonstrativos ou sem acesso aos dados desta regional.</p></section>';
+ const groups=new Map();data.forEach(x=>{if(!groups.has(x.indicador))groups.set(x.indicador,[]);groups.get(x.indicador).push(x);});
+ return '<section class="ssc-mon-shell" id="sscMensalExemplos"><div class="ssc-mon-heading"><div><span>ANALÍTICO · OUTUBRO/2026</span><h2>Desvios por coordenação — exemplos de comentários</h2><p><strong>RASCUNHOS DEMONSTRATIVOS.</strong> Baseados na fotografia de outubro; o Onepage de outubro não está publicado. Não são justificativas de causas validadas. Outros meses não são afetados.</p></div></div>'+
+ '<p>'+data.length+' desvios demonstrativos · '+groups.size+' indicadores. A síntese de cada indicador é destinada ao futuro Onepage, não às justificativas individuais.</p>'+
+ '<label style="display:block;margin:12px 0">Localizar indicador, regional ou coordenação <input style="width:100%;padding:9px;border-radius:8px" placeholder="Digite para filtrar" oninput="sscDemoFiltrar(this.value)"></label>'+
+ [...groups].map(([ind,rows])=>{
+ const text=sscDemoSummary(ind,SSC_CURRENT_COMP);
+ return '<details class="ssc-demo-group" open data-demo-search="'+svgTextEscape((ind+' '+rows.map(x=>x.regiao+' '+x.coordenacao).join(' ')).toLowerCase())+'"><summary><b>'+svgTextEscape(ind)+'</b> · '+rows.length+' coordenação(ões) fora da meta</summary>'+
+ '<p style="font-size:12px;padding:8px 0"><b>Síntese sugerida para Onepage:</b> '+svgTextEscape(text)+'</p>'+
+ rows.sort((a,b)=>Math.abs(Number(b.desvio_pp)||0)-Math.abs(Number(a.desvio_pp)||0)).map(x=>'<article style="padding:12px 0;border-top:1px solid #42716b"><b>'+svgTextEscape(x.regiao+' · '+x.coordenacao)+'</b> <small style="color:#F5AA41">RASCUNHO</small><p style="margin:5px 0">'+svgTextEscape(x.justificativa)+'</p></article>').join('')+'</details>'
+ }).join('')+'</section>';
+}
+function sscDemoFiltrar(value){
+ const q=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ document.querySelectorAll('.ssc-demo-group').forEach(el=>{const term=(el.dataset.demoSearch||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');el.hidden=Boolean(q)&&!term.includes(q);});
+}
 const SSC_JUST_MIN=30,SSC_JUST_MAX=350;
 
 function sscCompStart(){return SSC_CURRENT_COMP?SSC_CURRENT_COMP+"-01":"";}
@@ -7392,12 +7428,13 @@ window.__SSC_COMITE_DATA=()=>{
   const box=out.find(x=>x.regiao===reg);if(!box)continue;
   const prev=sscMonthlyPrevRow(r),good=sscGood(r,"acumulado"),drop=sscDrop(r,prev,"acumulado");
   if(good!==false&&!drop)continue;
-  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustGet("acumulado",sscCompStart(),reg,coord,ind);
+  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustGet("acumulado",sscCompStart(),reg,coord,ind)||sscExampleGet(reg,coord,ind);
+
   box.desvios.push({regiao:reg,coordenacao:coord,indicador:ind,bloco:execBlockName(r),
    meta:formatDataValue(r["Planejado"],ind),realizado:formatDataValue(r["Realizado"],ind),
    avanco:execIsIRL(ind)?execIRLClass(number(r["Realizado"])):sscPctTxt(sscAdv(r,"acumulado")),
    avancoNum:sscAdv(r,"acumulado"),avancoAnt:sscAdv(prev,"acumulado"),
-   fora:good===false,queda:drop,justificativa:j?.justificativa||"",
+   fora:good===false,queda:drop,justificativa:j?.justificativa?(j.status==='rascunho_demonstrativo'?'[EXEMPLO NÃO VALIDADO] ':'')+j.justificativa:"",
    ctx:sscEnc({visao:"mensal",semana:sscCompStart(),semanaFim:sscCompEnd(),reg,coord,ind,eff:String(r["Eficiência"]??"")})});
  }
  return {semana:null,referencia:"mensal",regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
