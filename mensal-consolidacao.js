@@ -8,7 +8,7 @@ export function mountMonthlyConsolidation({db,perfil}){
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
  const labels={parcial:'Parcial',total:'Total'};
  const monthOptions=Array.from({length:12},(_,i)=>'2026-'+String(i+1).padStart(2,'0'));
- const monthLabel=s=>{const [y,m]=s.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})};
+ const monthLabel=s=>{const [y,m]=s.split('-').map(Number);const t=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ','/');return t.charAt(0).toUpperCase()+t.slice(1)};
  const numericString=v=>String(v||'').trim();
  const parseHTML=(html)=>{
   const documentHTML=new DOMParser().parseFromString(html,'text/html');
@@ -24,7 +24,8 @@ export function mountMonthlyConsolidation({db,perfil}){
     if(key&&val)valores[key]=val;
    }
    const just=panel.querySelector('.just')?.textContent?.trim()||'';
-   return {indicador:title,ordem:i+1,valores,justificativa:just,fonte:'onepage_html'};
+   const bloco=panel.closest('.sec')?.querySelector('.sec-cab h3')?.textContent?.trim()||'';
+   return {indicador:title,ordem:i+1,valores,justificativa:just,fonte:'onepage_html',bloco};
   }).filter(Boolean);
   return out;
  };
@@ -49,29 +50,47 @@ export function mountMonthlyConsolidation({db,perfil}){
  }
  const actionPanel=()=>{
   const options=monthOptions.map(c=>'<option value="'+c+'"'+(state.comp===c?' selected':'')+'>'+esc(monthLabel(c))+'</option>').join('');
-  return '<div class="ssc-mon-controls"><label>Competência<select data-mon-comp>'+options+'</select></label>'+
-   '<label>Apuração<select data-mon-versao><option value="parcial"'+(state.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(state.versao==='total'?' selected':'')+'>Total</option></select></label>'+
-   '<label class="ssc-mon-import">Importar HTML do Onepage<input type="file" data-mon-file accept=".html,text/html"></label>'+
-   '<button class="ssc-mon-primary" type="button" data-mon-consolidate="onepage">Consolidar mês · Onepage → Analítico</button>'+
-   '<button class="ssc-mon-secondary" type="button" data-mon-consolidate="analitico">Consolidar mês · Analítico → Onepage</button></div>';
+  return '<div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Competência<select data-mon-comp>'+options+'</select></label>'+
+   '<label>Apuração<select data-mon-versao><option value="parcial"'+(state.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(state.versao==='total'?' selected':'')+'>Total</option></select></label></div>'+
+   '<div class="ssc-mon-actions"><label class="ssc-mon-import"><span>Importar HTML do Onepage</span><input type="file" data-mon-file accept=".html,text/html"></label>'+
+   '<button class="ssc-mon-primary" type="button" data-mon-consolidate="onepage">Consolidar · Onepage → Analítico</button>'+
+   '<button class="ssc-mon-secondary" type="button" data-mon-consolidate="analitico">Consolidar · Analítico → Onepage</button></div></div>';
  };
- const rowHTML=r=>{
-  const values=r.valores||{};
-  const planned=values['Plan.']||values['Meta']||values['Orçado']||'—';
-  const realized=values['Real']||values['Realizado']||'—';
-  const delta=Object.entries(values).find(([key])=>/favor[aá]vel|na meta/i.test(key));
-  const bad=delta&&/desfavor/i.test(delta[0]),good=delta&&/favorável|na meta/i.test(delta[0]);
-  return '<tr><td>'+esc(r.indicador)+'</td><td>'+esc(planned)+'</td><td>'+esc(realized)+'</td><td><span class="ssc-mon-status '+(bad?'bad':good?'good':'neutral')+'">'+esc(delta?delta[0]+' '+delta[1]:'Sem classificação')+'</span></td><td>'+esc(r.justificativa||'—')+'</td></tr>';
+ // ---- Tabela mensal no mesmo padrão visual da visão Acumulado (Blocos, Indicador, valores, situação, justificativa) ----
+ const BLOCOS=[[/^(LPV|IPV|IRL)\b/,'Segurança'],[/IQG|IPP/,'Qualidade'],[/ERRO DE LEITURA|NAO LIDOS|ADERENCIA|DISJUNTOR/,'Leitura'],
+  [/CAPEX|OPEX|PMSO/,'Orçamento'],[/ATENDIMENTO|RECLAMA/,'Cliente'],[/PLANO FISICO|IEN|ARRECADACAO/,'Plano Operacional'],[/AIS|UNITIZ/,'Encerramento de projetos']];
+ const blocoOf=r=>{if(r.bloco)return r.bloco==='LPV e IPV'?'Segurança':r.bloco;const n=norm(r.indicador);return (BLOCOS.find(([re])=>re.test(n))||[0,'Outros'])[1]};
+ const sit=r=>{const v=r.valores||{},e=Object.entries(v).find(([k])=>/favor[aá]vel|na meta/i.test(k));
+  if(!e)return {kind:'neutral',label:'Sem classificação',delta:'—'};
+  const bad=/desfavor/i.test(e[0]);return {kind:bad?'bad':'good',label:bad?'Fora da meta':'Dentro da meta',delta:String(e[1]||'').trim()||e[0]}};
+ const just=t=>{t=String(t||'').trim();if(!t||t==='—')return '<span class="ssc-mon-nojust">—</span>';
+  return t.length<=170?'<p class="ssc-mon-just">'+esc(t)+'</p>':'<details class="ssc-mon-just"><summary>'+esc(t.slice(0,165).replace(/\s+\S*$/,''))+'… <b>ver mais</b></summary><p>'+esc(t)+'</p></details>'};
+ const tableHTML=rows=>{
+  const list=rows.map(r=>({...r,__b:blocoOf(r)}));
+  // agrupa blocos contíguos (ordem do Onepage)
+  const body=list.map((r,i)=>{
+   let cell='';
+   if(i===0||list[i-1].__b!==r.__b){let n=1;while(list[i+n]&&list[i+n].__b===r.__b)n++;cell='<td class="block-label" rowspan="'+n+'">'+esc(r.__b.toUpperCase())+'</td>'}
+   const v=r.valores||{},st=sit(r);
+   return '<tr>'+cell+'<td class="indicator-name">'+esc(r.indicador)+'</td><td class="planned-cell">'+esc(v['Plan.']||v['Meta']||v['Orçado']||'—')+'</td>'+
+    '<td>'+esc(v['Real']||v['Realizado']||'—')+'</td><td><span class="advance-badge '+(st.kind==='bad'?'advance-bad':st.kind==='good'?'advance-ok':'')+'">'+esc(st.delta)+'</span></td>'+
+    '<td><span class="ssc-mon-sit '+st.kind+'">'+esc(st.label)+'</span></td><td class="ssc-mon-just-td">'+just(r.justificativa)+'</td></tr>';
+  }).join('');
+  const ok=list.filter(r=>sit(r).kind==='good').length,bad=list.filter(r=>sit(r).kind==='bad').length;
+  return '<section class="card all-tables-card ssc-mon-card"><div class="v41-thead"><span class="v41-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M6 20V9l6-5 6 5v11M9 12h6M9 16h6"/></svg></span>'+
+   '<div class="v41-thead-t"><strong>Superintendência · Mensal</strong><small>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+' · '+list.length+' indicadores</small></div>'+
+   '<div class="v41-thead-r"><span class="v41-pill ok">'+ok+' dentro da meta</span>'+(bad?'<span class="v41-pill bad">'+bad+' fora da meta</span>':'')+'</div></div>'+
+   '<div class="data-table-block"><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Desvio</th><th>Situação</th><th>Justificativa</th></tr></thead><tbody>'+body+'</tbody></table></div></div></section>';
  };
  const render=async(root)=>{
   if(typeof root==='string')root=document.querySelector(root);
   if(!root)return;
-  if(!state.loading){root.innerHTML='<div class="ssc-mon-shell"><h2>Analítico mensal · Onepage</h2><p>Consultando dados mensais protegidos…</p></div>';await load();}
-  root.innerHTML='<div class="ssc-mon-shell"><div class="ssc-mon-heading"><div><span>SUPERINTENDÊNCIA · ANALÍTICO MENSAL</span><h2>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+'</h2><p>Valores próprios do período de referência. Não utiliza a base acumulada.</p></div><span class="ssc-mon-source">'+esc(state.stored?'Consolidado · '+state.source:state.rows.length?'Prévia do HTML · ainda não consolidada':'Sem publicação')+'</span></div>'+
-   actionPanel()+'<div class="ssc-mon-message" role="status">'+esc(state.error)+'</div>'+
-   (state.rows.length?'<div class="ssc-mon-table-wrap"><table class="ssc-mon-table"><thead><tr><th>Indicador</th><th>Planejado / Meta</th><th>Realizado</th><th>Situação</th><th>Justificativa</th></tr></thead><tbody>'+state.rows.map(rowHTML).join('')+'</tbody></table></div>'+
-    '<p class="ssc-mon-foot">'+state.rows.length+' indicadores · '+(state.stored?'registros persistidos em '+esc(state.comp)+' ('+state.versao+')':'leitura do HTML original, sujeita à confirmação pelo botão Consolidar mês')+'</p>'
-    :'<p class="ssc-mon-empty">Nenhum registro de '+esc(monthLabel(state.comp))+' na versão '+esc(state.versao)+'. Importe o HTML ou envie a base pelo Python. A versão total não é preenchida com dados parciais.</p>')+'</div>';
+  if(!state.loading){root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-loading">Consultando dados mensais protegidos…</div></div>';await load();}
+  const badge=state.stored?'<span class="ssc-mon-source ok">Consolidado · '+esc(state.source==='python'?'base Python':'Onepage')+'</span>':state.rows.length?'<span class="ssc-mon-source warn">Prévia do HTML · ainda não consolidada</span>':'<span class="ssc-mon-source">Sem publicação</span>';
+  root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>SUPERINTENDÊNCIA · ANALÍTICO MENSAL</span><h2>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+'</h2><p>Valores próprios do período de referência, sem usar a base acumulada. '+badge+'</p></div>'+
+   actionPanel()+'</div>'+(state.error?'<div class="ssc-mon-message" role="status">'+esc(state.error)+'</div>':'<div class="ssc-mon-message" role="status"></div>')+
+   (state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">'+(state.stored?'Registros consolidados de '+esc(monthLabel(state.comp))+' ('+esc(labels[state.versao])+').':'Leitura do HTML original. Confirme pelo botão Consolidar mês.')+'</p>'
+    :'<div class="card ssc-mon-empty">Nenhum registro de '+esc(monthLabel(state.comp))+' na apuração '+esc(labels[state.versao])+'. Importe o HTML ou envie a base pelo Python. A apuração Total não é preenchida com dados parciais.</div>')+'</div>';
   if(root.dataset.monBind)return;
   root.dataset.monBind='yes';
   root.addEventListener('change',async event=>{
