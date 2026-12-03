@@ -584,9 +584,8 @@ function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
  if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
- if(!$('view-rr-pleitos'))addSection('rr-pleitos','Pleitos Contratuais',sscConstrucoesHTML('RR','Pleitos Contratuais'));
- if(!$('view-rr-orcamento'))addSection('rr-orcamento','Orçamento',sscConstrucoesHTML('RR','Orçamento'));
- const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos','Pleitos Contratuais'],['rr-orcamento','Orçamento']];
+ if(!$('view-rr-pleitos-orcamento'))addSection('rr-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('RR'));
+ const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -813,16 +812,32 @@ function sscConstrucoesHTML(area,assunto){
  '<h2>'+escapeHTML(assunto)+'</h2><p>Espaço reservado para os indicadores e acompanhamento do módulo.</p></div></div>'+
  '<section class="card ssc-build-placeholder"><span aria-hidden="true">⚙</span><h3>Em construção</h3><p>'+escapeHTML(assunto)+' — '+escapeHTML(area)+'. Ainda não há dados publicados para este módulo.</p></section></div>';
 }
+function sscPleitosOrcamentoHTML(area){
+ const id=area==='RR'?'rr':'sup';
+ return '<div class="ssc-sup-page ssc-contract-budget" data-contract-budget="'+id+'">'+
+ '<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+escapeHTML(area.toUpperCase())+'</div>'+
+ '<h2>Pleitos Contratuais e Orçamento</h2><p>Dois módulos em uma única página, com informações independentes.</p></div></div>'+
+ '<div class="ssc-sp-tabs" role="tablist" aria-label="Pleitos e orçamento">'+
+ '<button type="button" role="tab" aria-selected="true" data-contract-tab="pleitos">Pleitos Contratuais</button>'+
+ '<button type="button" role="tab" aria-selected="false" data-contract-tab="orcamento">Orçamento</button></div>'+
+ '<div data-contract-panel="pleitos" role="tabpanel">'+sscConstrucoesHTML(area,'Pleitos Contratuais')+'</div>'+
+ '<div data-contract-panel="orcamento" role="tabpanel" hidden>'+sscConstrucoesHTML(area,'Orçamento')+'</div></div>';
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-contract-tab]');if(!button)return;
+ const root=button.closest('[data-contract-budget]');if(!root)return;
+ root.querySelectorAll('[data-contract-tab]').forEach(tab=>tab.setAttribute('aria-selected',String(tab===button)));
+ root.querySelectorAll('[data-contract-panel]').forEach(panel=>{panel.hidden=panel.dataset.contractPanel!==button.dataset.contractTab;});
+});
 function montarPaginasNovasSuperintendencia(){
  if(!acessoCompleto()||$('view-sup-onepage'))return;
  addSection('sup-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOp',{eyebrow:'SUPERINTENDÊNCIA · ONEPAGE',titulo:'Informe Executivo',
   texto:'Onepage gerado pelo script, com os valores e as justificativas mais recentes.'})+'</div>');
  addSection('sup-speech','Speech','<div class="ssc-sup-page" id="sscSpeechRoot"></div>');
- addSection('sup-pleitos','Pleitos Contratuais',sscConstrucoesHTML('Superintendência','Pleitos Contratuais'));
- addSection('sup-orcamento','Orçamento',sscConstrucoesHTML('Superintendência','Orçamento'));
+ addSection('sup-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('Superintendência'));
  addSection('sup-span','Span of Control','<div class="ssc-sup-page">'+sscRelHTML('sscSpanSup',{eyebrow:'SUPERINTENDÊNCIA · SPAN OF CONTROL',titulo:'Estrutura da Superintendência',
   texto:'Todas as regionais: estrutura, span por regional e por coordenação.'})+'</div>');
- for(const [v,l] of [['sup-onepage','Onepage'],['sup-speech','Speech'],['sup-span','Span of Control'],['sup-pleitos','Pleitos Contratuais'],['sup-orcamento','Orçamento']])sscMoverParaGrupo(v,l,'sscSupSidebarChildren','ssc-sup-child');
+ for(const [v,l] of [['sup-onepage','Onepage'],['sup-speech','Speech'],['sup-span','Span of Control'],['sup-pleitos-orcamento','Pleitos Contratuais e Orçamento']])sscMoverParaGrupo(v,l,'sscSupSidebarChildren','ssc-sup-child');
  sscRelPdf('sscOp');sscRelPdf('sscSpanSup');
 }
 function montarSpanRR(){
@@ -888,8 +903,9 @@ function sscSpIndicators(scope){
 function sscSpItems(scope){
  return sscSpIndicators(scope).map(x=>{
   const report=SSC_SPEECH.reports.find(v=>v.escopo===scope&&sscSpNorm(v.indicador)===sscSpNorm(x.name));
-  const source=x.row||SSC_SPEECH.rows.find(v=>sscSpNorm(v.indicador)===sscSpNorm(x.name));
-  return {...x,report,source,discurso:report?.discurso||sscSpFallback(source)};
+  // O consolidado mensal é da Superintendência: não atribuir os valores às regionais.
+  const source=scope==='Superintendência'?(x.row||SSC_SPEECH.rows.find(v=>sscSpNorm(v.indicador)===sscSpNorm(x.name))):null;
+  return {...x,report,source,discurso:report?.discurso||(scope==='Superintendência'?sscSpFallback(source):'Não há discurso regional revisado para este indicador. Consulte as fontes da regional e valide os resultados antes da reunião.')};
  });
 }
 function sscSpDocument(items,scope){
@@ -950,7 +966,7 @@ async function renderSpeech(pagina='sup-speech'){
   const t=e.target;
   if(t.matches('[data-sp-comp]')){SSC_SPEECH.comp=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
   if(t.matches('[data-sp-version]')){SSC_SPEECH.versao=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
-  if(t.matches('[data-sp-region]')&&rr&&scopes.includes(t.value)){SSC_SPEECH.reg=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
+  if(t.matches('[data-sp-region]')&&rr&&(acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean)).includes(t.value)){SSC_SPEECH.reg=t.value;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';renderSpeech(page);}
  });
  root.addEventListener('click',async e=>{
   const btn=e.target.closest('button');if(!btn)return;
@@ -970,17 +986,18 @@ async function renderSpeech(pagina='sup-speech'){
   const name=card.dataset.spName,discurso=card.querySelector('[data-sp-text="discurso"]').value.trim();
   const action=card.querySelector('[data-sp-text="encaminhamento"]').value.trim();
   if(!discurso){SSC_SPEECH.error='Preencha o discurso antes de salvar.';renderSpeech(page);return;}
-  if(rr&&!scopes.includes(scope))return;
-  const original=sscSpItems(scope).find(x=>x.name===name);
+  const currentScope=rr?SSC_SPEECH.reg:'Superintendência';
+  if(rr&&!(acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean)).includes(currentScope))return;
+  const original=sscSpItems(currentScope).find(x=>x.name===name);
   const previous=original?.report;
-  const payload={competencia:SSC_SPEECH.comp,versao:SSC_SPEECH.versao,escopo:scope,indicador:name,
+  const payload={competencia:SSC_SPEECH.comp,versao:SSC_SPEECH.versao,escopo:currentScope,indicador:name,
    discurso,encaminhamento:action,positivo:previous?.positivo||'',atencao:previous?.atencao||'',
    ordem:original?.order||999,origem:'manual',editado:true,revisado:btn.dataset.spSave==='aprovado',
    autor_id:perfil.usuario_id,fonte_referencia:'Onepage e Analítico Mensal',atualizado_em:new Date().toISOString()};
   btn.disabled=true;btn.textContent='Salvando…';
   const {data,error}=await db.from('ssc_speech').upsert(payload,{onConflict:'competencia,versao,escopo,indicador'}).select().single();
   if(error){btn.disabled=false;btn.textContent='Tentar novamente';SSC_SPEECH.error='Falha ao salvar: '+error.message;root.querySelector('.ssc-sp-work-error').textContent=SSC_SPEECH.error;return;}
-  SSC_SPEECH.reports=SSC_SPEECH.reports.filter(r=>!(r.escopo===scope&&sscSpNorm(r.indicador)===sscSpNorm(name))).concat(data);
+  SSC_SPEECH.reports=SSC_SPEECH.reports.filter(r=>!(r.escopo===currentScope&&sscSpNorm(r.indicador)===sscSpNorm(name))).concat(data);
   SSC_SPEECH.edit='';SSC_SPEECH.error='Texto salvo em '+SSC_SPEECH.comp+' · '+SSC_SPEECH.versao;
   renderSpeech(page);
  });
