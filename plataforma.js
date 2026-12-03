@@ -978,7 +978,8 @@ function sscSpIndicators(scope){
  };
  if(scope==='Superintendência'){
   SSC_SPEECH.rows.forEach((r,i)=>add(r.indicador,r.ordem||i+1,r));
-  superIndicadores.filter(x=>x.competencia===SSC_SPEECH.comp&&x.indicador!=='SCORE DO CARD').forEach((r,i)=>add(r.indicador,100+i));
+  // Speech se fundamenta no Analítico por regional e coordenação, não nos Cards.
+  SSC_SPEECH.regionalRows.filter(r=>r.coordenacao!=='Gerência').forEach((r,i)=>add(r.indicador,100+i));
  }else{
   // A origem de RR deve pertencer à competência escolhida; não reaproveitar mês anterior.
   SSC_SPEECH.regionalRows.filter(r=>r.regiao===scope).forEach((r,i)=>add(r.indicador,i+1));
@@ -1023,8 +1024,8 @@ function sscSpDocument(items,scope){
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
  '<section><h2>Síntese de gestão</h2><p>Metas atingidas são valorizadas sem cobrança de justificativas. Desvios são investigados no nível das coordenações somente com dados da competência e apuração correspondentes. A participação operacional não equivale automaticamente à contribuição na nota oficial. Encaminhamentos são ações gerenciais a validar.</p></section></article>';
 }
-async function renderSpeech(pagina='sup-speech'){
- if(pagina!=='rr-speech')return renderSpeechSup();
+async async function renderSpeech(pagina='sup-speech'){
+ // Mesma interface para Superintendência e RR; não chamar função removida.
  const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
  const root=$(rr?'sscRrSpeechRoot':'sscSpeechRoot');if(!root)return;
  if(SSC_SPEECH.page!==page){SSC_SPEECH.page=page;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';SSC_SPEECH.mode='indicadores';}
@@ -1042,6 +1043,15 @@ async function renderSpeech(pagina='sup-speech'){
  const controls='<div class="ssc-sp-controls"><label>Competência<select data-sp-comp>'+choices+'</select></label>'+
   '<label>Apuração<select data-sp-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label>'+
   (rr?'<label>Regional<select data-sp-region>'+scopes.map(e=>'<option'+(e===scope?' selected':'')+'>'+sscSpEsc(e)+'</option>').join('')+'</select></label>':'')+'</div>';
+ const speechHighlights=items.map(x=>({name:x.name,breakdown:sscSpBreakdown(x.name,scope)}));
+ const critical=speechHighlights.flatMap(x=>x.breakdown.filter(c=>!c.good).map(c=>({...c,indicador:x.name}))).sort((a,b)=>b.gap-a.gap);
+ const covered=speechHighlights.filter(x=>x.breakdown.length).length;
+ const kpiStrip='<div class="ssc-sp-kpis">'+
+  '<div class="ssc-sp-kpi"><small>Indicadores analisados</small><strong>'+items.length+'</strong><span>'+covered+' com abertura por coordenação</span></div>'+
+  '<div class="ssc-sp-kpi"><small>Coordenações fora da meta</small><strong>'+critical.length+'</strong><span>Ocorrências de indicador × coordenação</span></div>'+
+  '<div class="ssc-sp-kpi"><small>Discursos aprovados</small><strong>'+approved+'</strong><span>'+Math.max(0,items.length-approved)+' para revisão</span></div></div>';
+ const priorityHTML='<div class="ssc-sp-priorities"><h3>Prioridades por coordenação · '+sscSpEsc(scope)+'</h3><p>Desvios operacionais do Analítico, por competência. Não são notas dos Cards.</p>'+
+ (critical.length?critical.slice(0,6).map((x,i)=>'<div class="ssc-sp-priority"><span class="num">'+(i+1).toString().padStart(2,'0')+'</span><div><b>'+sscSpEsc(x.reg)+' / '+sscSpEsc(x.coord)+'</b><small>'+sscSpEsc(x.indicador)+'</small></div><strong>'+sscSpFmt(x.gap*100,1)+' p.p.</strong></div>').join(''):'<p>Nenhuma coordenação fora da meta nos indicadores comparáveis.</p>')+'</div>';
  const cards=items.map(x=>{
   const active=SSC_SPEECH.edit===x.name,src=x.source?sscSpSource(x.source):null,report=x.report;
   if(active)return '<article class="ssc-sp-work-card" data-sp-name="'+sscSpEsc(x.name)+'"><h3>'+sscSpEsc(x.name)+'</h3>'+
@@ -1061,10 +1071,10 @@ async function renderSpeech(pagina='sup-speech'){
  '<p>Leitura gerencial por indicador e coordenação, com ranking de resultados, concentração de desvios e impacto operacional quando calculável. Sem dados da competência, a contribuição das áreas permanece indeterminada.</p></div>'+
  '<div class="ssc-op-actions"><button class="ssc-op-btn" data-sp-mode="indicadores">Por indicador</button>'+
  '<button class="ssc-op-btn primary" data-sp-mode="consolidado">Speech consolidado</button><button class="ssc-op-btn" data-sp-pdf>Exportar PDF</button></div></div>'+
- controls+'<p class="ssc-sp-work-note">'+sscSpEsc(sscSpExecutiveText(items,scope))+'</p><div class="ssc-sp-summary"><b>'+items.length+'</b> indicadores · <b>'+approved+'</b> aprovados · <b>'+(items.length-approved)+'</b> em revisão</div>'+
+ controls+kpiStrip+'<p class="ssc-sp-work-note">'+sscSpEsc(sscSpExecutiveText(items,scope))+'</p><div class="ssc-sp-summary"><b>'+items.length+'</b> indicadores · <b>'+approved+'</b> aprovados · <b>'+(items.length-approved)+'</b> em revisão</div>'+
  '<p class="ssc-sp-work-error" role="status">'+sscSpEsc(SSC_SPEECH.error)+'</p>'+
  (SSC_SPEECH.mode==='consolidado'?'<div class="ssc-sp-print-zone">'+sscSpDocument(items,scope)+'</div>':
- '<div class="ssc-sp-work-grid">'+(cards||'<p>Não há indicadores disponíveis nesta competência e apuração.</p>')+'</div>'+
+ '<div class="ssc-sp-workspace"><aside class="ssc-sp-sidebar">'+priorityHTML+'</aside><div class="ssc-sp-work-grid">'+(cards||'<p>Não há indicadores disponíveis nesta competência e apuração.</p>')+'</div></div>'+
  '<div class="ssc-sp-print-zone" hidden>'+sscSpDocument(items,scope)+'</div>');
  if(root.dataset.bound)return;
  root.dataset.bound='1';
