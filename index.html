@@ -3941,7 +3941,7 @@ function formatWeight(v){
   return Math.round(p).toLocaleString("pt-BR")+"%";
 }
 
-function formatAdvance(v){
+function formatAdvance(v,indicator=""){
   if(v===null||v===undefined||v==="")return "-";
 
   const n=number(v);
@@ -3959,7 +3959,9 @@ function formatAdvance(v){
   }
 
   const pct=Math.round(n*100);
-  const cls=pct>=100?"advance-ok":"advance-bad";
+  const ind=String(indicator||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  const ok=ind.includes("CAPEX")?n>=.9-1e-9:ind.includes("OPEX")?n<=1+1e-9:n>=1-1e-9;
+  const cls=ok?"advance-ok":"advance-bad";
 
   return `<span class="advance-badge ${cls}">${pct.toLocaleString("pt-BR")}%</span>`;
 }
@@ -4166,7 +4168,7 @@ function table(rows,totalLabel,scoreOverride=null,isTables=false,opts=null){
       <td class="point-cell calc-col">${formatPoints(r["Pontos"])}</td>
       <td class="weight-cell calc-col">${formatWeight(r["Peso"])}</td>
       <td class="score-cell calc-col">${formatScore(r["Score"])}</td>
-      <td>${formatAdvance(r["Avanço"])}</td>
+      <td>${formatAdvance(r["Avanço"],r["Indicador"])}</td>
       <td>${formatPreviousMonth(r["Mês Anterior"])}</td>
       <td>${renderPerformanceRow(r)}</td>
       <td class="${extra.eficienciaClass?extra.eficienciaClass(r,idx):""}">${extra.eficienciaHTML?extra.eficienciaHTML(r,idx):renderEfficiency(r)}</td>
