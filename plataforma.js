@@ -347,7 +347,7 @@ function sscSupMapImpact(rows,official){
   if(!Number.isFinite(real)||!Number.isFinite(plan)||plan===0)return null;
   const ratio=real/plan;
   const bad=link.lower?Math.max(0,ratio-link.threshold):Math.max(0,link.threshold-ratio);
-  return {reg:r.regiao,coord:r.coordenacao,indicador:r.indicador,ratio,loss:bad*100,real,plan};
+  return {reg:r.regiao,coord:r.coordenacao,indicador:r.indicador,ratio,loss:bad*100,real,plan,delta:real-plan,deltaPct:(real-plan)/Math.abs(plan)*100};
  }).filter(Boolean).sort((a,b)=>b.loss-a.loss);
  return {link,ranked};
 }
@@ -471,10 +471,10 @@ async function renderSuperintendencia(){
   if(!bad.length)return '';
   const label=mapping.link?mapping.link.label:null;
   const intro=label?'Abertura operacional relacionada a '+label+' — '+bad.length+' desvio(s) desfavorável(is).':'Não há vínculo operacional direto validado para este indicador.';
-  const body='<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Variável de origem</th><th>Planejado</th><th>Realizado</th><th>Desvio desfavorável (%)</th></tr></thead><tbody>'+
-    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td><b>'+escapeHTML(x.indicador)+'</b></td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+two(x.loss)+'%</td></tr>').join('')+'</tbody></table>';
+  const body='<table class="ssc-sup-diagnostic-table"><thead><tr><th>Regional / Coordenação</th><th>Variável de origem</th><th>Planejado</th><th>Realizado</th><th>Desvio % (+/−)</th><th>Diferença (realizado − planejado)</th></tr></thead><tbody>'+
+    bad.map(x=>'<tr><td><b>'+escapeHTML(x.reg)+'</b> / '+escapeHTML(x.coord)+'</td><td><b>'+escapeHTML(x.indicador)+'</b></td><td>'+two(x.plan)+'</td><td>'+two(x.real)+'</td><td class="ssc-sup-negative">'+(x.deltaPct>=0?'+':'')+two(x.deltaPct)+'%</td><td class="ssc-sup-negative">'+(x.delta>=0?'+':'')+two(x.delta)+'</td></tr>').join('')+'</tbody></table>';
   return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="'+(comp==='2026-10'?13:12)+'"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
-   '<div class="ssc-sup-just-open"><h3>Justificativas dos desvios</h3>'+sscSupJustificativas(o,{...mapping,bad},comp)+'</div><small>Desvio (%) é o afastamento operacional desfavorável; não equivale a pontos perdidos na nota oficial.</small></div></td></tr>';
+   '<div class="ssc-sup-just-open"><h3>Justificativas dos desvios</h3>'+sscSupJustificativas(o,{...mapping,bad},comp)+'</div><small>Desvio % = (Realizado − Planejado) / |Planejado|. O sinal não indica, isoladamente, se a meta foi atingida. Não equivale a pontos perdidos na nota oficial.</small></div></td></tr>';
  };
  // Mesmo layout da tabela de "Indicadores do Mês" (função table() da página), + Diagnóstico e Justificativas.
  const supAvanco=({d,mapping})=>{
@@ -529,7 +529,7 @@ async function renderSuperintendencia(){
   const hasMapping=Boolean(item.mapping.link);
   const detail=ranked.length?'<div class="ssc-sup-impact-coords">'+ranked.map((v,i)=>
    '<div class="ssc-sup-impact-coord"><b>'+(i+1)+'. '+escapeHTML(v.reg)+' · '+escapeHTML(v.coord)+'</b>'+
-   '<span>Variável: '+escapeHTML(v.indicador)+'</span><span>Desvio operacional desfavorável: '+two(v.loss)+'%</span></div>').join('')+'</div>':
+   '<span>Variável: '+escapeHTML(v.indicador)+'</span><span>Desvio (realizado − planejado): '+(v.deltaPct>=0?'+':'')+two(v.deltaPct)+'%</span><span>Diferença: '+(v.delta>=0?'+':'')+two(v.delta)+'</span></div>').join('')+'</div>':
    '<p class="ssc-sup-impact-no-data">'+(hasMapping?'Nenhuma coordenação fora da meta identificada nos dados vinculados.':'Não há variável regional diretamente mapeada. É necessário validar a origem antes de atribuir impacto.')+'</p>';
   const indIndex=rows.indexOf(rows.find(x=>x.o.indicador===item.o.indicador));
   return '<details class="ssc-sup-impact-item"><summary><span class="ssc-sup-impact-nm">'+escapeHTML(item.o.indicador)+'</span>'+
@@ -852,7 +852,7 @@ function montarSpanRR(){
 }
 
 // ---------- Speech gerencial por variável: Onepage + Supabase ----------
-const SSC_SPEECH={page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],loaded:'',loading:null,error:''};
+const SSC_SPEECH={page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
 const sscSpKey=()=>SSC_SPEECH.comp+'|'+SSC_SPEECH.versao+'|'+SSC_SPEECH.page+'|'+SSC_SPEECH.reg;
 function sscSpEsc(s){return escapeHTML(String(s??''));}
 function sscSpNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
@@ -862,26 +862,51 @@ function sscSpSource(r){
  const cls=Object.keys(v).find(k=>/DESFAVORAVEL|FAVORAVEL|NA META/.test(sscSpNorm(k)));
  return {plan:match('Plan.','Planejado','Meta','Orçado')||'—',real:match('Real','Realizado')||'—',status:cls?(cls+': '+v[cls]):'Sem classificação',kind:cls?/DESFAVORAVEL/.test(sscSpNorm(cls))?'bad':'good':'neutral'};
 }
-function sscSpFallback(r){
- if(!r)return 'Não há dados mensais nem justificativas validadas para este indicador. A análise deverá ser complementada antes de apresentação.';
+function sscSpHistRows(indicador){
+ // O histórico de Avanço acumulado não é equivalente ao valor parcial do Onepage.
+ const key=sscSpNorm(indicador),group=new Map();
+ SSC_SPEECH.history.filter(r=>sscSpNorm(r.indicador)===key).forEach(r=>{
+  const a=Number(r.dados?.['Avanço']),p=Number(r.dados?.Planejado),real=Number(r.dados?.Realizado);
+  const n=Number.isFinite(a)?a:Number.isFinite(p)&&p!==0&&Number.isFinite(real)?real/p:null;
+  if(n===null||!Number.isFinite(n))return;
+  if(!group.has(r.competencia))group.set(r.competencia,[]);
+  group.get(r.competencia).push(n);
+ });
+ // Não calcular médias entre coordenações diferentes sem ponderação validada.
+ return [...group.entries()].filter(([,v])=>v.length===1).map(([competencia,v])=>({competencia,avanco:v[0]})).sort((a,b)=>a.competencia.localeCompare(b.competencia));
+}
+function sscSpHistText(indicador){
+ const series=sscSpHistRows(indicador);
+ if(!series.length)return 'Não há série histórica acumulada com nome equivalente e uma única origem para este indicador; nenhuma tendência foi inferida.';
+ const lastThree=series.slice(-3),first=lastThree[0],last=lastThree.at(-1);
+ const pct=n=>(n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+ const diff=(last.avanco-first.avanco)*100,avg=lastThree.reduce((v,r)=>v+r.avanco,0)/lastThree.length;
+ const trend=lastThree.length>1?'Variação no avanço entre o primeiro e o último registro do recorte: '+(diff>=0?'+':'')+diff.toLocaleString('pt-BR',{maximumFractionDigits:2})+' pontos percentuais. ':'';
+ return 'Histórico acumulado ('+lastThree.length+' competência(s)): '+lastThree.map(x=>x.competencia.slice(5)+'/'+x.competencia.slice(0,4)+' '+pct(x.avanco)).join('; ')+'. Média do avanço no recorte: '+pct(avg)+'. '+trend+'Estes valores são acumulados e não devem ser comparados diretamente com a parcial do Onepage.';
+}
+function sscSpFallback(r,indicador){
+ const name=indicador||r?.indicador||'indicador',history=sscSpHistText(name);
+ if(!r)return 'Para '+name+', não há resultado desta apuração no Onepage consolidado. '+history+' Não atribuir causas ou encaminhamentos sem dados validados.';
  const v=sscSpSource(r);
- return 'Na apuração '+SSC_SPEECH.versao+' de '+competenciaLabel(SSC_SPEECH.comp)+', '+r.indicador+' apresentou realizado de '+v.real+' frente ao planejado/meta de '+v.plan+
-  '. A fonte classifica o resultado como '+v.status+'. '+(r.justificativa?'A justificativa registrada informa: '+r.justificativa+'.':'Ainda não há justificativa registrada para explicar as causas do resultado.')+
-  ' Impactos e encaminhamentos não informados devem ser validados antes da reunião.';
+ const intro='Em '+competenciaLabel(SSC_SPEECH.comp)+' ('+SSC_SPEECH.versao+'), '+name+': realizado '+v.real+' diante de planejado/meta '+v.plan+'. Classificação da fonte: '+v.status+'. ';
+ if(v.kind==='good')return intro+'Meta atingida conforme a classificação publicada. Valorizar o resultado e a trajetória, sem cobrar justificativa corretiva. '+history;
+ if(v.kind==='bad')return intro+history+' '+(r.justificativa?'Justificativa informada na origem: '+r.justificativa+'.':'Ainda não há justificativa validada para o desvio.')+' Qualquer encaminhamento deverá ser confirmado pela gestão.';
+ return intro+history+' A fonte não permite afirmar que a meta foi atingida ou descumprida. '+(r.justificativa?'Comentário informado na origem: '+r.justificativa+'.':'');
 }
 async function sscSpLoad(){
  const key=sscSpKey();if(SSC_SPEECH.loaded===key)return;
  if(SSC_SPEECH.loading)return SSC_SPEECH.loading;
- const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao;
+ const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,scope=SSC_SPEECH.page==='rr-speech'?SSC_SPEECH.reg:'Superintendência';
  SSC_SPEECH.loading=(async()=>{
-  const [reports,monthly]=await Promise.all([
+  const [reports,monthly,historical]=await Promise.all([
    db.from('ssc_speech').select('competencia,versao,escopo,indicador,discurso,positivo,atencao,encaminhamento,ordem,origem,revisado,editado,atualizado_em')
     .eq('competencia',comp).eq('versao',versao),
-   db.from('ssc_mensal_consolidado').select('competencia,versao,indicador,ordem,valores,justificativa').eq('competencia',comp).eq('versao',versao).order('ordem')
+   db.from('ssc_mensal_consolidado').select('competencia,versao,indicador,ordem,valores,justificativa').eq('competencia',comp).eq('versao',versao).order('ordem'),
+   db.from('indicadores_mensais').select('competencia,regiao,coordenacao,indicador,dados').eq('regiao',scope).lt('competencia',comp).order('competencia',{ascending:false}).limit(900)
   ]);
-  if(reports.error)throw reports.error;if(monthly.error)throw monthly.error;
+  if(reports.error)throw reports.error;if(monthly.error)throw monthly.error;if(historical.error)throw historical.error;
   if(key!==sscSpKey())return;
-  SSC_SPEECH.reports=reports.data||[];SSC_SPEECH.rows=monthly.data||[];SSC_SPEECH.loaded=key;SSC_SPEECH.error='';
+  SSC_SPEECH.reports=reports.data||[];SSC_SPEECH.rows=monthly.data||[];SSC_SPEECH.history=historical.data||[];SSC_SPEECH.loaded=key;SSC_SPEECH.error='';
  })();
  try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null;}
 }
@@ -905,7 +930,8 @@ function sscSpItems(scope){
   const report=SSC_SPEECH.reports.find(v=>v.escopo===scope&&sscSpNorm(v.indicador)===sscSpNorm(x.name));
   // O consolidado mensal é da Superintendência: não atribuir os valores às regionais.
   const source=scope==='Superintendência'?(x.row||SSC_SPEECH.rows.find(v=>sscSpNorm(v.indicador)===sscSpNorm(x.name))):null;
-  return {...x,report,source,discurso:report?.discurso||(scope==='Superintendência'?sscSpFallback(source):'Não há discurso regional revisado para este indicador. Consulte as fontes da regional e valide os resultados antes da reunião.')};
+  const manuallyEdited=Boolean(report?.editado||report?.revisado);
+  return {...x,report,source,discurso:manuallyEdited&&report?.discurso?report.discurso:sscSpFallback(source,x.name)};
  });
 }
 function sscSpDocument(items,scope){
@@ -916,7 +942,7 @@ function sscSpDocument(items,scope){
  items.map((x,i)=>'<section class="ssc-sp-document-item"><small>INDICADOR '+(i+1)+' · '+(x.report?.revisado?'APROVADO':'RASCUNHO NÃO REVISADO')+'</small>'+
  '<h2>'+sscSpEsc(x.name)+'</h2><p>'+sscSpEsc(x.discurso).replaceAll('\n','<br>')+'</p>'+
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
- '<section><h2>Encerramento</h2><p>Os pontos ainda sem justificativa e os encaminhamentos pendentes devem ser validados pelos respectivos responsáveis. A consolidação preserva os valores e comentários publicados na fonte.</p></section></article>';
+ '<section><h2>Encerramento</h2><p>Resultados acima da meta não exigem justificativa corretiva. O histórico acumulado é apenas uma referência de trajetória e só é apresentado quando há correspondência segura. Encaminhamentos são ações gerenciais opcionais.</p></section></article>';
 }
 async function renderSpeech(pagina='sup-speech'){
  const rr=pagina==='rr-speech',page=rr?'rr-speech':'sup-speech';
@@ -941,7 +967,7 @@ async function renderSpeech(pagina='sup-speech'){
   if(active)return '<article class="ssc-sp-work-card" data-sp-name="'+sscSpEsc(x.name)+'"><h3>'+sscSpEsc(x.name)+'</h3>'+
    '<p class="ssc-sp-work-note">Revisão individual · '+sscSpEsc(SSC_SPEECH.comp)+' · '+sscSpEsc(SSC_SPEECH.versao)+'</p>'+
    '<label>Discurso gerencial<textarea data-sp-text="discurso" rows="8" maxlength="12000">'+sscSpEsc(x.discurso)+'</textarea></label>'+
-   '<label>Encaminhamento<textarea data-sp-text="encaminhamento" rows="3" maxlength="5000">'+sscSpEsc(report?.encaminhamento||'')+'</textarea></label>'+
+   '<label>Encaminhamento (ação gerencial opcional)<textarea data-sp-text="encaminhamento" rows="3" maxlength="5000">'+sscSpEsc(report?.encaminhamento||'')+'</textarea></label>'+
    '<div class="ssc-sp-work-actions"><button type="button" data-sp-cancel>Cancelar</button><button type="button" data-sp-save="rascunho">Salvar rascunho</button><button type="button" data-sp-save="aprovado" class="primary">Aprovar discurso</button></div></article>';
   return '<article class="ssc-sp-work-card"><div class="ssc-sp-work-head"><h3>'+sscSpEsc(x.name)+'</h3><span class="'+(report?.revisado?'approved':'pending')+'">'+(report?.revisado?'Aprovado':'Revisão pendente')+'</span></div>'+
    (src?'<div class="ssc-sp-work-metrics"><span>Planejado <b>'+sscSpEsc(src.plan)+'</b></span><span>Realizado <b>'+sscSpEsc(src.real)+'</b></span><span>'+sscSpEsc(src.status)+'</span></div>':'')+
