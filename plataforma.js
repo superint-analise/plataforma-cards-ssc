@@ -1118,7 +1118,10 @@ function renderComite(){
  const root=$('sscComiteRoot');if(!root)return;
  const d=window.__SSC_COMITE_DATA?.();
  if(!d){root.innerHTML='<div class="ssc-op-empty">Carregando…</div>';return}
- const regs=d.regionais;
+ // As notas existentes em __SSC_COMITE_DATA são acumuladas. Não mostrá-las como nota do mês.
+ // Somente notas calculadas a partir de apuração independente (competência + parcial/total)
+ // podem preencher este placar. Até existir essa base regional, a nota fica indisponível.
+ const regs=d.regionais.map(r=>({...r,nota:null}));
  if(!regs.length){root.innerHTML='<div class="ssc-op-empty">Sem regionais disponíveis.</div>';return}
  if(!regs.some(r=>r.regiao===SSC_COMITE.sel))SSC_COMITE.sel=regs[0].regiao;
  const sel=regs.find(r=>r.regiao===SSC_COMITE.sel),idx=regs.indexOf(sel);
@@ -1130,7 +1133,8 @@ function renderComite(){
  const notasRegionais=regs.map(r=>r.nota).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).map(Number);
  const supNota=notasRegionais.length===regs.length&&notasRegionais.length===5?notasRegionais.reduce((total,nota)=>total+nota,0)/notasRegionais.length:null;
  const supGap=supNota===null?null:Math.max(0,15-supNota);
- const supIndicadores=superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD');
+ // Os indicadores dos Cards são acumulados e não pertencem ao cálculo mensal do Comitê.
+ const supIndicadores=[];
  const supScores=supIndicadores.map(x=>{
   const d=x.dados||{},p=Number(d['Ponto Desemp. Acumulado']),v=Number(d.Realizado);
   const grade=d['Ponto Desemp. Acumulado']!==null&&d['Ponto Desemp. Acumulado']!==undefined&&d['Ponto Desemp. Acumulado']!==''&&Number.isFinite(p)?p:null;
@@ -1166,8 +1170,8 @@ function renderComite(){
   '<div class="ssc-cm-sub">'+fora+' fora da meta · '+quedas+' quedas mensais · '+tot+' situações para análise · '+just+' justificadas · '+(tot-just)+' pendentes · '+escapeHTML(sem)+'</div></div>'+
   '<div class="ssc-cm-agenda"><div class="ssc-cm-sub">Pauta · <b style="color:#fff">'+(idx+1)+' de '+regs.length+'</b> · '+escapeHTML(sel.regiao)+'</div><div class="ssc-cm-agenda-row" style="grid-template-columns:repeat('+regs.length+',minmax(0,1fr))">'+agenda+'</div></div>'+
   '<div class="ssc-cm-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present aria-label="Modo apresentação">⛶</button></div></div>'+
-  '<div class="ssc-cm-card ssc-cm-flow-card"><div class="ssc-cm-card-h"><strong>Contribuições regionais · Meta 15</strong><span>Fluxo dos resultados mensais. Perdas em pontos por regional ainda sem cálculo oficial.</span></div>'+
-  '<div class="ssc-cm-flow-top"><div class="ssc-cm-flow-super"><span>SUPERINTENDÊNCIA · MÉDIA DAS 5 REGIONAIS</span><b>'+nota(supNota)+'</b><small>Meta: 15,00 · '+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' pontos':'meta atingida')+'</small></div></div>'+
+  '<div class="ssc-cm-card ssc-cm-flow-card"><div class="ssc-cm-card-h"><strong>Contribuições regionais · Meta 15</strong><span>Notas mensais independentes do acumulado: aguardando dados parciais ou totais por coordenação para aplicar as faixas.</span></div>'+
+  '<div class="ssc-cm-flow-top"><div class="ssc-cm-flow-super"><span>SUPERINTENDÊNCIA · MÉDIA MENSAL DAS 5 REGIONAIS</span><b>'+nota(supNota)+'</b><small>Meta: 15,00 · '+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' pontos':'meta atingida')+'</small></div></div>'+
   '<div class="ssc-cm-connectors"><svg viewBox="0 0 1000 148" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="sscCmArrowMonth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#50EBE1"/></marker></defs>'+
   regs.map((r,i)=>'<path d="M'+(100+200*i)+' 145 C'+(100+200*i)+' 72 500 105 500 2" fill="none" stroke="'+(r.regiao===SSC_COMITE.sel?'#F5AA41':'#50EBE1')+'" stroke-width="'+(r.regiao===SSC_COMITE.sel?4:2)+'" stroke-opacity=".75" marker-end="url(#sscCmArrowMonth)"/>').join('')+'</svg></div>'+
   '<div class="ssc-cm-flow-seats">'+seats+'</div>'+
