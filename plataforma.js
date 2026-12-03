@@ -131,7 +131,7 @@ function navegar(view){
   window.__SSC_RR_SIDEBAR_SYNC?.(view);
   if(view==='superintendencia')renderSuperintendencia();
   if(view==='comite')renderComite();
-  if(view==='sup-speech')renderSpeech();
+  if(view==='sup-speech'||view==='rr-speech')renderSpeech(view);
   if(view==='sup-onepage')renderOnepageSup();
   if(view==='tables'&&window.__SSC_MONTHLY?.state?.rows){window.__SSC_MONTHLY.render('#sscMensalConsolidacao').catch(console.error);}
   if(view==='sup-span')renderSpanSup();
@@ -583,7 +583,10 @@ async function renderSuperintendencia(){
 function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
- const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control']];
+ if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
+ if(!$('view-rr-pleitos'))addSection('rr-pleitos','Pleitos Contratuais',sscConstrucoesHTML('RR','Pleitos Contratuais'));
+ if(!$('view-rr-orcamento'))addSection('rr-orcamento','Orçamento',sscConstrucoesHTML('RR','Orçamento'));
+ const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos','Pleitos Contratuais'],['rr-orcamento','Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -805,14 +808,21 @@ function renderSpanRR(){
  const title=$('sscSpanRrTitulo');if(title)title.textContent='Span of Control — Regional '+reg;
  sscRelLoad('sscSpanRr','span_regional','Span of Control da Regional '+reg,reg);
 }
+function sscConstrucoesHTML(area,assunto){
+ return '<div class="ssc-sup-page"><div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+escapeHTML(area.toUpperCase())+'</div>'+
+ '<h2>'+escapeHTML(assunto)+'</h2><p>Espaço reservado para os indicadores e acompanhamento do módulo.</p></div></div>'+
+ '<section class="card ssc-build-placeholder"><span aria-hidden="true">⚙</span><h3>Em construção</h3><p>'+escapeHTML(assunto)+' — '+escapeHTML(area)+'. Ainda não há dados publicados para este módulo.</p></section></div>';
+}
 function montarPaginasNovasSuperintendencia(){
  if(!acessoCompleto()||$('view-sup-onepage'))return;
  addSection('sup-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOp',{eyebrow:'SUPERINTENDÊNCIA · ONEPAGE',titulo:'Informe Executivo',
   texto:'Onepage gerado pelo script, com os valores e as justificativas mais recentes.'})+'</div>');
  addSection('sup-speech','Speech','<div class="ssc-sup-page" id="sscSpeechRoot"></div>');
+ addSection('sup-pleitos','Pleitos Contratuais',sscConstrucoesHTML('Superintendência','Pleitos Contratuais'));
+ addSection('sup-orcamento','Orçamento',sscConstrucoesHTML('Superintendência','Orçamento'));
  addSection('sup-span','Span of Control','<div class="ssc-sup-page">'+sscRelHTML('sscSpanSup',{eyebrow:'SUPERINTENDÊNCIA · SPAN OF CONTROL',titulo:'Estrutura da Superintendência',
   texto:'Todas as regionais: estrutura, span por regional e por coordenação.'})+'</div>');
- for(const [v,l] of [['sup-onepage','Onepage'],['sup-speech','Speech'],['sup-span','Span of Control']])sscMoverParaGrupo(v,l,'sscSupSidebarChildren','ssc-sup-child');
+ for(const [v,l] of [['sup-onepage','Onepage'],['sup-speech','Speech'],['sup-span','Span of Control'],['sup-pleitos','Pleitos Contratuais'],['sup-orcamento','Orçamento']])sscMoverParaGrupo(v,l,'sscSupSidebarChildren','ssc-sup-child');
  sscRelPdf('sscOp');sscRelPdf('sscSpanSup');
 }
 function montarSpanRR(){
@@ -827,7 +837,7 @@ function montarSpanRR(){
 }
 
 // ---------- Speech (persistido no Supabase por competência) ----------
-const SSC_SPEECH={escopo:'Superintendência',itens:[],edit:null,loaded:null,loading:null,erro:''};
+const SSC_SPEECH={escopo:'Superintendência',pagina:'sup-speech',itens:[],edit:null,loaded:null,loading:null,erro:''};
 function sscSpeechIndicadores(escopo){
  if(escopo==='Superintendência')return [...new Set(superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD').map(x=>x.indicador))];
  const api=window.__SSC_JUST_API,rows=api?.rows?.()||[];
@@ -844,13 +854,20 @@ async function sscSpeechCarregar(){
  })();
  try{await SSC_SPEECH.loading}finally{SSC_SPEECH.loading=null}
 }
-async function renderSpeech(){
- const root=$('sscSpeechRoot');if(!root)return;
+async function renderSpeech(pagina=SSC_SPEECH.pagina){
+ const rr=pagina==='rr-speech';
+ SSC_SPEECH.pagina=rr?'rr-speech':'sup-speech';
+ const root=$(rr?'sscRrSpeechRoot':'sscSpeechRoot');if(!root)return;
+ if(!rr)SSC_SPEECH.escopo='Superintendência';
+ else {
+  const regioes=acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean);
+  if(!regioes.includes(SSC_SPEECH.escopo))SSC_SPEECH.escopo=regioes[0]||'';
+ }
  if(SSC_SPEECH.loaded!==competencia){
   root.innerHTML='<div class="ssc-op-empty">Carregando Speech do Supabase…</div>';
   try{await sscSpeechCarregar()}catch(error){SSC_SPEECH.erro=error.message;root.innerHTML='<div class="ssc-op-empty">Falha ao carregar Speech: '+escapeHTML(error.message)+'</div>';return;}
  }
- const escopos=['Superintendência',...SSC_REGIONAIS];
+ const escopos=rr?(acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean)):['Superintendência'];
  const inds=sscSpeechIndicadores(SSC_SPEECH.escopo);
  const item=ind=>SSC_SPEECH.itens.find(x=>x.escopo===SSC_SPEECH.escopo&&x.indicador===ind);
  const cards=inds.map(ind=>{
@@ -864,10 +881,10 @@ async function renderSpeech(){
      :'<div class="ssc-cm-empty">Resumo ainda não registrado para este indicador.</div>')+
    '<div class="ssc-sp-foot"><span>'+(it?(it.editado?'Revisado manualmente · ':'')+'Salvo no Supabase':'Aguardando edição')+'</span><button type="button" class="adm-btn" data-sp-edit="'+escapeHTML(ind)+'">'+(it?'Editar':'Escrever')+'</button></div></div>';
  }).join('');
- root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">SUPERINTENDÊNCIA · SPEECH</div><h2>Speech do mês — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+
+ root.innerHTML='<div class="ssc-op-head"><div><div class="ssc-cm-eyebrow">'+(rr?'RR · SPEECH REGIONAL':'SUPERINTENDÊNCIA · SPEECH')+'</div><h2>Speech do mês — '+escapeHTML(competenciaLabel(competencia))+'</h2>'+
   '<p>Pontos positivos e de atenção por indicador. Edições preservadas no Supabase por competência e escopo.</p></div>'+
   '<div class="ssc-op-actions"><button type="button" class="ssc-op-btn primary" data-sp-print>Exportar Speech (PDF)</button></div></div>'+
-  '<div class="ssc-sp-tabs">'+escopos.map(e=>'<button type="button" class="'+(e===SSC_SPEECH.escopo?'on':'')+'" data-sp-tab="'+escapeHTML(e)+'">'+escapeHTML(e)+'</button>').join('')+'</div>'+
+  (rr?'<div class="ssc-sp-tabs">'+escopos.map(e=>'<button type="button" class="'+(e===SSC_SPEECH.escopo?'on':'')+'" data-sp-tab="'+escapeHTML(e)+'">'+escapeHTML(e)+'</button>').join('')+'</div>':'')+
   '<div class="ssc-sp-print-heading">Speech · '+escapeHTML(SSC_SPEECH.escopo)+' · '+escapeHTML(competenciaLabel(competencia))+'</div>'+
   '<p class="ssc-sp-status" role="status">'+escapeHTML(SSC_SPEECH.erro||'')+'</p>'+
   (inds.length?'<div class="ssc-sp-grid">'+cards+'</div>':'<div class="ssc-op-empty">Sem indicadores disponíveis para '+escapeHTML(SSC_SPEECH.escopo)+' nesta competência.</div>');
@@ -875,10 +892,10 @@ async function renderSpeech(){
  root.dataset.bound='1';
  root.addEventListener('click',async e=>{
   const t=e.target.closest('[data-sp-tab]');
-  if(t){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech();return;}
+  if(t&&rr&&escopos.includes(t.dataset.spTab)){SSC_SPEECH.escopo=t.dataset.spTab;SSC_SPEECH.edit=null;renderSpeech('rr-speech');return;}
   const ed=e.target.closest('[data-sp-edit]');
-  if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech();return;}
-  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech();return;}
+  if(ed){SSC_SPEECH.edit=SSC_SPEECH.escopo+'¦'+ed.dataset.spEdit;renderSpeech(pagina);return;}
+  if(e.target.closest('[data-sp-cancel]')){SSC_SPEECH.edit=null;renderSpeech(pagina);return;}
   if(e.target.closest('[data-sp-print]')){
    if(SSC_SPEECH.edit){alert('Salve ou cancele a edição antes de gerar o PDF.');return;}
    document.body.classList.add('ssc-speech-print');
@@ -896,7 +913,7 @@ async function renderSpeech(){
   const {error}=await db.from('ssc_speech').upsert(novo,{onConflict:'competencia,escopo,indicador'});
   if(error){sv.disabled=false;sv.textContent='Tentar novamente';SSC_SPEECH.erro='Não foi possível salvar: '+error.message;root.querySelector('.ssc-sp-status').textContent=SSC_SPEECH.erro;return;}
   SSC_SPEECH.itens=SSC_SPEECH.itens.filter(x=>!(x.escopo===novo.escopo&&x.indicador===ind)).concat(novo);
-  SSC_SPEECH.edit=null;SSC_SPEECH.erro='';renderSpeech();
+  SSC_SPEECH.edit=null;SSC_SPEECH.erro='';renderSpeech(pagina);
  });
 }
 
