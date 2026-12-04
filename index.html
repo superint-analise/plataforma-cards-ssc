@@ -7746,12 +7746,12 @@ window.__SSC_COMITE_DATA=()=>{
   const plan=sscPick(r,"Planejado","mensal"),real=sscPick(r,"Realizado","mensal");
   const a=irl?real:sscAdv(r,"mensal"),b=irl?sscPick(p,"Realizado","mensal"):sscAdv(p,"mensal");
   const o=v42IndOpts(ind,coord),limit=irl?.25:o.ref,lower=irl||o.lowerBetter;
-  const good=a===null?null:lower?a<=limit+1e-9:a>=limit-1e-9;
+  const good=r.__status==="good"?true:r.__status==="bad"?false:a===null?null:lower?a<=limit+1e-9:a>=limit-1e-9;
   const drop=a!==null&&b!==null&&(lower?a>b+1e-9:a<b-1e-9);
   const risk=good===true&&drop&&(lower?a>=limit*.95-1e-9:a<=limit*1.05+1e-9);
   const comments=[...(window.__SSC_COMITE_MONTH?.just||[]),...SSC_JUST].filter(j=>j.visao==="mensal"&&!j.apagado&&[comp,sscPeriodo(comp)].includes(j.periodo)&&execNorm(j.regiao)===execNorm(reg)&&execNorm(j.coordenacao)===execNorm(coord)&&execNorm(j.indicador)===execNorm(ind)).sort((a,b)=>String(a.atualizado_em||a.semana_inicio).localeCompare(String(b.atualizado_em||b.semana_inicio)));
   const j=comments.at(-1);
-  return {coordenacao:coord,meta:formatDataValue(plan,ind),realizado:formatDataValue(real,ind),avanco:irl?formatDataValue(a,ind):sscPctTxt(a),avancoNum:a,avancoAnt:b,anterior:irl?formatDataValue(b,ind):sscPctTxt(b),fora:good===false,queda:drop,risco:risk,flag:good===false||risk,justificativa:j?.justificativa||""};
+  return {coordenacao:coord,meta:r.__metaDisplay||formatDataValue(plan,ind),realizado:r.__realDisplay||formatDataValue(real,ind),avanco:irl?formatDataValue(a,ind):sscPctTxt(a),avancoNum:a,avancoAnt:b,anterior:irl?formatDataValue(b,ind):sscPctTxt(b),fora:good===false,queda:drop,risco:risk,flag:good===false||risk,justificativa:j?.justificativa||"",justGeral:r.__justGeral||""};
  };
  const groups=new Map();
  for(const r of rows){const k=r["Região"]+"|"+execNorm(r["Indicador"]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
@@ -7760,7 +7760,7 @@ window.__SSC_COMITE_DATA=()=>{
   const gr=list.find(r=>r["Coordenação"]==="Gerência"),ger=gr?info(gr):null,coords=list.filter(r=>r["Coordenação"]!=="Gerência").map(info).filter(c=>c.flag);
   if(!ger?.flag&&!coords.length)continue;
   const head=ger||coords[0],fora=Boolean(ger?.fora||coords.some(c=>c.fora)),pend=[...(ger?.flag?[ger]:[]),...coords].filter(x=>!String(x.justificativa||"").trim()).length;
-  const item={regiao:box.regiao,indicador:list[0]["Indicador"],bloco:execBlockName(gr||list[0]),nivel:ger?"Gerência":"Coordenação",meta:head.meta,realizado:head.realizado,avanco:head.avanco,avancoNum:head.avancoNum,avancoAnt:head.avancoAnt,anterior:head.anterior,fora,queda:head.queda,gerenciaNaMeta:Boolean(ger&&!ger.fora&&coords.some(c=>c.fora)),gerFora:ger?.fora??fora,justificativa:ger?.justificativa||"",coords,pendentes:pend,justificado:pend===0};
+  const item={regiao:box.regiao,indicador:list[0]["Indicador"],bloco:execBlockName(gr||list[0]),nivel:ger?"Gerência":"Coordenação",meta:head.meta,realizado:head.realizado,avanco:head.avanco,avancoNum:head.avancoNum,avancoAnt:head.avancoAnt,anterior:head.anterior,fora,queda:head.queda,gerenciaNaMeta:Boolean(ger&&!ger.fora&&coords.some(c=>c.fora)),gerFora:ger?.fora??fora,justificativa:ger?.justificativa||"",justGeral:head.justGeral||"",coords,pendentes:pend,justificado:pend===0};
   (fora?box.desvios:box.atencao).push(item);
  }
  return {competencia:comp,referencia:"mensal",semDados:!rows.length,semAnterior:!prev.length,regionais:out.filter(x=>rows.some(r=>r["Região"]===x.regiao)||DATA.some(r=>r["Região"]===x.regiao))};
@@ -7876,6 +7876,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261204-comite-v2"></script>
+<script type="module" src="./plataforma.js?v=20261204-comite-v3"></script>
 </body>
 </html>
