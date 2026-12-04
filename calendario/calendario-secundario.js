@@ -8,7 +8,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
  const taskTable='ssc_calendario_secundario_tarefas';
  const peopleTable='ssc_calendario_secundario_pessoas';
  let accessRows=[];
- if(!creator){
+ if(!creator&&window.__SSC_DEMO_ACCESS!==true){
   const {data,error}=await db.from(accessTable).select('usuario_id').eq('usuario_id',uid).maybeSingle();
   if(error){console.error('Falha ao verificar acesso ao calendário secundário:',error);return;}
   if(!data)return;
@@ -27,7 +27,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
  item.type='button';item.className='nav-item cal-sidebar-child ssc-sec-menu';
  item.dataset.view='calendario-secundario';
  item.innerHTML='<span class="cal-child-dot" aria-hidden="true"></span><span class="ssc-nav-label">Secundário</span>';
- item.title='Tarefas secundárias · acesso restrito';
+ item.title=window.__SSC_DEMO_ACCESS===true?'Tarefas secundárias · acesso temporário':'Tarefas secundárias · acesso restrito';
  const calendarSubmenu=document.getElementById('calSidebarChildren');
  if(!calendarSubmenu){console.error('Submenu Calendário não encontrado');return;}
  calendarSubmenu.appendChild(item);
@@ -94,7 +94,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
  }
  function render(){
   const complete=state.tasks.filter(x=>x.concluida).length;
-  page.innerHTML='<div class="ssc-sec-hero"><div><span>SSC · ACESSO RESTRITO</span><h1>Calendário secundário</h1><p>Tarefas complementares, separadas da agenda principal e visíveis apenas às pessoas autorizadas.</p></div><div class="ssc-sec-nav"><button type="button" data-sec-action="prev" aria-label="Mês anterior">‹</button><strong>'+esc(monthLabel(state.month))+'</strong><button type="button" data-sec-action="next" aria-label="Próximo mês">›</button></div></div>'+
+  page.innerHTML='<div class="ssc-sec-hero"><div><span>SSC · CALENDÁRIO SECUNDÁRIO</span><h1>Calendário secundário</h1><p>Tarefas complementares, separadas da agenda principal e visíveis às pessoas autorizadas.</p></div><div class="ssc-sec-nav"><button type="button" data-sec-action="prev" aria-label="Mês anterior">‹</button><strong>'+esc(monthLabel(state.month))+'</strong><button type="button" data-sec-action="next" aria-label="Próximo mês">›</button></div></div>'+
    '<div class="ssc-sec-stats"><span><b>'+state.tasks.length+'</b> tarefas no mês</span><span><b>'+complete+'</b> concluídas</span><span><b>'+(state.tasks.length-complete)+'</b> pendentes</span></div>'+
    '<p id="sscSecMessage" class="ssc-sec-message" role="status"></p><div class="ssc-sec-layout"><div>'+calendarView()+dayView()+'</div>'+(creator?'<aside>'+personView()+userView()+'</aside>':'')+'</div>'+editor();
   if(state.error)setMessage(state.error,true);
