@@ -30,7 +30,7 @@ async function loadProfile(){
   const {data:{user},error}=await db.auth.getUser();
   if(error || !user)throw error||Error('Sem sessão');
   const {data,error:pe}=await db.from('perfis').select('*').eq('usuario_id',user.id).single();
-  if(pe)throw pe;
+  if(pe)throw Error('Cadastro ainda não habilitado. Confirme o e-mail ou procure o suporte.');
   if(!data?.aprovado)throw Error('Acesso ainda não habilitado. Confirme seu e-mail de cadastro ou procure o suporte da plataforma.');
   perfil=data;
   const demo=await db.rpc('ssc_modo_demonstracao');
@@ -1320,7 +1320,7 @@ const ADM_ROLE_TXT={criador:'Criador',superint:'Superintendência',gerente:'Gere
 function montarAdministracao(comps){
  const tl=[...comps].sort().slice(-12);
  addSection('administracao','Administração',
-  '<div class="adm-hero"><div><div class="adm-eyebrow">ADMINISTRAÇÃO · CRIADOR</div><h1>Acessos e publicação</h1><p>Aprovação de cadastros, perfis, liberação do ranking e limpeza do histórico semanal.</p></div><div class="adm-kpis" id="admKpis"></div></div>'+
+  '<div class="adm-hero"><div><div class="adm-eyebrow">ADMINISTRAÇÃO · CRIADOR</div><h1>Acessos e publicação</h1><p>Cadastro automático após confirmação de e-mail, gestão de perfis, ranking e histórico semanal.</p></div><div class="adm-kpis" id="admKpis"></div></div>'+
   '<div class="adm-layout"><div class="adm-main">'+
    '<div class="adm-card pend" id="admPendCard"><h2>Solicitações pendentes</h2><p>Confira os dados do cadastro. <b>Ajustar</b> abre a função, a regional e a coordenação antes de aprovar.</p><div class="adm-pend-grid" id="admPend"></div></div>'+
    '<div class="adm-card"><div class="adm-tools"><h2 style="margin:0">Usuários</h2><label class="adm-search"><span aria-hidden="true">⌕</span><input id="admBusca" type="search" placeholder="Buscar por nome, e-mail ou regional" aria-label="Buscar usuários"></label>'+
@@ -1348,7 +1348,7 @@ function admEditor(u){
  return '<div class="adm-edit" data-uid="'+escapeHTML(u.usuario_id)+'"><label>Função<select class="adm-f-role">'+selectOpts(['pendente','criador','superint','gerente','coordenador'],role)+'</select></label>'+
   '<label class="adm-f-reg-wrap">Regional<select class="adm-f-reg">'+selectOpts(REGIONAIS,reg)+'</select></label>'+
   '<label class="adm-f-coord-wrap">Coordenação<select class="adm-f-coord" data-coord="'+escapeHTML(coord||'')+'"></select></label>'+
-  '<button type="button" class="adm-btn ok" data-adm-save>Salvar / aprovar</button>'+
+  '<button type="button" class="adm-btn ok" data-adm-save>Salvar permissões</button>'+
   (u.usuario_id===perfil.usuario_id?'':'<button type="button" class="adm-btn no" data-adm-del>Excluir conta</button>')+'<span class="adm-status"></span></div>';
 }
 function admConfigEditor(box){
@@ -1369,12 +1369,10 @@ async function admSalvar(u,t,reg,co,status){
 function admRenderUsuarios(){
  const users=ADM.users,pend=users.filter(u=>!u.aprovado),ok=users.filter(u=>u.aprovado);
  const cnt=r=>ok.filter(u=>u.perfil===r).length;
- $('admKpis').innerHTML=[['USUÁRIOS',ok.length],['PENDENTES',pend.length,pend.length?'warn':''],['GERENTES',cnt('gerente')],['COORDENADORES',cnt('coordenador')]]
+ $('admKpis').innerHTML=[['USUÁRIOS',ok.length],['CADASTROS NÃO ATIVOS',pend.length,pend.length?'warn':''],['GERENTES',cnt('gerente')],['COORDENADORES',cnt('coordenador')]]
   .map(k=>'<div class="adm-kpi '+(k[2]||'')+'"><small>'+k[0]+'</small><b>'+k[1]+'</b></div>').join('');
- $('admPendCard').hidden=!pend.length;
- $('admPend').innerHTML=pend.map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person"><span class="adm-av">'+escapeHTML(sscIniciais(u.nome||u.email))+'</span><div><b>'+escapeHTML(u.nome||u.email)+'</b><small>'+escapeHTML(u.email)+'</small></div></div>'+
-  '<div class="adm-req">Pediu: <b>'+escapeHTML(ADM_ROLE_TXT[u.solicitacao_perfil]||u.solicitacao_perfil||'perfil não informado')+'</b>'+(u.solicitacao_regiao?' · '+escapeHTML(u.solicitacao_regiao):'')+(u.solicitacao_coordenacao?' · '+escapeHTML(sscShort(u.solicitacao_coordenacao)):'')+'</div>'+
-  (ADM.aberto===u.usuario_id?admEditor(u):'<div class="adm-btns"><button type="button" class="adm-btn ok" data-adm-ok>Aprovar</button><button type="button" class="adm-btn" data-adm-adj>Ajustar</button><button type="button" class="adm-btn no" data-adm-del>Recusar</button></div><span class="adm-status"></span>')+'</div>').join('');
+ $('admPendCard').hidden=true;
+ $('admPend').innerHTML='';
  const roles=['todos','criador','superint','gerente','coordenador'];
  $('admChips').innerHTML=roles.map(r=>'<button type="button" class="adm-chip'+(ADM.filtro===r?' on':'')+'" data-f="'+r+'">'+(r==='todos'?'Todos ('+ok.length+')':escapeHTML(ADM_ROLE_TXT[r])+' ('+cnt(r)+')')+'</button>').join('');
  const q=supNormalize(ADM.busca);
@@ -1397,7 +1395,6 @@ async function listarUsuarios(){
   const u=ADM.users.find(x=>x.usuario_id===host.dataset.uid);if(!u)return;
   const status=(e.target.closest('.adm-edit')||host).querySelector('.adm-status')||{textContent:''};
   if(e.target.closest('[data-adm-adj]')){ADM.aberto=ADM.aberto===u.usuario_id?null:u.usuario_id;admRenderUsuarios();return}
-  if(e.target.closest('[data-adm-ok]')){await admSalvar(u,u.solicitacao_perfil||'pendente',u.solicitacao_regiao,u.solicitacao_coordenacao,status);return}
   if(e.target.closest('[data-adm-save]')){const ed=e.target.closest('.adm-edit');await admSalvar(u,ed.querySelector('.adm-f-role').value,ed.querySelector('.adm-f-reg').value,ed.querySelector('.adm-f-coord').value,status);return}
   if(e.target.closest('[data-adm-del]')){
    if(u.usuario_id===perfil.usuario_id)return;
