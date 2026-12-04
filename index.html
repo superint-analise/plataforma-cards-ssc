@@ -7730,35 +7730,40 @@ function sscOpenAnalitico(region){
 // Gerência e coordenações NÃO são contadas separadamente. As coordenações fora da meta
 // (ou em queda) aparecem dentro do desvio, com as suas justificativas.
 window.__SSC_COMITE_DATA=()=>{
- const out=REGION_ORDER.map(reg=>({regiao:reg,nota:v41ManagerScoreAt(reg,CURRENT_PERIOD),notaAnt:v41ManagerScoreAt(reg,PREVIOUS_PERIOD),desvios:[]}));
- const rows=DATA.filter(r=>r["Região"]!=="Superintendência"&&String(r["Indicador"]||"").trim());
+ const comp=window.__SSC_COMITE_MONTH?.comp||SSC_CURRENT_COMP;
+ const [y,m]=comp.split("-").map(Number),previousComp=m===1?(y-1)+"-12":y+"-"+String(m-1).padStart(2,"0");
+ const key=r=>[r["Região"],r["Coordenação"],r["Indicador"]].map(execNorm).join("|");
+ const monthly=month=>{
+  const map=new Map(),add=r=>{if(r&&r["Região"]!=="Superintendência"&&r["Coordenação"]&&r["Indicador"]&&(sscPick(r,"Realizado","mensal")!==null||sscPick(r,"Avanço","mensal")!==null))map.set(key(r),r)};
+  for(const w of [...SSC_WEEK_META.values()].filter(w=>w.comp===month).sort((a,b)=>a.start.localeCompare(b.start)))w.rows.forEach(add);
+  for(const r of window.__SSC_COMITE_MONTH?.monthlyFields||[])if(r.competencia===month)add(r.dados);
+  return [...map.values()];
+ };
+ const rows=monthly(comp),prev=monthly(previousComp),pm=new Map(prev.map(r=>[key(r),r]));
+ const out=REGION_ORDER.map(reg=>({regiao:reg,nota:null,notaAnt:null,desvios:[],atencao:[]}));
  const info=r=>{
-  const reg=r["Região"],coord=r["Coordenação"],ind=r["Indicador"];
-  const prev=sscMonthlyPrevRow(r),good=sscGood(r,"acumulado"),drop=sscDrop(r,prev,"acumulado");
-  const j=sscJustGet("mensal",sscCompStart(),reg,coord,ind)||sscJustGet("acumulado",sscCompStart(),reg,coord,ind);
-  return {coordenacao:coord,meta:formatDataValue(r["Planejado"],ind),realizado:formatDataValue(r["Realizado"],ind),
-   avanco:execIsIRL(ind)?execIRLClass(number(r["Realizado"])):sscPctTxt(sscAdv(r,"acumulado")),
-   avancoNum:sscAdv(r,"acumulado"),avancoAnt:sscAdv(prev,"acumulado"),fora:good===false,queda:drop,
-   flag:good===false||drop,justificativa:j?.justificativa||""};
+  const reg=r["Região"],coord=r["Coordenação"],ind=r["Indicador"],p=pm.get(key(r)),irl=execIsIRL(ind);
+  const plan=sscPick(r,"Planejado","mensal"),real=sscPick(r,"Realizado","mensal");
+  const a=irl?real:sscAdv(r,"mensal"),b=irl?sscPick(p,"Realizado","mensal"):sscAdv(p,"mensal");
+  const o=v42IndOpts(ind,coord),limit=irl?.25:o.ref,lower=irl||o.lowerBetter;
+  const good=a===null?null:lower?a<=limit+1e-9:a>=limit-1e-9;
+  const drop=a!==null&&b!==null&&(lower?a>b+1e-9:a<b-1e-9);
+  const risk=good===true&&drop&&(lower?a>=limit*.95-1e-9:a<=limit*1.05+1e-9);
+  const comments=[...(window.__SSC_COMITE_MONTH?.just||[]),...SSC_JUST].filter(j=>j.visao==="mensal"&&!j.apagado&&[comp,sscPeriodo(comp)].includes(j.periodo)&&execNorm(j.regiao)===execNorm(reg)&&execNorm(j.coordenacao)===execNorm(coord)&&execNorm(j.indicador)===execNorm(ind)).sort((a,b)=>String(a.atualizado_em||a.semana_inicio).localeCompare(String(b.atualizado_em||b.semana_inicio)));
+  const j=comments.at(-1);
+  return {coordenacao:coord,meta:formatDataValue(plan,ind),realizado:formatDataValue(real,ind),avanco:irl?formatDataValue(a,ind):sscPctTxt(a),avancoNum:a,avancoAnt:b,anterior:irl?formatDataValue(b,ind):sscPctTxt(b),fora:good===false,queda:drop,risco:risk,flag:good===false||risk,justificativa:j?.justificativa||""};
  };
  const groups=new Map();
  for(const r of rows){const k=r["Região"]+"|"+execNorm(r["Indicador"]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
  for(const list of groups.values()){
   const box=out.find(x=>x.regiao===list[0]["Região"]);if(!box)continue;
-  const gerRow=list.find(r=>r["Coordenação"]==="Gerência");
-  const ger=gerRow?info(gerRow):null;
-  const coords=list.filter(r=>r["Coordenação"]!=="Gerência").map(info).filter(c=>c.flag);
-  if(!(ger?.flag)&&!coords.length)continue;
-  const head=ger||coords[0];
-  const pend=[...(ger?.flag?[ger]:[]),...coords].filter(x=>!x.justificativa).length;
-  box.desvios.push({regiao:box.regiao,indicador:list[0]["Indicador"],bloco:execBlockName(gerRow||list[0]),
-   nivel:ger?"Gerência":"Coordenação",meta:head.meta,realizado:head.realizado,avanco:head.avanco,avancoNum:head.avancoNum,avancoAnt:head.avancoAnt,
-   fora:ger?ger.fora:coords.some(c=>c.fora),queda:ger?ger.queda:coords.some(c=>c.queda),
-   gerenciaNaMeta:Boolean(ger&&!ger.flag),justificativa:ger?.justificativa||"",coords,
-   pendentes:pend,justificado:pend===0});
+  const gr=list.find(r=>r["Coordenação"]==="Gerência"),ger=gr?info(gr):null,coords=list.filter(r=>r["Coordenação"]!=="Gerência").map(info).filter(c=>c.flag);
+  if(!ger?.flag&&!coords.length)continue;
+  const head=ger||coords[0],fora=Boolean(ger?.fora||coords.some(c=>c.fora)),pend=[...(ger?.flag?[ger]:[]),...coords].filter(x=>!String(x.justificativa||"").trim()).length;
+  const item={regiao:box.regiao,indicador:list[0]["Indicador"],bloco:execBlockName(gr||list[0]),nivel:ger?"Gerência":"Coordenação",meta:head.meta,realizado:head.realizado,avanco:head.avanco,avancoNum:head.avancoNum,avancoAnt:head.avancoAnt,anterior:head.anterior,fora,queda:head.queda,gerenciaNaMeta:Boolean(ger&&!ger.fora&&coords.some(c=>c.fora)),gerFora:ger?.fora??fora,justificativa:ger?.justificativa||"",coords,pendentes:pend,justificado:pend===0};
+  (fora?box.desvios:box.atencao).push(item);
  }
- for(const b of out)b.desvios.sort((x,y)=>(y.fora-x.fora)||((x.avancoNum??9)-(y.avancoNum??9)));
- return {semana:null,referencia:"mensal",regionais:out.filter(x=>DATA.some(r=>r["Região"]===x.regiao)||x.desvios.length)};
+ return {competencia:comp,referencia:"mensal",semDados:!rows.length,semAnterior:!prev.length,regionais:out.filter(x=>rows.some(r=>r["Região"]===x.regiao)||DATA.some(r=>r["Região"]===x.regiao))};
 };
 window.__SSC_TABLE=(rows,label,score,opts)=>table(rows,label,score,false,opts);
 window.__SSC_JUST_API={latestAny:sscJustLatestAny,latest:sscJustLatest,get:sscJustGet,open:sscOpenJust,enc:sscEnc,canWrite:sscCanWrite,
@@ -7871,6 +7876,6 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261204-demo-v1"></script>
+<script type="module" src="./plataforma.js?v=20261204-comite-v2"></script>
 </body>
 </html>

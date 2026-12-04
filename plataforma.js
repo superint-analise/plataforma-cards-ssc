@@ -132,7 +132,7 @@ function navegar(view){
   window.__SSC_SUP_SIDEBAR_SYNC?.(view);
   window.__SSC_RR_SIDEBAR_SYNC?.(view);
   if(view==='superintendencia')renderSuperintendencia();
-  if(view==='comite')renderComite();
+  if(view==='comite')abrirComite();
   if(view==='sup-speech'||view==='rr-speech')renderSpeech(view);
   if(view==='sup-onepage')renderOnepageSup();
   if(view==='tables'&&window.__SSC_MONTHLY?.state?.rows){window.__SSC_MONTHLY.render('#sscMensalConsolidacao').catch(console.error);}
@@ -1153,7 +1153,24 @@ async function renderSpeechSup(){
 // ---------- Comitê (reunião de resultados) ----------
 // Desvios contados UMA vez por regional + indicador (ver __SSC_COMITE_DATA no index).
 // TODO Supabase: encaminhamentos em ssc_comite_encaminhamentos (substituídos a cada mês).
-const SSC_COMITE={sel:null,enc:[],seq:0,open:new Set()};
+const SSC_COMITE={sel:null,enc:[],seq:0,open:new Set(),attention:new Set(),request:0};
+async function abrirComite(){
+ const root=$('sscComiteRoot');if(!root)return;
+ const seq=++SSC_COMITE.request;
+ root.innerHTML='<div class="ssc-op-empty">Consultando apuração mensal e justificativas…</div>';
+ try{
+  const monthly=window.__SSC_MONTHLY?.state;
+  const comp=monthly?.comp||competencia,versao=monthly?.versao||'parcial',prev=competenciaAnterior(comp);
+  const [just,fields,consolidado]=await Promise.all([
+   getAll('superintendencia_justificativas','periodo,semana_inicio,regiao,coordenacao,indicador,justificativa,visao,apagado,atualizado_em',q=>q.in('periodo',[comp,competenciaLabel(comp)]).eq('visao','mensal').eq('apagado',false)),
+   getAll('indicadores_mensais','competencia,dados',q=>q.in('competencia',[comp,prev])),
+   getAll('ssc_mensal_consolidado','competencia,versao,indicador,valores,justificativa',q=>q.eq('competencia',comp).eq('versao',versao))
+  ]);
+  if(seq!==SSC_COMITE.request)return;
+  window.__SSC_COMITE_MONTH={comp,versao,just,monthlyFields:fields,consolidado};
+  SSC_COMITE.attention.clear();SSC_COMITE.open.clear();renderComite();
+ }catch(e){if(seq===SSC_COMITE.request)root.innerHTML='<div class="ssc-op-empty">Não foi possível consultar os dados mensais: '+escapeHTML(e.message)+'</div>';}
+}
 const SSC_BLOCOS=['Segurança','Perdas','Cliente','Qualidade','Produtividade','Orçamento','Leitura','Cobrança'];
 function renderComite(){
  const root=$('sscComiteRoot');if(!root)return;
@@ -1167,12 +1184,12 @@ function renderComite(){
  const tot=regs.reduce((a,r)=>a+r.desvios.length,0);
  const pendTot=regs.reduce((a,r)=>a+r.desvios.filter(x=>!x.justificado).length,0);
  const foraTot=regs.reduce((a,r)=>a+r.desvios.filter(x=>x.fora).length,0);
- const supEntry=notasMensais.find(x=>x.nivel==='Superintendência'&&x.competencia===competencia);
- const supNota=supEntry&&Number.isFinite(Number(supEntry.score))?Number(supEntry.score):null;
+ const monthlyScores=regs.map(r=>r.nota).filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);
+ const supNota=monthlyScores.length===regs.length?monthlyScores.reduce((a,b)=>a+b,0)/monthlyScores.length:null;
  const supGap=supNota===null?null:Math.max(0,15-supNota);
- const supRows=superIndicadores.filter(x=>x.competencia===competencia&&x.indicador!=='SCORE DO CARD').map(x=>{
-  const dd=x.dados||{},raw=dd['Ponto Desemp. Acumulado'],p=raw===null||raw===undefined||raw===''?null:Number(raw);
-  return {nome:x.indicador,pts:Number.isFinite(p)?p:null,status:sscSupClassificar(x).status};
+ const supRows=(window.__SSC_COMITE_MONTH?.consolidado||[]).map(x=>{
+  const v=x.valores||{},status=Object.keys(v).find(k=>/desfavorável|favorável|na meta/i.test(k));
+  return {nome:x.indicador,pts:null,status:status?(/desfavorável/i.test(status)?'bad':'good'):'neutral',justificativa:x.justificativa||''};
  });
  // Placar das regionais (pauta da reunião)
  const board=regs.map((r,i)=>{
@@ -1187,28 +1204,31 @@ function renderComite(){
  }).join('');
  // Lista de desvios da regional em pauta (um por indicador)
  const encOf=x=>SSC_COMITE.enc.filter(e=>e.regiao===x.regiao&&e.indicador===x.indicador);
- const items=sel.desvios.map((x,i)=>{
+ const itemHTML=(x)=>{
   const key=x.regiao+'|'+x.indicador,open=SSC_COMITE.open.has(key),encs=encOf(x);
-  const flags=(x.fora?'<span class="cm2-flag bad">Fora da meta</span>':'')+(x.queda?'<span class="cm2-flag warn">Queda vs mês anterior</span>':'')+(x.gerenciaNaMeta?'<span class="cm2-flag info">Gerência na meta · coordenação fora</span>':'');
+  const flags=(x.fora?'<span class="cm2-flag bad">Fora da meta</span>':'')+(x.queda?'<span class="cm2-flag warn">Queda · Mês anterior: '+escapeHTML(x.anterior)+'</span>':'')+(x.gerenciaNaMeta?'<span class="cm2-flag info">Gerência na meta · coordenação fora</span>':'');
   const coords=x.coords.map(c=>'<div class="cm2-coord"><div class="cm2-coord-h"><b>'+escapeHTML(sscShort(c.coordenacao))+'</b>'+
     '<span>Meta <b>'+escapeHTML(c.meta)+'</b></span><span>Realizado <b>'+escapeHTML(c.realizado)+'</b></span><span class="cm2-adv '+(c.fora?'bad':'ok')+'">'+escapeHTML(c.avanco)+'</span>'+
-    (c.queda?'<span class="cm2-flag warn">queda</span>':'')+'</div>'+
-    (c.justificativa?'<p class="cm2-quote">“'+escapeHTML(c.justificativa)+'”</p>':'<p class="cm2-pend">Aguardando justificativa no Analítico da regional</p>')+'</div>').join('');
+    (c.queda?'<span class="cm2-flag warn">Queda · Mês anterior: '+escapeHTML(c.anterior)+'</span>':'')+'</div>'+
+    (c.justificativa?'<p class="cm2-quote">“'+escapeHTML(c.justificativa)+'”</p>':'<p class="cm2-pend">Sem justificativa mensal registrada para este indicador e coordenação</p>')+'</div>').join('');
   return '<article class="cm2-item'+(open?' open':'')+(x.justificado?' just':'')+'">'+
    '<button type="button" class="cm2-item-h" data-cm-open="'+escapeHTML(key)+'" aria-expanded="'+open+'">'+
     '<span class="cm2-bloco">'+escapeHTML(x.bloco)+'</span>'+
-    '<span class="cm2-ind"><b>'+escapeHTML(x.indicador)+'</b><small>'+(x.nivel==='Gerência'?'Gerência':'Coordenação')+' · Meta '+escapeHTML(x.meta)+' · Realizado '+escapeHTML(x.realizado)+'</small></span>'+
+    '<span class="cm2-ind"><b>'+escapeHTML(x.indicador)+'</b><small>'+(x.nivel==='Gerência'?'Gerência':'Coordenação')+' · Meta '+escapeHTML(x.meta)+' · Realizado '+escapeHTML(x.realizado)+(x.queda?' · Queda · Mês anterior: '+escapeHTML(x.anterior):'')+'</small></span>'+
     '<span class="cm2-adv '+(x.fora?'bad':'ok')+'">'+escapeHTML(x.avanco)+'</span>'+
     '<span class="cm2-status '+(x.justificado?'ok':'warn')+'">'+(x.justificado?'Justificado':x.pendentes+' pendente'+(x.pendentes>1?'s':''))+'</span>'+
     '<span class="cm2-chev" aria-hidden="true">⌄</span></button>'+
    (open?'<div class="cm2-item-b"><div class="cm2-flags">'+flags+'</div>'+
-    (x.nivel==='Gerência'&&!x.gerenciaNaMeta?'<div class="cm2-coord cm2-ger"><div class="cm2-coord-h"><b>Gerência (consolidado)</b><span>Meta <b>'+escapeHTML(x.meta)+'</b></span><span>Realizado <b>'+escapeHTML(x.realizado)+'</b></span><span class="cm2-adv '+(x.fora?'bad':'ok')+'">'+escapeHTML(x.avanco)+'</span>'+(x.queda?'<span class="cm2-flag warn">queda</span>':'')+'</div>'+
-     (x.justificativa?'<p class="cm2-quote">“'+escapeHTML(x.justificativa)+'”</p>':'<p class="cm2-pend">Aguardando justificativa no Analítico da regional</p>')+'</div>':'')+
+    (x.nivel==='Gerência'&&!x.gerenciaNaMeta?'<div class="cm2-coord cm2-ger"><div class="cm2-coord-h"><b>Gerência (consolidado)</b><span>Meta <b>'+escapeHTML(x.meta)+'</b></span><span>Realizado <b>'+escapeHTML(x.realizado)+'</b></span><span class="cm2-adv '+(x.fora?'bad':'ok')+'">'+escapeHTML(x.avanco)+'</span>'+(x.queda?'<span class="cm2-flag warn">Queda · Mês anterior: '+escapeHTML(x.anterior)+'</span>':'')+'</div>'+
+     (x.justificativa?'<p class="cm2-quote">“'+escapeHTML(x.justificativa)+'”</p>':'<p class="cm2-pend">Sem justificativa mensal registrada para este indicador e coordenação</p>')+'</div>':'')+
     (coords?'<div class="cm2-sub">Coordenações que puxaram o resultado</div>'+coords:'')+
     (encs.length?'<div class="cm2-encs">'+encs.map(e=>'<div><span>➜ '+escapeHTML(e.texto)+'</span><small>'+escapeHTML(e.responsavel||'—')+(e.prazo?' · '+escapeHTML(e.prazo.split('-').reverse().join('/')):'')+'</small></div>').join('')+'</div>':'')+
     (acessoCompleto()?'<form class="cm2-enc" data-cm-enc="'+escapeHTML(JSON.stringify({regiao:x.regiao,indicador:x.indicador}))+'"><input name="texto" placeholder="Novo encaminhamento" required><input name="responsavel" placeholder="Responsável"><input name="prazo" type="date"><button type="submit">Registrar</button></form>':'')+
    '</div>':'')+'</article>';
- }).join('');
+ };
+ const items=sel.desvios.map(itemHTML).join('');
+ const risks=sel.atencao||[],attentionKey=d.competencia+'|'+sel.regiao,attentionOpen=SSC_COMITE.attention.has(attentionKey);
+ const attention='<article class="cm2-item'+(attentionOpen?' open':'')+'"><button type="button" class="cm2-item-h" data-cm-attention="'+escapeHTML(attentionKey)+'" aria-expanded="'+attentionOpen+'"><span class="cm2-bloco">ATENÇÃO</span><span class="cm2-ind"><b>Merecem Atenção</b><small>Dentro da meta · em queda · margem de até 5%</small></span><span class="cm2-adv ok">'+risks.length+'</span><span class="cm2-status warn">'+risks.length+' indicador(es)</span><span class="cm2-chev">⌄</span></button>'+(attentionOpen?'<div class="cm2-item-b">'+(risks.map(itemHTML).join('')||'<p class="cm2-muted">Nenhum indicador nesta faixa.</p>')+'</div>':'')+'</article>';
  const blocoCount=SSC_BLOCOS.map(b=>[b,sel.desvios.filter(x=>x.bloco===b).length]).filter(x=>x[1]);
  const maxB=Math.max(1,...blocoCount.map(x=>x[1]));
  const selEnc=SSC_COMITE.enc.filter(e=>e.regiao===sel.regiao);
@@ -1216,17 +1236,17 @@ function renderComite(){
   SSC_BLOCOS.map(b=>{const n=r.desvios.filter(x=>x.bloco===b).length;return '<span class="h'+Math.min(3,n)+'">'+(n||'·')+'</span>'}).join('')+'</button>').join('');
  const ata=SSC_COMITE.enc.map(e=>'<div class="cm2-ata-row"><span><b>'+escapeHTML(e.regiao)+'</b> · '+escapeHTML(e.indicador)+' — '+escapeHTML(e.texto)+'</span><span>'+escapeHTML(e.responsavel||'—')+'</span><span>'+escapeHTML(e.prazo?e.prazo.split('-').reverse().slice(0,2).join('/'):'—')+'</span>'+(acessoCompleto()?'<button type="button" data-cm-enc-del="'+e.id+'" aria-label="Excluir encaminhamento">✕</button>':'<span></span>')+'</div>').join('');
  root.innerHTML='<div class="cm2">'+
-  '<header class="cm2-top"><div class="cm2-title"><span class="cm2-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</span><h1>'+escapeHTML(competenciaLabel(competencia))+'</h1>'+
+  '<header class="cm2-top"><div class="cm2-title"><span class="cm2-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</span><h1>'+escapeHTML(competenciaLabel(d.competencia))+' · '+escapeHTML(window.__SSC_COMITE_MONTH?.versao||'parcial')+'</h1>'+
    '<p><b>'+tot+'</b> indicadores com desvio nas regionais · <b>'+foraTot+'</b> fora da meta · <b>'+pendTot+'</b> sem justificativa completa</p></div>'+
    '<div class="cm2-sup"><small>SUPERINTENDÊNCIA</small><b class="'+(supNota===null?'':supNota>=15?'good':'bad')+'">'+nota(supNota)+'</b><div class="cm2-sup-track"><i style="width:'+(supNota===null?0:Math.min(100,supNota/15*100))+'%"></i></div><span>'+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' para a Meta 15':'Meta 15 atingida')+'</span></div>'+
    '<div class="cm2-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present title="Modo apresentação" aria-label="Modo apresentação">⛶</button></div></header>'+
   '<section class="cm2-board" aria-label="Pauta das regionais">'+board+'</section>'+
   '<section class="cm2-focus"><div class="cm2-list"><div class="cm2-list-h"><div><span class="cm2-eyebrow">EM PAUTA · '+(idx+1)+' DE '+regs.length+'</span><h2>'+escapeHTML(sel.regiao)+'</h2></div>'+
    '<p>'+sel.desvios.length+' indicadores com desvio · '+sel.desvios.filter(x=>x.justificado).length+' justificados · clique para ver as coordenações e justificativas</p></div>'+
-   (items||'<div class="cm2-empty">Nenhum indicador fora da meta ou em queda nesta regional.</div>')+'</div>'+
+   (d.semDados?'<div class="cm2-empty">Ainda não há resultados mensais por regional/coordenação publicados nesta competência. Os acumulados não são utilizados.</div>':(items||'<div class="cm2-empty">Nenhum indicador fora da meta nesta regional.</div>'))+attention+'</div>'+
    '<aside class="cm2-side"><div class="cm2-card"><h3>Desvios por bloco</h3>'+(blocoCount.length?blocoCount.map(([b,n])=>'<div class="cm2-bloco-row"><span>'+escapeHTML(b)+'</span><i><u style="width:'+(n/maxB*100)+'%"></u></i><b>'+n+'</b></div>').join(''):'<p class="cm2-muted">Sem desvios.</p>')+'</div>'+
    '<div class="cm2-card"><h3>Encaminhamentos · '+escapeHTML(sel.regiao)+'</h3>'+(selEnc.length?selEnc.map(e=>'<div class="cm2-side-enc"><span>'+escapeHTML(e.indicador)+'</span><b>'+escapeHTML(e.texto)+'</b><small>'+escapeHTML(e.responsavel||'—')+(e.prazo?' · '+escapeHTML(e.prazo.split('-').reverse().join('/')):'')+'</small></div>').join(''):'<p class="cm2-muted">Abra um desvio para registrar um encaminhamento.</p>')+'</div>'+
-   (supRows.length?'<details class="cm2-card cm2-supind"><summary><h3>Indicadores da Superintendência</h3><span>'+supRows.filter(x=>x.status==='good').length+'/'+supRows.length+' na meta</span></summary>'+supRows.map(x=>'<div class="cm2-supind-row"><span>'+escapeHTML(x.nome)+'</span><b class="'+x.status+'">'+(x.pts===null?(x.status==='good'?'Na meta':x.status==='bad'?'Fora':'—'):nota(x.pts)+' pts')+'</b></div>').join('')+'<button type="button" class="cm2-link" data-cm-onepage>Abrir Onepage</button></details>':'')+
+   (supRows.length?'<details class="cm2-card cm2-supind"><summary><h3>Indicadores da Superintendência</h3><span>'+supRows.filter(x=>x.status==='good').length+'/'+supRows.length+' na meta</span></summary>'+supRows.map(x=>'<div class="cm2-supind-row"><span>'+escapeHTML(x.nome)+'</span><b class="'+x.status+'">'+(x.pts===null?(x.status==='good'?'Na meta':x.status==='bad'?'Fora':'—'):nota(x.pts)+' pts')+'</b></div>'+(x.justificativa?'<p class="cm2-quote">'+escapeHTML(x.justificativa)+'</p>':'')).join('')+'<button type="button" class="cm2-link" data-cm-onepage>Abrir Onepage</button></details>':'')+
    '</aside></section>'+
   '<section class="cm2-lower"><div class="cm2-card"><div class="cm2-card-h"><h3>Mapa de desvios · regional × bloco</h3><span>um desvio por indicador · clique na linha para abrir a regional</span></div><div class="cm2-heat"><div class="cm2-heat-row head"><span></span>'+SSC_BLOCOS.map(b=>'<span>'+escapeHTML(b.slice(0,6))+'.</span>').join('')+'</div>'+heat+'</div></div>'+
    '<div class="cm2-card"><div class="cm2-card-h"><h3>Ata · encaminhamentos</h3><button type="button" class="cm2-btn" data-cm-ata>Exportar ata (PDF)</button></div>'+(ata||'<p class="cm2-muted">Os encaminhamentos registrados nos desvios aparecem aqui.</p>')+'</div></section>'+
@@ -1234,6 +1254,7 @@ function renderComite(){
  if(root.dataset.bound)return;root.dataset.bound='1';
  root.addEventListener('click',e=>{
   if(e.target.closest('[data-cm-onepage]')){navegar('sup-onepage');return}
+  const att=e.target.closest('[data-cm-attention]');if(att){const k=att.dataset.cmAttention;SSC_COMITE.attention.has(k)?SSC_COMITE.attention.delete(k):SSC_COMITE.attention.add(k);renderComite();return}
   const op=e.target.closest('[data-cm-open]');if(op){const k=op.dataset.cmOpen;SSC_COMITE.open.has(k)?SSC_COMITE.open.delete(k):SSC_COMITE.open.add(k);renderComite();return}
   const s=e.target.closest('[data-cm-sel]');if(s){SSC_COMITE.sel=s.dataset.cmSel;renderComite();return}
   const st=e.target.closest('[data-cm-step]');if(st){const d2=window.__SSC_COMITE_DATA().regionais,i=d2.findIndex(r=>r.regiao===SSC_COMITE.sel);SSC_COMITE.sel=d2[(i+Number(st.dataset.cmStep)+d2.length)%d2.length].regiao;renderComite();root.scrollIntoView({block:'start'});return}
