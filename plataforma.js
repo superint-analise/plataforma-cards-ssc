@@ -33,6 +33,8 @@ async function loadProfile(){
   if(pe)throw pe;
   if(!data?.aprovado)throw Error('Acesso ainda não habilitado. Confirme seu e-mail de cadastro ou procure o suporte da plataforma.');
   perfil=data;
+  const demo=await db.rpc('ssc_modo_demonstracao');
+  window.__SSC_DEMO_ACCESS=demo.error?false:demo.data===true;
   window.__SSC_PERFIL=data; // usado pelas justificativas (permissão de escrita)
   $('su-quem').textContent=`${data.nome || data.email} · ${nomes[data.perfil] || data.perfil}`;
 }
@@ -45,7 +47,7 @@ async function iniciar(){
   ]);
   notasMensais=notas;
   // A RLS impede usuários regionais e coordenadores de ler indicadores da Superintendência.
-  if(['criador','superint'].includes(perfil.perfil)){
+  if(acessoCompleto()){
     superIndicadores=await getAll('indicadores_mensais','competencia,indicador,dados',
       q=>q.eq('regiao','Superintendência').order('competencia',{ascending:true}));
   }
@@ -80,17 +82,17 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261203-visual-v3');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261204-demo-v1');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
-    const {mountCalendar}=await import('./calendario/calendario.js?v=20261201-painel-v1');
+    const {mountCalendar}=await import('./calendario/calendario.js?v=20261204-demo-v1');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
   try{
-    const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261202-responsaveis-v2');
+    const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261204-demo-v1');
     await mountSecondaryCalendar({db,perfil,navegar});
   }catch(error){console.error('Falha isolada no Calendário Secundário:',error)}
 }
@@ -108,7 +110,7 @@ async function trocarCompetencia(comp){
   semanas=s;
   ranking=r;
   window.__SSC_SET_CONTEXT?.(comp,semanas);
-  window.__CARREGAR_DADOS_SEGUROS(m.map(x=>x.dados),perfil.perfil);
+  window.__CARREGAR_DADOS_SEGUROS(m.map(x=>x.dados),window.__SSC_DEMO_ACCESS===true&&perfil.perfil!=='criador'?'superint':perfil.perfil);
   await mostrarRankingAutorizado();
   window.__SSC_MONTHLY?.onNewContext?.();
   for(const id of ['sscPeriodoPrincipal','sscPeriodTables','sscPeriodComparison','sscPeriodMemory']){
@@ -170,7 +172,7 @@ const competenciaLabel=comp=>{
 };
 let comparisonRequest=0;
 let competenciasDisponiveis=[];
-const acessoCompleto=()=>perfil&&['criador','superint'].includes(perfil.perfil);
+const acessoCompleto=()=>perfil?.aprovado===true&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil.perfil));
 const proximaCompetencia=comp=>{
   const [ano,mes]=String(comp||'').split('-').map(Number);
   if(!ano||!mes)return '';
@@ -1437,7 +1439,7 @@ function renderHistorico(changed){
 }
 function renderRanking(){
   if(!$('su-mes-rank'))return;
-  const ok=ranking.filter(r=>['criador','superint'].includes(perfil.perfil)||r.competencia<=liberado);
+  const ok=ranking.filter(r=>acessoCompleto()||r.competencia<=liberado);
   const meses=[...new Set(ok.map(r=>r.competencia))].sort().reverse();
   populate('su-mes-rank',meses,true);
   const mes=$('su-mes-rank').value;
