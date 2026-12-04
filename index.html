@@ -7012,7 +7012,11 @@ function updateEvolutionAll(){
         return {name:region,points};
       }).filter(Boolean).filter(se=>se.points.some(p=>Number.isFinite(p.value)));
       if(!series.length)return "";
-      const opts=mode==="real"?{indicator:ind,coordenacao:coord,lowerBetter:v41LowerBetter(ind)}:v42IndOpts(ind,coord);
+      const advanceRule=v42IndOpts(ind,coord);
+      // Evolução temporal: meta de avanço distinta das tolerâncias da pontuação.
+      // CAPEX >= 90%, OPEX <= 100%; IRL mantém o limite absoluto de segurança.
+      const opts=mode==="real"?{indicator:ind,coordenacao:coord,lowerBetter:v41LowerBetter(ind)}:
+        {...advanceRule,...(!/CAPEX|OPEX/.test(execNorm(ind))&&!advanceRule.irl?{ref:1,upperRef:null,refLbl:"meta 100%",lowerBetter:false}:{}),indicator:ind,coordenacao:coord};
       const chartMode=mode==="real"?"real":"percent";
       const sub=mode==="real"?"Valor Real: realizado (linha colorida) e meta mensal (linha pontilhada)":"Avanço do indicador"+(execNorm(ind).includes("OPEX")?" · quanto menor, melhor":"");
       return `<div class="chart-box"><h3 class="chart-title">${svgTextEscape(ind)}</h3><span class="v41-ind-sub">${sub}</span>${multiSeriesBarChart(series,chartMode,opts)}</div>`;
