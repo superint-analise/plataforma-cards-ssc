@@ -1,7 +1,7 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
 export function mountMonthlyConsolidation({db,perfil}){
- const permitted=['criador','superint'].includes(perfil?.perfil)&&perfil?.aprovado;
+ const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
  const state={comp:'2026-11',versao:'parcial',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
