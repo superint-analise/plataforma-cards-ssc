@@ -3916,6 +3916,7 @@ body.v50-dark #view-tables .ssc-mon-sit.neutral{color:#BFDAD4}
 body.v50-dark .ssc-sp-document h1,body.v50-dark .ssc-sp-document h2,body.v50-dark .ssc-sp-document h3,body.v50-dark .ssc-sp-document strong,.ssc-sp-document h1,.ssc-sp-document h2{color:#123C38!important}.ssc-sp-document header p,.ssc-sp-document p{color:#243F3B!important}.ssc-sp-document small{color:#00665D!important}
 </style>
 <link rel="stylesheet" href="./calendario/calendario.css?v=20261202-contraste-v2">
+<link rel="stylesheet" href="tema-claro.css?v=20261207-claro-v1">
 </head>
 
 <body>
@@ -4003,6 +4004,7 @@ body.v50-dark .ssc-sp-document h1,body.v50-dark .ssc-sp-document h2,body.v50-dar
     <span class="ssc-mobile-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 19V11M9 19V6M15 19V14M21 19V3"/><path d="M2 21h20"/></svg></span>
     <div class="ssc-mobile-name"><strong>Painel de Desempenho</strong><small>Superintendência de Serviços Comerciais</small></div>
   </div>
+  <button class="ssc-tema-btn ssc-tema-btn-mobile" type="button" onclick="v50ToggleTheme()" title="Alternar tema claro/escuro"></button>
 
 </div>
 
@@ -7246,8 +7248,15 @@ function switchView(view){
 
 
 /* ================== V50 — tema e cockpit da Visão Geral ================== */
-(function sscFixedDarkTheme(){document.body.classList.add("v50-dark");})();
-function v50ToggleTheme(){document.body.classList.add("v50-dark");}
+(function sscTemaInicial(){
+  /* Tema escuro é o padrão; a escolha do usuário fica salva neste navegador. */
+  var K='ssc-tema';
+  function aplicar(t){var escuro=t!=='claro';document.body.classList.toggle('v50-dark',escuro);document.documentElement.style.colorScheme=escuro?'dark':'light';}
+  window.__sscSetTheme=function(t){try{localStorage.setItem(K,t);}catch(e){}aplicar(t);};
+  var t='escuro';try{t=localStorage.getItem(K)||'escuro';}catch(e){}
+  aplicar(t);
+})();
+function v50ToggleTheme(){window.__sscSetTheme(document.body.classList.contains('v50-dark')?'claro':'escuro');}
 const V50_CAN_RANK=()=>["criador","superint"].includes(window.__SSC_ROLE);
 function v50MonthPeriods(){
   const m=(typeof SSC_MONTH_PERIODOS!=="undefined"&&SSC_MONTH_PERIODOS.length)?SSC_MONTH_PERIODOS.slice():[PREVIOUS_PERIOD,CURRENT_PERIOD];
@@ -7879,7 +7888,7 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
     <button id="su-voltar" type="button">Voltar ao login</button>
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
-<div class="su-toolbar" id="su-toolbar"><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
+<div class="su-toolbar" id="su-toolbar"><button class="su-btn ssc-tema-btn" type="button" onclick="v50ToggleTheme()" title="Alternar tema claro/escuro"></button><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
 <script type="module" src="./plataforma.js?v=20261204-acesso-auto-v1"></script>
 </body>
 </html>
