@@ -7983,18 +7983,29 @@ body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-group li{break-inside
 body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary h3,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary small,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary b{color:#005852!important}}
 </style>
 <style>
-#sscSpeechRoot .spx-narrative{background:#0B302C;border:1px solid #31615A;border-radius:14px;padding:clamp(20px,3vw,40px);max-width:1000px;margin:14px auto;color:#E8F6F4}
-#sscSpeechRoot .spx-narrative p{font-size:15px;line-height:1.85;margin:0 0 18px;overflow-wrap:anywhere}
-#sscSpeechRoot .spx-narrative strong{font-weight:750}
-#sscSpeechRoot .spx-narrative .spx-mark-verde{color:#50EBE1}
-#sscSpeechRoot .spx-narrative .spx-mark-laranja{color:#FACD91}
-#sscSpeechRoot .spx-narrative footer{border-top:1px solid #31615A;padding-top:12px;font-size:12px;color:#BFDAD4}
-body:not(.v50-dark) #sscSpeechRoot .spx-narrative{background:#fff;color:#263433;border-color:#C5DBD4}
-body:not(.v50-dark) #sscSpeechRoot .spx-narrative .spx-mark-verde{color:#087C62}
-body:not(.v50-dark) #sscSpeechRoot .spx-narrative .spx-mark-laranja{color:#A8620A}
-body:not(.v50-dark) #sscSpeechRoot .spx-narrative footer{color:#49675F;border-color:#C5DBD4}
-@media print{body.ssc-speech-print #sscSpeechRoot .spx-narrative{background:white!important;color:#263433!important;border:0;padding:0;margin:0}body.ssc-speech-print #sscSpeechRoot .spx-narrative .spx-mark-verde{color:#087C62!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative .spx-mark-laranja{color:#A8620A!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative footer{color:#49675F!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative p{font-size:11pt;line-height:1.55}}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative{background:#0B302C;border:1px solid #31615A;border-radius:14px;padding:clamp(20px,3vw,40px);max-width:1000px;margin:14px auto;color:#E8F6F4}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative p{font-size:15px;line-height:1.85;margin:0 0 18px;overflow-wrap:anywhere}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative strong{font-weight:750}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-verde{color:#50EBE1}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-laranja{color:#FACD91}
+:is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative footer{border-top:1px solid #31615A;padding-top:12px;font-size:12px;color:#BFDAD4}
+body:not(.v50-dark) :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative{background:#fff;color:#263433;border-color:#C5DBD4}
+body:not(.v50-dark) :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-verde{color:#087C62}
+body:not(.v50-dark) :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-laranja{color:#A8620A}
+body:not(.v50-dark) :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative footer{color:#49675F;border-color:#C5DBD4}
+@media print{body.ssc-speech-print :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative{background:white!important;color:#263433!important;border:0;padding:0;margin:0}body.ssc-speech-print :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-verde{color:#087C62!important}body.ssc-speech-print :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative .spx-mark-laranja{color:#A8620A!important}body.ssc-speech-print :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative footer{color:#49675F!important}body.ssc-speech-print :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative p{font-size:11pt;line-height:1.55}}
+
+@media screen{
+body.v50-dark :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative strong.spx-mark-verde{color:#F0FFFC!important}
+body.v50-dark :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative strong.spx-mark-laranja{color:#F5AA41!important}
+body.v50-dark :is(#sscSpeechRoot,#sscRrSpeechRoot) .spx-narrative strong.spx-mark-negrito{color:#F0FFFC!important}
+}
+@media print{
+body.ssc-speech-print #sscRrSpeechRoot .spx-screen,body.ssc-speech-print #sscRrSpeechRoot .sp2-head,body.ssc-speech-print #sscRrSpeechRoot .sp2-bar{display:none!important}
+body.ssc-speech-print #sscRrSpeechRoot .spx-narrative strong.spx-mark-laranja,body.ssc-speech-print #sscSpeechRoot .spx-narrative strong.spx-mark-laranja{color:#A8620A!important}
+body.ssc-speech-print #sscRrSpeechRoot .spx-narrative strong.spx-mark-verde,body.ssc-speech-print #sscSpeechRoot .spx-narrative strong.spx-mark-verde{color:#087C62!important}
+}
 </style>
-<script type="module" src="./plataforma.js?v=20261209-periodo-contatos-v1"></script>
+<script type="module" src="./plataforma.js?v=20261209-speech-regional-v2"></script>
 </body>
 </html>
