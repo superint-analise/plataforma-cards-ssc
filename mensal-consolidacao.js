@@ -75,7 +75,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   const threshold=/CAPEX/.test(name)?.9:1;
   if(p===null||a===null||p<0)return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Planejado ou realizado indisponível'};
   const good=lower?a<=p+1e-9:a>=p*threshold-1e-9;
-  return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:p>0?(a/p*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—',rule:lower?'Menor ou igual ao planejado':threshold===.9?'Maior ou igual a 90% do planejado':'Maior ou igual ao planejado'};
+  return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:lower&&p>0&&a===0?'∞%':(lower?a>0:p>0)?((lower?p/a:a/p)*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—',rule:lower?'Menor ou igual ao planejado':threshold===.9?'Maior ou igual a 90% do planejado':'Maior ou igual ao planejado'};
  };
  const just=r=>{const t=String(r.justificativa||'').trim();const short=t.length>165?t.slice(0,165).replace(/\s+\S*$/,'')+'…':t;return '<div class="ssc-mon-just-preview">'+esc(short||'Sem justificativa registrada')+'</div><button type="button" class="ssc-mon-open" data-mon-detail="'+esc(r.indicador)+'">'+(t?'Ver detalhes':'Adicionar justificativa')+'</button>'};
  const tableHTML=rows=>{
@@ -100,7 +100,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   if(!root)return;
   if(!state.loading){root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-loading">Consultando dados mensais protegidos…</div></div>';await load();}
   const badge=state.stored?'<span class="ssc-mon-source ok">Consolidado · '+esc(state.source==='python'?'base Python':'Onepage')+'</span>':state.rows.length?'<span class="ssc-mon-source warn">Prévia do HTML · ainda não consolidada</span>':'<span class="ssc-mon-source">Sem publicação</span>';
-  root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>SUPERINTENDÊNCIA · ANALÍTICO MENSAL</span><h2>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+'</h2><p>Valores próprios do período. Avanço = Realizado ÷ Planejado × 100. Verde dentro da meta; laranja fora da meta. '+badge+'</p></div>'+
+  root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>SUPERINTENDÊNCIA · ANALÍTICO MENSAL</span><h2>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+'</h2><p>Valores próprios do período. Avanço = Realizado ÷ Planejado (maior é melhor) ou Planejado ÷ Realizado (menor é melhor), × 100. Verde dentro da meta; laranja fora da meta. '+badge+'</p></div>'+
    actionPanel()+'</div>'+(state.error?'<div class="ssc-mon-message" role="status">'+esc(state.error)+'</div>':'<div class="ssc-mon-message" role="status"></div>')+
    (state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">'+(state.stored?'Registros consolidados de '+esc(monthLabel(state.comp))+' ('+esc(labels[state.versao])+').':'Leitura do HTML original. Confirme pelo botão Consolidar mês.')+'</p>'
     :'<div class="card ssc-mon-empty">Nenhum registro de '+esc(monthLabel(state.comp))+' na apuração '+esc(labels[state.versao])+'. Importe o HTML ou envie a base pelo Python. A apuração Total não é preenchida com dados parciais.</div>')+'</div>';

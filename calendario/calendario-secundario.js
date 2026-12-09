@@ -15,12 +15,17 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
  }
  const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
  const pad=n=>String(n).padStart(2,'0');
- const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).reduce((o,p)=>(o[p.type]=p.value,o),{});
+ const dateNow=()=>{const d=today();return d.year+'-'+d.month+'-'+d.day;};
  const startOfMonth=m=>m+'-01';
  const shiftMonth=(m,delta)=>{const [y,n]=m.split('-').map(Number);const d=new Date(y,n-1+delta,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
  const dateLabel=s=>new Date(s+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
  const monthLabel=s=>dateLabel(startOfMonth(s)).replace(/^01 de /,'').replace(/^1 de /,'');
- const state={month:today().slice(0,7),day:today(),tasks:[],users:[],people:[],access:accessRows,editing:null,query:'',busy:false,error:'',loaded:false,contactForm:false};
+ const currentMonth=()=>dateNow().slice(0,7);
+ const allowedMonth=m=>m===currentMonth()||m===shiftMonth(currentMonth(),1);
+ const minDate=()=>startOfMonth(currentMonth());
+ const maxDate=()=>{const [y,m]=shiftMonth(currentMonth(),1).split('-').map(Number);return y+'-'+pad(m)+'-'+pad(new Date(y,m,0).getDate());};
+ const state={month:dateNow().slice(0,7),day:dateNow(),tasks:[],users:[],people:[],agendaContacts:[],access:accessRows,editing:null,query:'',busy:false,error:'',loaded:false,contactForm:false};
  const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
  if(!nav||!main)return;
  const item=document.createElement('button');
@@ -40,17 +45,19 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(el){el.textContent=message;el.dataset.bad=String(bad);}
  };
  async function load(){
+  if(!allowedMonth(state.month)){state.month=currentMonth();state.day=dateNow();}
   const beginning=startOfMonth(state.month),ending=startOfMonth(shiftMonth(state.month,1));
   const requests=[db.from(taskTable).select('id,titulo,descricao,data,concluida,criado_em,responsavel_id,responsavel_nome').gte('data',beginning).lt('data',ending).order('data',{ascending:true}).order('titulo'),db.from(peopleTable).select('id,nome,email,cargo,ativo').eq('ativo',true).order('nome')];
   if(creator){
    requests.push(db.from(accessTable).select('usuario_id,concedido_em'));
    requests.push(db.from('perfis').select('usuario_id,nome,email,perfil,regiao,aprovado').eq('aprovado',true).order('nome'));
+   requests.push(db.from('ssc_agenda_contatos').select('id,nome,email,cargo,ativo').eq('ativo',true).order('nome'));
   }
   const results=await Promise.all(requests);
   for(const r of results)if(r.error)throw r.error;
   state.tasks=results[0].data||[];
   state.people=results[1].data||[];
-  if(creator){state.access=results[2].data||[];state.users=results[3].data||[];}
+  if(creator){state.access=results[2].data||[];state.users=results[3].data||[];state.agendaContacts=results[4].data||[];}
   state.loaded=true;render();
  }
  function dayView(){
@@ -68,7 +75,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
    const n=i-offset+1;if(n<1||n>last)return '<span class="ssc-sec-blank"></span>';
    const date=state.month+'-'+pad(n),count=counts.get(date)||0;
    const done=state.tasks.filter(t=>t.data===date&&t.concluida).length;
-   return '<button type="button" class="ssc-sec-day'+(date===state.day?' selected':'')+(date===today()?' today':'')+'" data-sec-day="'+date+'" aria-pressed="'+(date===state.day)+'"><span class="ssc-sec-date-head"><b>'+n+'</b>'+(date===today()?'<span class="ssc-sec-today-label">Hoje</span>':'')+'</span>'+(count?'<span class="ssc-sec-day-count">'+(count-done?'<small class="sec-pending">'+(count-done)+' pend.</small>':'')+(done?'<small class="sec-done">'+done+' concl.</small>':'')+'</span>':'')+'</button>';
+   return '<button type="button" class="ssc-sec-day'+(date===state.day?' selected':'')+(date===dateNow()?' today':'')+'" data-sec-day="'+date+'" aria-pressed="'+(date===state.day)+'"><span class="ssc-sec-date-head"><b>'+n+'</b>'+(date===dateNow()?'<span class="ssc-sec-today-label">Hoje</span>':'')+'</span>'+(count?'<span class="ssc-sec-day-count">'+(count-done?'<small class="sec-pending">'+(count-done)+' pend.</small>':'')+(done?'<small class="sec-done">'+done+' concl.</small>':'')+'</span>':'')+'</button>';
   }).join('')+'</div></div>';
  }
  function userView(){
@@ -86,13 +93,14 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(!creator)return '';
   return '<div class="ssc-sec-box ssc-sec-people"><div class="ssc-sec-box-head"><div><strong>Responsáveis pelas atividades</strong><small>Pessoas com ou sem cadastro na plataforma</small></div><button type="button" class="ssc-sec-primary" data-sec-action="newcontact">+ Adicionar pessoa</button></div>'+
   (state.contactForm?'<form id="sscSecContactForm" class="ssc-sec-contact-form"><label>Nome<input name="nome" required minlength="2" maxlength="160"></label><label>E-mail opcional<input type="email" name="email"></label><label>Cargo/Função<input name="cargo" maxlength="120"></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancelcontact">Cancelar</button><button type="submit" class="ssc-sec-primary">Cadastrar pessoa</button></div></form>':'')+
-  '<p class="ssc-sec-muted">'+state.users.length+' usuário(s) da plataforma disponíveis automaticamente. Contatos externos:</p><div class="ssc-sec-users">'+(state.people.length?state.people.map(p=>'<div class="ssc-sec-user"><div><b>'+esc(p.nome)+'</b><small>'+esc([p.cargo,p.email].filter(Boolean).join(' · ')||'Sem e-mail')+'</small></div><button type="button" class="ssc-sec-revoke" data-sec-deactivate="'+esc(p.id)+'">Desativar</button></div>').join(''):'<p class="ssc-sec-muted">Os usuários cadastrados já estão disponíveis na criação da tarefa. Adicione aqui somente pessoas externas.</p>')+'</div></div>';
+  '<p class="ssc-sec-muted">'+responsibleOptions().length+' responsável(is) disponível(is) nas listas da plataforma e Pessoas / Contatos. Contatos locais:</p><div class="ssc-sec-users">'+(state.people.length?state.people.map(p=>'<div class="ssc-sec-user"><div><b>'+esc(p.nome)+'</b><small>'+esc([p.cargo,p.email].filter(Boolean).join(' · ')||'Sem e-mail')+'</small></div><button type="button" class="ssc-sec-revoke" data-sec-deactivate="'+esc(p.id)+'">Desativar</button></div>').join(''):'<p class="ssc-sec-muted">Os usuários cadastrados já estão disponíveis na criação da tarefa. Adicione aqui somente pessoas externas.</p>')+'</div></div>';
  }
  function responsibleOptions(){
   const normEmail=e=>String(e||'').trim().toLowerCase();
   const out=state.users.map(u=>({key:'user:'+u.usuario_id,nome:u.nome||u.email,email:u.email||'',cargo:u.perfil||'',contact:state.people.find(p=>normEmail(p.email)&&normEmail(p.email)===normEmail(u.email))}));
   const emails=new Set(out.map(p=>normEmail(p.email)).filter(Boolean));
-  for(const p of state.people)if(!emails.has(normEmail(p.email)))out.push({key:'contact:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'',contact:p});
+  for(const p of state.agendaContacts){const email=normEmail(p.email);if(email&&emails.has(email))continue;out.push({key:'agenda:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'Contato da agenda',contact:state.people.find(q=>email&&normEmail(q.email)===email)});if(email)emails.add(email);}
+  for(const p of state.people){const email=normEmail(p.email);if(email&&emails.has(email))continue;out.push({key:'contact:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'',contact:p});if(email)emails.add(email);}
   return out.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
  }
  function editor(){
@@ -100,11 +108,11 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   const x=state.editing,options=responsibleOptions();
   const selected=options.find(p=>p.contact?.id===x.responsavel_id)?.key||'';
   if(x.responsavel_id&&!selected)options.unshift({key:'existing:'+x.responsavel_id,nome:x.responsavel_nome||'Responsável anterior',email:'',cargo:'Cadastro inativo'});
-  return '<div class="ssc-sec-overlay"><form id="sscSecForm" class="ssc-sec-editor"><h3>'+(x.id?'Editar tarefa':'Nova tarefa')+'</h3><label>Título<input name="titulo" maxlength="180" required value="'+esc(x.titulo||'')+'"></label><label>Data<input type="date" name="data" required value="'+esc(x.data||state.day)+'"></label><label>Descrição<textarea name="descricao" rows="4" maxlength="5000">'+esc(x.descricao||'')+'</textarea></label><label>Responsável<select name="responsavel_id"><option value="">Sem responsável</option>'+options.map(p=>'<option value="'+esc(p.key)+'"'+(p.key===(selected||'existing:'+x.responsavel_id)?' selected':'')+'>'+esc(p.nome+(p.cargo?' · '+p.cargo:'')+(p.email?' · '+p.email:''))+'</option>').join('')+'</select></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancel">Cancelar</button><button type="submit" class="ssc-sec-primary">Salvar tarefa</button></div></form></div>';
+  return '<div class="ssc-sec-overlay"><form id="sscSecForm" class="ssc-sec-editor"><h3>'+(x.id?'Editar tarefa':'Nova tarefa')+'</h3><label>Título<input name="titulo" maxlength="180" required value="'+esc(x.titulo||'')+'"></label><label>Data<input type="date" name="data" required min="'+minDate()+'" max="'+maxDate()+'" value="'+esc(x.data||state.day)+'"></label><label>Descrição<textarea name="descricao" rows="4" maxlength="5000">'+esc(x.descricao||'')+'</textarea></label><label>Responsável<select name="responsavel_id"><option value="">Sem responsável</option>'+options.map(p=>'<option value="'+esc(p.key)+'"'+(p.key===(selected||'existing:'+x.responsavel_id)?' selected':'')+'>'+esc(p.nome+(p.cargo?' · '+p.cargo:'')+(p.email?' · '+p.email:''))+'</option>').join('')+'</select></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancel">Cancelar</button><button type="submit" class="ssc-sec-primary">Salvar tarefa</button></div></form></div>';
  }
  function render(){
   const complete=state.tasks.filter(x=>x.concluida).length;
-  page.innerHTML='<div class="ssc-sec-hero"><div><span>SSC · CALENDÁRIO SECUNDÁRIO</span><h1>Calendário secundário</h1><p>Tarefas complementares, separadas da agenda principal e visíveis às pessoas autorizadas.</p></div><div class="ssc-sec-nav"><button type="button" data-sec-action="prev" aria-label="Mês anterior">‹</button><strong>'+esc(monthLabel(state.month))+'</strong><button type="button" data-sec-action="next" aria-label="Próximo mês">›</button></div></div>'+
+  page.innerHTML='<div class="ssc-sec-hero"><div><span>SSC · CALENDÁRIO SECUNDÁRIO</span><h1>Calendário secundário</h1><p>Tarefas complementares, separadas da agenda principal e visíveis às pessoas autorizadas.</p></div><div class="ssc-sec-nav"><button type="button" data-sec-action="prev" aria-label="Mês anterior"'+(state.month===currentMonth()?' disabled':'')+'>‹</button><strong>'+esc(monthLabel(state.month))+'</strong><button type="button" data-sec-action="next" aria-label="Próximo mês"'+(state.month===shiftMonth(currentMonth(),1)?' disabled':'')+'>›</button></div></div>'+
    '<div class="ssc-sec-stats"><span><b>'+state.tasks.length+'</b> tarefas no mês</span><span><b>'+complete+'</b> concluídas</span><span><b>'+(state.tasks.length-complete)+'</b> pendentes</span></div>'+
    '<p id="sscSecMessage" class="ssc-sec-message" role="status"></p><div class="ssc-sec-layout"><div>'+calendarView()+dayView()+'</div>'+(creator?'<aside>'+personView()+userView()+'</aside>':'')+'</div>'+editor();
   if(state.error)setMessage(state.error,true);
@@ -138,7 +146,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(inactive&&creator){if(!confirm('Desativar esta pessoa? O histórico das atividades será mantido.'))return;const {error}=await db.from(peopleTable).update({ativo:false}).eq('id',inactive.dataset.secDeactivate);if(error)setMessage('Erro: '+error.message,true);else await load();return;}
   const act=e.target.closest('[data-sec-action]');if(!act)return;
   if(act.dataset.secAction==='prev'||act.dataset.secAction==='next'){
-   state.month=shiftMonth(state.month,act.dataset.secAction==='prev'?-1:1);state.day=startOfMonth(state.month);
+   const target=shiftMonth(state.month,act.dataset.secAction==='prev'?-1:1);if(!allowedMonth(target))return;state.month=target;state.day=target===currentMonth()?dateNow():startOfMonth(target);
    try{await load()}catch(ex){setMessage('Erro ao carregar mês: '+ex.message,true);}return;
   }
   if(act.dataset.secAction==='newcontact'&&creator){state.contactForm=true;render();return;}
@@ -153,6 +161,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(e.target.id!=='sscSecForm')return;e.preventDefault();
   const values=Object.fromEntries(new FormData(e.target).entries());
   if(!values.titulo?.trim()||!values.data)return;
+  if(values.data<minDate()||values.data>maxDate()){setMessage('Somente mês atual e próximo são permitidos.',true);return;}
   const form=e.target,submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
   let assigned=null;
   try{
@@ -182,6 +191,6 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   state.editing=null;state.month=values.data.slice(0,7);state.day=values.data;
   await load();
  });
- item.addEventListener('click',async()=>{navegar('calendario-secundario');item.classList.add('active');if(!state.loaded){try{await load()}catch(e){render();setMessage('Falha ao carregar calendário: '+e.message,true);}}else render();});
+ item.addEventListener('click',async()=>{navegar('calendario-secundario');item.classList.add('active');try{await load()}catch(e){render();setMessage('Falha ao carregar calendário: '+e.message,true);}});
  render();
 }
