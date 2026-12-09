@@ -67,7 +67,8 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   return '<div class="ssc-sec-box"><div class="ssc-sec-weekdays">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="ssc-sec-days">'+Array.from({length:cells},(_,i)=>{
    const n=i-offset+1;if(n<1||n>last)return '<span class="ssc-sec-blank"></span>';
    const date=state.month+'-'+pad(n),count=counts.get(date)||0;
-   return '<button type="button" class="ssc-sec-day'+(date===state.day?' selected':'')+(date===today()?' today':'')+'" data-sec-day="'+date+'"><b>'+n+'</b>'+(count?'<small>'+count+' tarefa'+(count===1?'':'s')+'</small>':'')+'</button>';
+   const done=state.tasks.filter(t=>t.data===date&&t.concluida).length;
+   return '<button type="button" class="ssc-sec-day'+(date===state.day?' selected':'')+(date===today()?' today':'')+'" data-sec-day="'+date+'" aria-pressed="'+(date===state.day)+'"><span class="ssc-sec-date-head"><b>'+n+'</b>'+(date===today()?'<span class="ssc-sec-today-label">Hoje</span>':'')+'</span>'+(count?'<span class="ssc-sec-day-count">'+(count-done?'<small class="sec-pending">'+(count-done)+' pend.</small>':'')+(done?'<small class="sec-done">'+done+' concl.</small>':'')+'</span>':'')+'</button>';
   }).join('')+'</div></div>';
  }
  function userView(){
@@ -85,12 +86,21 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(!creator)return '';
   return '<div class="ssc-sec-box ssc-sec-people"><div class="ssc-sec-box-head"><div><strong>Responsáveis pelas atividades</strong><small>Pessoas com ou sem cadastro na plataforma</small></div><button type="button" class="ssc-sec-primary" data-sec-action="newcontact">+ Adicionar pessoa</button></div>'+
   (state.contactForm?'<form id="sscSecContactForm" class="ssc-sec-contact-form"><label>Nome<input name="nome" required minlength="2" maxlength="160"></label><label>E-mail opcional<input type="email" name="email"></label><label>Cargo/Função<input name="cargo" maxlength="120"></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancelcontact">Cancelar</button><button type="submit" class="ssc-sec-primary">Cadastrar pessoa</button></div></form>':'')+
-  '<div class="ssc-sec-users">'+(state.people.length?state.people.map(p=>'<div class="ssc-sec-user"><div><b>'+esc(p.nome)+'</b><small>'+esc([p.cargo,p.email].filter(Boolean).join(' · ')||'Sem e-mail')+'</small></div><button type="button" class="ssc-sec-revoke" data-sec-deactivate="'+esc(p.id)+'">Desativar</button></div>').join(''):'<p class="ssc-sec-muted">Cadastre uma pessoa para atribuir uma tarefa.</p>')+'</div></div>';
+  '<p class="ssc-sec-muted">'+state.users.length+' usuário(s) da plataforma disponíveis automaticamente. Contatos externos:</p><div class="ssc-sec-users">'+(state.people.length?state.people.map(p=>'<div class="ssc-sec-user"><div><b>'+esc(p.nome)+'</b><small>'+esc([p.cargo,p.email].filter(Boolean).join(' · ')||'Sem e-mail')+'</small></div><button type="button" class="ssc-sec-revoke" data-sec-deactivate="'+esc(p.id)+'">Desativar</button></div>').join(''):'<p class="ssc-sec-muted">Os usuários cadastrados já estão disponíveis na criação da tarefa. Adicione aqui somente pessoas externas.</p>')+'</div></div>';
+ }
+ function responsibleOptions(){
+  const normEmail=e=>String(e||'').trim().toLowerCase();
+  const out=state.users.map(u=>({key:'user:'+u.usuario_id,nome:u.nome||u.email,email:u.email||'',cargo:u.perfil||'',contact:state.people.find(p=>normEmail(p.email)&&normEmail(p.email)===normEmail(u.email))}));
+  const emails=new Set(out.map(p=>normEmail(p.email)).filter(Boolean));
+  for(const p of state.people)if(!emails.has(normEmail(p.email)))out.push({key:'contact:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'',contact:p});
+  return out.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
  }
  function editor(){
   if(!creator||!state.editing)return '';
-  const x=state.editing;
-  return '<div class="ssc-sec-overlay"><form id="sscSecForm" class="ssc-sec-editor"><h3>'+(x.id?'Editar tarefa':'Nova tarefa')+'</h3><label>Título<input name="titulo" maxlength="180" required value="'+esc(x.titulo||'')+'"></label><label>Data<input type="date" name="data" required value="'+esc(x.data||state.day)+'"></label><label>Descrição<textarea name="descricao" rows="4" maxlength="5000">'+esc(x.descricao||'')+'</textarea></label><label>Responsável<select name="responsavel_id"><option value="">Sem responsável</option>'+state.people.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===x.responsavel_id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancel">Cancelar</button><button type="submit" class="ssc-sec-primary">Salvar tarefa</button></div></form></div>';
+  const x=state.editing,options=responsibleOptions();
+  const selected=options.find(p=>p.contact?.id===x.responsavel_id)?.key||'';
+  if(x.responsavel_id&&!selected)options.unshift({key:'existing:'+x.responsavel_id,nome:x.responsavel_nome||'Responsável anterior',email:'',cargo:'Cadastro inativo'});
+  return '<div class="ssc-sec-overlay"><form id="sscSecForm" class="ssc-sec-editor"><h3>'+(x.id?'Editar tarefa':'Nova tarefa')+'</h3><label>Título<input name="titulo" maxlength="180" required value="'+esc(x.titulo||'')+'"></label><label>Data<input type="date" name="data" required value="'+esc(x.data||state.day)+'"></label><label>Descrição<textarea name="descricao" rows="4" maxlength="5000">'+esc(x.descricao||'')+'</textarea></label><label>Responsável<select name="responsavel_id"><option value="">Sem responsável</option>'+options.map(p=>'<option value="'+esc(p.key)+'"'+(p.key===(selected||'existing:'+x.responsavel_id)?' selected':'')+'>'+esc(p.nome+(p.cargo?' · '+p.cargo:'')+(p.email?' · '+p.email:''))+'</option>').join('')+'</select></label><div class="ssc-sec-editor-actions"><button type="button" data-sec-action="cancel">Cancelar</button><button type="submit" class="ssc-sec-primary">Salvar tarefa</button></div></form></div>';
  }
  function render(){
   const complete=state.tasks.filter(x=>x.concluida).length;
@@ -133,7 +143,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   }
   if(act.dataset.secAction==='newcontact'&&creator){state.contactForm=true;render();return;}
   if(act.dataset.secAction==='cancelcontact'&&creator){state.contactForm=false;render();return;}
-  if(act.dataset.secAction==='new'&&creator){state.editing={data:state.day,titulo:'',descricao:''};render();}
+  if(act.dataset.secAction==='new'&&creator){try{await load();state.editing={data:state.day,titulo:'',descricao:''};render();}catch(ex){setMessage('Falha ao consultar responsáveis: '+ex.message,true);}}
   if(act.dataset.secAction==='cancel'){state.editing=null;render();}
  });
  page.addEventListener('input',e=>{if(e.target.id==='sscSecSearch'){state.query=e.target.value;const old=e.target.selectionStart;render();const search=page.querySelector('#sscSecSearch');search?.focus();search?.setSelectionRange(old,old);}});
@@ -143,13 +153,32 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   if(e.target.id!=='sscSecForm')return;e.preventDefault();
   const values=Object.fromEntries(new FormData(e.target).entries());
   if(!values.titulo?.trim()||!values.data)return;
-  const assigned=state.people.find(p=>p.id===values.responsavel_id);
+  const form=e.target,submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
+  let assigned=null;
+  try{
+   if(values.responsavel_id.startsWith('existing:')){
+    if(state.editing?.responsavel_id!==values.responsavel_id.slice(9))throw Error('Responsável anterior inválido.');
+    assigned={id:state.editing.responsavel_id,nome:state.editing.responsavel_nome};
+   }else if(values.responsavel_id){
+    const option=responsibleOptions().find(p=>p.key===values.responsavel_id);
+    if(!option)throw Error('Responsável indisponível. Atualize a lista.');
+    assigned=option.contact;
+    if(!assigned){
+     // Reuse an existing contact, including an inactive one, before creating a link.
+     const lookup=await db.from(peopleTable).select('id,nome,email,ativo').ilike('email',String(option.email).replace(/[%_\\]/g,c=>'\\'+c)).limit(1).maybeSingle();
+     if(lookup.error)throw lookup.error;
+     if(lookup.data){assigned=lookup.data;if(!assigned.ativo){const result=await db.from(peopleTable).update({ativo:true}).eq('id',assigned.id);if(result.error)throw result.error;}}
+     else {const result=await db.from(peopleTable).insert({nome:option.nome,email:option.email||null,cargo:option.cargo,criado_por:uid}).select('id,nome').single();if(result.error)throw result.error;assigned=result.data;}
+    }
+    assigned={...assigned,nome:option.nome};
+   }
+  }catch(error){submit.disabled=false;setMessage('Falha ao vincular responsável: '+error.message,true);return;}
   const payload={titulo:values.titulo.trim(),descricao:(values.descricao||'').trim(),data:values.data,responsavel_id:assigned?.id||null,responsavel_nome:assigned?.nome||'',atualizado_em:new Date().toISOString()};
   const existing=state.editing;
   const response=existing?.id
    ?await db.from(taskTable).update(payload).eq('id',existing.id)
    :await db.from(taskTable).insert({...payload,criado_por:uid});
-  if(response.error){setMessage('Falha ao salvar tarefa: '+response.error.message,true);return;}
+  if(response.error){submit.disabled=false;setMessage('Falha ao salvar tarefa: '+response.error.message,true);return;}
   state.editing=null;state.month=values.data.slice(0,7);state.day=values.data;
   await load();
  });
