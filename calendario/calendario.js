@@ -164,7 +164,8 @@ export async function mountCalendar({db,perfil,navegar}){
     const when=iso(d);if(!occursOn(r,when))continue;
     const marked=checks.get(r.id+'|'+when);
     seen.set(r.id+'|'+when,{...r,publish_due:when,report_month:when.slice(0,7),
-      done:marked===undefined?(when===r.publish_due?Boolean(r.done):false):marked,
+      done:marked===undefined?(when===r.publish_due?Boolean(r.done):false):Boolean(marked.done),
+      done_at:marked===undefined?(when===r.publish_due?r.done_at:null):marked.done_at,
       series_date:r.publish_due,occurrence_date:when,virtual:when!==r.publish_due});
    }
   }
@@ -178,9 +179,7 @@ export async function mountCalendar({db,perfil,navegar}){
  const audienceBadge=r=>r.atividade_superint
   ?'<span class="cal-audience cal-audience-superint" title="Atividade restrita à Superintendência">Superint</span>'
   :'<span class="cal-audience cal-audience-general" title="Atividade Geral">Geral</span>';
- // TODO Supabase: gravar done_at ao marcar Feito (coluna nova em ssc_agenda_reports e ssc_agenda_ocorrencias).
- // Enquanto a coluna não existir, "Concluído com atraso" só aparece se done_at vier no registro.
- const status=r=>r.done?(r.done_at&&r.publish_due&&String(r.done_at).slice(0,10)>r.publish_due?['donelate','Concluído com atraso']:['done','Concluído']):r.publish_due&&r.publish_due<today?['late','Com atraso']:r.recurring?['ongoing','Em andamento']:r.publish_due?['scheduled','Programado']:['unscheduled','A programar'];
+ const status=r=>r.done?(r.done_at&&r.publish_due&&iso(new Date(r.done_at))>r.publish_due?['donelate','Concluído com atraso']:['done','Concluído']):r.publish_due&&r.publish_due<today?['late','Com atraso']:r.recurring?['ongoing','Em andamento']:r.publish_due?['scheduled','Programado']:['unscheduled','A programar'];
  const STATUS_ORDER=[['late','Com atraso'],['unscheduled','A programar'],['scheduled','Programado'],['ongoing','Em andamento'],['donelate','Concluído com atraso'],['done','Concluído']];
  // Responsável = pessoas que recebem a tarefa. Registros antigos: usa o texto de info_owner.
  const owners=r=>{
@@ -202,16 +201,16 @@ export async function mountCalendar({db,perfil,navegar}){
  async function load(){
   if(state.busy)return false;state.busy=true;note('Carregando eventos e recorrências…');
   try{
-   const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,notes,atividade_superint,updated_at';
+   const fields='id,report_month,name,category,frequency,info_type,period_start,period_end,info_owner,publish_due,recurring,repeat_weekdays,repeat_until,repeat_every,participant_emails,done,done_at,notes,atividade_superint,updated_at';
    const [monthly,series,occurrences]=await Promise.all([
     db.from('ssc_agenda_reports').select(fields).in('report_month',[current,next]).limit(3000),
     db.from('ssc_agenda_reports').select(fields).eq('recurring',true).not('publish_due','is',null).lt('publish_due',advance(next,1)+'-01').limit(3000),
-    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done').gte('occurrence_date',current+'-01').lt('occurrence_date',advance(next,1)+'-01').limit(5000)
+    db.from('ssc_agenda_ocorrencias').select('report_id,occurrence_date,done,done_at').gte('occurrence_date',iso(offset(date(current+'-01'),-7))).lte('occurrence_date',iso(offset(date(advance(next,1)+'-01'),6))).limit(5000)
    ]);
    for(const r of [monthly,series,occurrences])if(r.error)throw r.error;
    const map=new Map;for(const r of [...(monthly.data||[]),...(series.data||[])])map.set(r.id,r);
    state.masters=[...map.values()];
-   const checks=new Map((occurrences.data||[]).map(x=>[x.report_id+'|'+x.occurrence_date,x.done]));
+   const checks=new Map((occurrences.data||[]).map(x=>[x.report_id+'|'+x.occurrence_date,x]));
    state.data=expandAgenda(state.masters,checks);
    render();note('Dados sincronizados. Recorrências projetadas automaticamente nos meses visíveis.');return true;
   }catch(e){note('Erro ao consultar Agenda: '+(e.message||e),true);return false}
@@ -239,7 +238,7 @@ export async function mountCalendar({db,perfil,navegar}){
    ];
    $('calMetrics').innerHTML=values.map((x,i)=>'<div class="cal-metric" style="--tone:'+x.tone+';--tone-soft:'+x.tone+'19"><div class="cal-metric-icon" aria-hidden="true">'+x.icon+'</div><div class="cal-metric-info"><b class="cal-num">'+x.value+'</b><strong>'+x.label+'</strong><span>'+x.sub+'</span><div class="cal-metric-meter"><i style="width:'+(i===0?100:Math.round(x.value/count*100))+'%"></i></div></div></div>').join('');
  }
- function quickDone(r){return admin&&!r.done&&r.publish_due?'<button type="button" class="cal-quick" data-cal-quick="'+esc(r.id)+'" data-date="'+esc(r.publish_due)+'">✓ Feito</button>':''}
+ function quickDone(r){return admin&&r.publish_due?'<button type="button" class="cal-quick" data-cal-quick="'+esc(r.id)+'" data-date="'+esc(r.publish_due)+'" data-checked="'+(!r.done)+'">'+(r.done?'Reabrir':'Marcar como concluída')+'</button>':''}
  function monthly(){
   const d=date(state.month+'-01'),off=(d.getDay()+6)%7,n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),cells=Math.ceil((off+n)/7)*7;
   const all=filtered();
@@ -293,7 +292,7 @@ export async function mountCalendar({db,perfil,navegar}){
  }
  function schedule(){
   const rs=filtered();
-  return '<div class="cal-panel"><div class="cal-panel-title"><div><h3>Cronograma detalhado</h3><p>Dados de reporte, responsáveis, status e observações.</p></div><div class="cal-bar">'+(admin?'<button class="cal-btn" data-ca="copy">Copiar para próximo mês</button><button class="cal-btn primary" data-ca="new">+ Report</button>':'')+'</div></div><div class="cal-table-scroll"><table><thead><tr><th>REPORT / MATERIAL</th><th>TIPO / PERÍODO</th><th>DATA DO REPORT</th><th>RESPONSÁVEL</th><th>CONCLUÍDO</th><th>OBSERVAÇÕES / ORIENTAÇÕES</th>'+(admin?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+(rs.length?rs.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'<small>'+esc(r.category)+' · '+esc(r.frequency)+'</small></td><td>'+esc(r.info_type)+'<small>'+esc(r.period_start?fmt(r.period_start):'')+(r.period_end?' até '+fmt(r.period_end):'')+'</small></td><td>'+fmt(r.publish_due)+'</td><td>'+esc(ownerText(r))+'</td><td>'+badge(r)+(admin?'<div><label style="font-size:10px"><input type="checkbox" data-cal-done="'+r.id+'" data-date="'+esc(r.publish_due||'')+'" '+(r.done?'checked':'')+'> Feito</label></div>':'')+'</td><td style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:260px">'+esc(r.notes||'—')+'</td>'+(admin?'<td>'+edit(r)+'</td>':'')+'</tr>').join(''):'<tr><td colspan="7" style="text-align:center;padding:30px">Nenhum report encontrado.</td></tr>')+'</tbody></table></div></div>';
+  return '<div class="cal-panel"><div class="cal-panel-title"><div><h3>Cronograma detalhado</h3><p>Dados de reporte, responsáveis, status e observações.</p></div><div class="cal-bar">'+(admin?'<button class="cal-btn" data-ca="copy">Copiar para próximo mês</button><button class="cal-btn primary" data-ca="new">+ Report</button>':'')+'</div></div><div class="cal-table-scroll"><table><thead><tr><th>REPORT / MATERIAL</th><th>TIPO / PERÍODO</th><th>DATA DO REPORT</th><th>RESPONSÁVEL</th><th>CONCLUÍDO</th><th>OBSERVAÇÕES / ORIENTAÇÕES</th>'+(admin?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+(rs.length?rs.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'<small>'+esc(r.category)+' · '+esc(r.frequency)+'</small></td><td>'+esc(r.info_type)+'<small>'+esc(r.period_start?fmt(r.period_start):'')+(r.period_end?' até '+fmt(r.period_end):'')+'</small></td><td>'+fmt(r.publish_due)+'</td><td>'+esc(ownerText(r))+'</td><td>'+badge(r)+quickDone(r)+'</td><td style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:260px">'+esc(r.notes||'—')+'</td>'+(admin?'<td>'+edit(r)+'</td>':'')+'</tr>').join(''):'<tr><td colspan="7" style="text-align:center;padding:30px">Nenhum report encontrado.</td></tr>')+'</tbody></table></div></div>';
  }
  function onepage(){const rs=filtered();return '<div class="cal-panel"><div class="cal-panel-title"><div><h3>One Page da Agenda</h3><p>Visão executiva para impressão / PDF.</p></div><button class="cal-btn primary" data-ca="print">Gerar PDF</button></div><div class="cal-one-scroll"><div class="cal-onepage"><small>SSC · AGENDA EXECUTIVA</small><h2>'+esc(monthText(state.month))+'</h2><p>'+rs.length+' entregas · '+rs.filter(r=>r.done).length+' concluídas</p><table><thead><tr><th>DATA</th><th>REPORT</th><th>RESPONSÁVEL</th><th>OBSERVAÇÕES</th><th>STATUS</th></tr></thead><tbody>'+(rs.length?rs.map(r=>'<tr><td>'+fmt(r.publish_due)+'</td><td><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'<small>'+esc(r.category)+'</small></td><td>'+esc(ownerText(r))+'</td><td style="white-space:pre-wrap">'+esc(r.notes||'—')+'</td><td>'+esc(status(r)[1])+'</td></tr>').join(''):'<tr><td colspan="5">Sem entregas no período.</td></tr>')+'</tbody></table></div></div></div>'}
  function catalog(){return '<div class="cal-panel"><div class="cal-panel-title"><div><h3>Catálogo de Reports</h3><p>Modelos de entregas recorrentes.</p></div>'+(admin?'<button class="cal-btn primary" data-ca="loadmodels">Carregar modelos no mês</button>':'')+'</div><div class="cal-catalog">'+models.map((m,i)=>'<div class="cal-catalog-card"><div class="cal-catalog-icon" aria-hidden="true">'+(m[1]==='Indicadores'?'▥':m[1]==='Operação'?'⚡':m[1]==='Orçamento'?'▤':m[1]==='Qualidade'?'✓':'▣')+'</div><strong>'+esc(m[0])+'</strong><p>'+esc(m[4])+'</p><small>'+esc(m[1])+' · '+esc(m[2])+'</small>'+(admin?'<button class="cal-btn" data-ca="template" data-index="'+i+'">+ Adicionar</button>':'')+'</div>').join('')+'</div></div>'}
@@ -479,10 +478,12 @@ export async function mountCalendar({db,perfil,navegar}){
    const {error}=await db.from('ssc_agenda_reports').delete().eq('id',r.id);if(error)return note('Erro ao excluir: '+error.message,true);close();await load();}
  async function done(id,checked,day){if(!admin)return;
   const master=state.masters.find(x=>x.id===id);if(!master)return;
+  const stamp=new Date().toISOString();
+  const payload={done:checked,done_at:checked?stamp:null,updated_at:stamp};
   const request=master.recurring&&day
-   ?db.from('ssc_agenda_ocorrencias').upsert({report_id:id,occurrence_date:day,done:checked,updated_at:new Date().toISOString()},{onConflict:'report_id,occurrence_date'})
-   :db.from('ssc_agenda_reports').update({done:checked,updated_at:new Date().toISOString()}).eq('id',id);
-  const {error}=await request;if(error)return note('Erro ao atualizar: '+error.message,true);await load();
+   ?db.from('ssc_agenda_ocorrencias').upsert({report_id:id,occurrence_date:day,...payload},{onConflict:'report_id,occurrence_date'}).select('report_id,occurrence_date,done,done_at')
+   :db.from('ssc_agenda_reports').update(payload).eq('id',id).select('id,done,done_at');
+  try{const {data,error}=await request;if(error)throw error;if(data?.length!==1||data[0].done!==checked)throw Error('A gravação não foi confirmada.');if(!await load())throw Error('Gravado, mas a consulta falhou; recarregue a página.');note(checked?'Conclusão registrada.':'Atividade reaberta.');}catch(e){note('Erro ao atualizar: '+e.message,true);}
  }
  async function loadModels(){
    if(!admin)return;
@@ -531,7 +532,7 @@ export async function mountCalendar({db,perfil,navegar}){
   const day=e.target.closest('[data-cal-day]');if(day){state.day=day.dataset.calDay;render();return}
   const pm=e.target.closest('[data-cal-pmode]');if(pm){state.peopleMode=pm.dataset.calPmode;render();return}
   const pp=e.target.closest('[data-cal-person]');if(pp){state.person=pp.dataset.calPerson;render();return}
-  const qd=e.target.closest('[data-cal-quick]');if(qd&&admin){qd.disabled=true;done(qd.dataset.calQuick,true,qd.dataset.date);return}
+  const qd=e.target.closest('[data-cal-quick]');if(qd&&admin){qd.disabled=true;done(qd.dataset.calQuick,qd.dataset.checked==='true',qd.dataset.date).finally(()=>{qd.disabled=false});return}
   const vis=e.target.closest('[data-cal-visibility]');
   if(vis&&canSeeSuperint){state.visibility=vis.dataset.calVisibility;render();return}
   const btn=e.target.closest('[data-ca]');if(!btn)return;const act=btn.dataset.ca;
