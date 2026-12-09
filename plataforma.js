@@ -1278,6 +1278,28 @@ window.__SSC_ON_JUST_CHANGE=()=>{
 
 // ---------- Administração (novo layout; usa as RPCs já existentes) ----------
 const ADM={users:[],filtro:'todos',busca:'',aberto:null};
+function sscRecoveryDialog(title,description){
+ const dialog=document.createElement('dialog');dialog.className='ssc-recovery-dialog';
+ dialog.innerHTML='<h2></h2><p></p><div class="ssc-rec-body"></div><p class="ssc-rec-status" role="status"></p><button type="button" class="ssc-rec-close">Fechar</button>';
+ dialog.querySelector('h2').textContent=title;dialog.querySelector('p').textContent=description;
+ dialog.querySelector('.ssc-rec-close').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{dialog.querySelectorAll('input').forEach(i=>i.value='');dialog.remove()},{once:true});
+ document.body.append(dialog);dialog.showModal();return dialog;
+}
+async function admEmitirRecuperacao(u,button){
+ if(perfil?.perfil!=='criador'||!u.aprovado||!['superint','gerente','coordenador'].includes(u.perfil))return;
+ if(!confirm('Confirme que verificou a identidade de '+u.email+' diretamente pelo Teams corporativo (ou pessoalmente) e que a solicitação é legítima. O código dá acesso à conta e deve ser entregue exclusivamente ao titular.'))return;
+ button.disabled=true;
+ try{
+  const {data,error}=await db.functions.invoke('ssc-recuperacao-assistida',{body:{usuario_id:u.usuario_id,identidade_verificada:true}});
+  if(error){let message='Não foi possível emitir o código.';try{message=(await error.context.json()).error||message}catch{}throw Error(message);}
+  if(!data?.codigo)throw Error('Código indisponível.');
+  const d=sscRecoveryDialog('Código de recuperação','Entregue somente ao titular '+u.email+' por conversa privada no Teams corporativo. O código é de uso único, possui validade limitada e permite recuperar a conta. Não o encaminhe em grupos.');
+  const body=d.querySelector('.ssc-rec-body'),input=document.createElement('input');input.type='text';input.readOnly=true;input.value=data.codigo;input.setAttribute('aria-label','Código de recuperação');input.autocomplete='off';body.append(input);
+  const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar código';body.append(copy);
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);d.querySelector('.ssc-rec-status').textContent='Código copiado. Envie somente ao titular.'}catch{input.select();d.querySelector('.ssc-rec-status').textContent='Selecione e copie o código manualmente.'}};
+ }catch(e){alert(e.message||'Não foi possível emitir o código.')}finally{button.disabled=false;}
+}
 const ADM_ROLE_TXT={criador:'Criador',superint:'Superintendência',gerente:'Gerente',coordenador:'Coordenador',pendente:'Pendente'};
 function montarAdministracao(comps){
  const tl=[...comps].sort().slice(-12);
@@ -1311,6 +1333,7 @@ function admEditor(u){
   '<label class="adm-f-reg-wrap">Regional<select class="adm-f-reg">'+selectOpts(REGIONAIS,reg)+'</select></label>'+
   '<label class="adm-f-coord-wrap">Coordenação<select class="adm-f-coord" data-coord="'+escapeHTML(coord||'')+'"></select></label>'+
   '<button type="button" class="adm-btn ok" data-adm-save>Salvar permissões</button>'+
+  (u.aprovado&&['superint','gerente','coordenador'].includes(u.perfil)?'<button type="button" class="adm-btn" data-adm-recover>Emitir código de recuperação</button>':'')+
   (u.usuario_id===perfil.usuario_id?'':'<button type="button" class="adm-btn no" data-adm-del>Excluir conta</button>')+'<span class="adm-status"></span></div>';
 }
 function admConfigEditor(box){
@@ -1357,6 +1380,7 @@ async function listarUsuarios(){
   const u=ADM.users.find(x=>x.usuario_id===host.dataset.uid);if(!u)return;
   const status=(e.target.closest('.adm-edit')||host).querySelector('.adm-status')||{textContent:''};
   if(e.target.closest('[data-adm-adj]')){ADM.aberto=ADM.aberto===u.usuario_id?null:u.usuario_id;admRenderUsuarios();return}
+  if(e.target.closest('[data-adm-recover]')){await admEmitirRecuperacao(u,e.target.closest('[data-adm-recover]'));return}
   if(e.target.closest('[data-adm-save]')){const ed=e.target.closest('.adm-edit');await admSalvar(u,ed.querySelector('.adm-f-role').value,ed.querySelector('.adm-f-reg').value,ed.querySelector('.adm-f-coord').value,status);return}
   if(e.target.closest('[data-adm-del]')){
    if(u.usuario_id===perfil.usuario_id)return;
@@ -1526,46 +1550,60 @@ async function sscIdentificarEmail(){
 }
 $('su-email-novo').addEventListener('input',()=>{sscLimparCadastro();sscMsgCadastro('')});
 $('su-email-novo').addEventListener('blur',sscIdentificarEmail);
-$('su-recuperar').addEventListener('click',async()=>{
- const email=$('su-email').value.trim().toLowerCase();
- if(!email||!$('su-email').checkValidity()){msg.textContent='Informe seu e-mail na tela de login para recuperar a senha.';return}
- const button=$('su-recuperar');if(button.disabled)return;button.disabled=true;
- msg.textContent='Enviando instruções de recuperação de senha…';
- try{
-  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-  if(error)throw error;
-  msg.textContent='Se a conta estiver cadastrada, você receberá um e-mail com instruções para redefinir a senha.';
- }catch(e){msg.textContent='Não foi possível enviar a recuperação: '+(e.message||e)}finally{button.disabled=false}
+let sscRecoveryClient=null;
+function sscMostrarRedefinicao(){
+ sscRecoveryMode=true;
+ document.body.classList.remove('auth-ok');
+ auth.style.display='grid';
+ $('su-form').hidden=true;
+ $('su-cadastrar').hidden=true;
+ $('su-solicitacao').hidden=true;
+ $('su-recuperar').hidden=true;
+ $('su-reset-form').hidden=false;
+ msg.textContent='Informe e confirme a nova senha.';
+}
+$('su-recuperar').addEventListener('click',()=>{
+ const d=sscRecoveryDialog('Recuperar senha','Solicite um código ao responsável (perfil Criador) da plataforma, por conversa privada no Teams corporativo ou pessoalmente. Após a validação da sua identidade, informe aqui o código recebido. Não há envio de e-mail.');
+ const body=d.querySelector('.ssc-rec-body'),form=document.createElement('form');
+ form.innerHTML='<label for="ssc-recovery-code">Código de recuperação</label><input id="ssc-recovery-code" type="password" required autocomplete="off" maxlength="512" placeholder="Cole o código recebido"><button type="submit">Validar código</button>';
+ body.append(form);
+ form.onsubmit=async e=>{
+  e.preventDefault();const status=d.querySelector('.ssc-rec-status'),input=form.querySelector('input'),button=form.querySelector('button'),token=input.value.trim();
+  if(!token)return;
+  button.disabled=true;status.textContent='Validando código…';
+  try{
+   const client=createClient(conf.SUPABASE_URL,conf.SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:'ssc-recovery-transient',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+   const {data,error}=await client.auth.verifyOtp({token_hash:token,type:'recovery'});
+   input.value='';
+   if(error||!data?.session)throw Error('Código inválido, utilizado ou expirado. Solicite um novo código.');
+   if(!d.isConnected){await client.auth.signOut({scope:'local'});return;}
+   sscRecoveryClient=client;d.close();sscMostrarRedefinicao();
+  }catch(e){status.textContent=e.message||'Não foi possível validar o código.';}finally{button.disabled=false;}
+ };
 });
 db.auth.onAuthStateChange(event=>{
  if(event==='PASSWORD_RECOVERY'){
   sscRecoveryMode=true;
-  setTimeout(()=>{
-   document.body.classList.remove('auth-ok');
-   auth.style.display='grid';
-   $('su-form').hidden=true;
-   $('su-cadastrar').hidden=true;
-   $('su-solicitacao').hidden=true;
-   $('su-recuperar').hidden=true;
-   $('su-reset-form').hidden=false;
-   msg.textContent='Informe e confirme a nova senha.';
-  },0);
+  setTimeout(sscMostrarRedefinicao,0);
  }
 });
 $('su-reset-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const pass=$('su-reset-pass').value;
  if(pass.length<8){msg.textContent='A senha deve ter pelo menos 8 caracteres.';return}
+ if(pass!==$('su-reset-confirm').value){msg.textContent='As senhas não coincidem.';return}
  const button=e.currentTarget.querySelector('[type=submit]');
+ const client=sscRecoveryClient||db;
  button.disabled=true; try{
-  const {error}=await db.auth.updateUser({password:pass});
+  const {error}=await client.auth.updateUser({password:pass});
   if(error)throw error;
   msg.textContent='Senha atualizada com sucesso. Entre novamente com a nova senha.';
   $('su-reset-form').hidden=true;
   $('su-form').hidden=false;
   $('su-cadastrar').hidden=false;
   $('su-recuperar').hidden=false;
-  await db.auth.signOut();
+  await client.auth.signOut({scope:'global'});
+  $('su-reset-form').reset();sscRecoveryClient=null;sscRecoveryMode=false;
  }catch(ex){msg.textContent='Falha ao redefinir senha: '+(ex.message||ex)}
  finally{button.disabled=false}
 });
