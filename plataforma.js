@@ -961,7 +961,7 @@ function sscSpIndicators(scope){
   const api=window.__SSC_JUST_API,rr=api?.rows?.()||[];
   rr.filter(r=>r['Região']===scope).forEach((r,i)=>add(r['Indicador'],i+1));
  }
- SSC_SPEECH.reports.filter(x=>x.escopo===scope).forEach(x=>add(x.indicador,x.ordem||999));
+ SSC_SPEECH.reports.filter(x=>x.escopo===scope&&x.indicador!==SSC_EXEC_KEY).forEach(x=>add(x.indicador,x.ordem||999));
  return [...items.values()].sort((a,b)=>a.order-b.order);
 }
 function sscSpItems(scope){
@@ -1082,43 +1082,12 @@ async function sscSpSave(item,page,{discurso,encaminhamento,aprovado}){
  SSC_SPEECH.reports=SSC_SPEECH.reports.filter(r=>!(r.escopo==='Superintendência'&&sscSpNorm(r.indicador)===sscSpNorm(item.name))).concat(data||payload);
 }
 
-function sscSpExecutive(items){
- const clean=t=>String(t??'').replace(/\s+/g,' ').trim();
- const concise=(t,max=300)=>{
-  const str=clean(t);if(str.length<=max)return str;
-  const end=str.lastIndexOf('. ',max);
-  if(end>=Math.floor(max*.45))return str.slice(0,end+1);
-  const cut=str.lastIndexOf(' ',max);return str.slice(0,cut>0?cut:max)+'…';
- };
- const parts={good:[],bad:[],neutral:[],actions:[]};
- for(const x of items){
-  const src=x.source?sscSpSource(x.source):null,kind=src?.kind||'neutral';
-  const report=x.report;
-  const manual=Boolean(report?.editado||report?.revisado);
-  // O resumo usa apenas comentários existentes; não infere causas nem ações.
-  const sourceComment=clean(x.source?.justificativa);
-  const note=clean(kind==='good'?report?.positivo:kind==='bad'?report?.atencao:'');
-  const base=manual?clean(x.discurso):sourceComment;
-  const comment=concise(note||base,340);
-  const metric=src?('Realizado '+src.real+' · Planejado '+src.plan+' · '+src.status):'Sem classificação mensal na fonte';
-  parts[kind].push({name:x.name,metric,comment,review:report?.revisado?'Revisado':'Não revisado'});
-  if(clean(report?.encaminhamento)&&kind!=='good')parts.actions.push({name:x.name,comment:concise(report.encaminhamento,340)});
- }
- return parts;
-}
-function sscSpExecutiveBody(items){
- const p=sscSpExecutive(items),esc=sscSpEsc;
- const group=(title,kind,rows,empty)=>'<section class="spx-group '+kind+'"><h3>'+esc(title)+' <span>'+rows.length+'</span></h3>'+
- (rows.length?'<ul>'+rows.map(r=>'<li><div><b>'+esc(r.name)+'</b>'+(r.review?'<small class="spx-review">'+esc(r.review)+'</small>':'')+'</div>'+
- (r.metric?'<small class="spx-metric">'+esc(r.metric)+'</small>':'')+
- (r.comment?'<p>'+esc(r.comment)+'</p>':'<p class="spx-muted">Sem comentário específico informado.</p>')+'</li>').join('')+'</ul>':'<p class="spx-muted">'+esc(empty)+'</p>')+'</section>';
- const summary=items.length?'Dos '+items.length+' indicadores desta apuração, '+p.good.length+' estão classificados como favoráveis, '+p.bad.length+' como desfavoráveis e '+p.neutral.length+' não têm classificação mensal confirmada.':'Não há indicadores disponíveis para esta competência e apuração.';
- return '<div class="spx-summary"><div class="spx-intro"><h3>Visão geral da Superintendência</h3><p>'+esc(summary)+'</p><small>Síntese dos comentários já disponíveis no Speech. Textos abreviados; consulte Por Indicadores para a íntegra.</small></div>'+
- '<div class="spx-kpis">'+[['Favoráveis',p.good.length,'good'],['Desfavoráveis',p.bad.length,'bad'],['Sem classificação',p.neutral.length,'neutral'],['Encaminhamentos',p.actions.length,'neutral']].map(([l,v,k])=>'<div class="'+k+'"><small>'+l+'</small><b>'+v+'</b></div>').join('')+'</div>'+
- '<div class="spx-groups">'+group('Resultados positivos','good',p.good,'Nenhum resultado favorável classificado na fonte.')+
- group('Desvios e motivos informados','bad',p.bad,'Nenhum resultado desfavorável classificado na fonte.')+
- group('Encaminhamentos registrados','neutral',p.actions,'Nenhum encaminhamento registrado para os indicadores que não estão classificados como favoráveis.')+
- group('Sem classificação confirmada','neutral',p.neutral,'Todos os indicadores possuem classificação mensal.')+'</div></div>';
+const SSC_EXEC_KEY='__SSC_RESUMO_EXECUTIVO__';
+function sscSpExecutiveBody(){
+ const r=SSC_SPEECH.reports.find(x=>x.escopo==='Superintendência'&&x.indicador===SSC_EXEC_KEY);
+ if(!r?.discurso)return '<article class="spx-narrative"><p>Não há resumo executivo gerado por IA para esta competência e apuração. A síntese será disponibilizada após a análise dos discursos e justificativas pelo assistente.</p></article>';
+ const format=t=>sscSpEsc(t).replace(/\[\[(verde|laranja|negrito)\|([^\[\]]+)\]\]/g,(_,k,v)=>'<strong class="spx-mark-'+k+'">'+v+'</strong>');
+ return '<article class="spx-narrative">'+String(r.discurso).split(/\n\s*\n/).filter(p=>p.trim()).map(p=>'<p>'+format(p.trim())+'</p>').join('')+'<footer>Gerado por IA a partir dos discursos e justificativas existentes · '+(r.revisado?'Revisado':'Pendente de revisão')+'</footer></article>';
 }
 
 async function renderSpeechSup(){
@@ -1156,7 +1125,7 @@ async function renderSpeechSup(){
  const pct=items.length?Math.round(approved/items.length*100):0;
  const resumo=SSC_SPEECH.supTab==='resumo';
  const tabs='<div class="spx-tabs" role="group" aria-label="Visão do Speech"><button type="button" data-spx-tab="resumo" aria-pressed="'+resumo+'" class="'+(resumo?'on':'')+'">Resumo</button><button type="button" data-spx-tab="indicadores" aria-pressed="'+(!resumo)+'" class="'+(!resumo?'on':'')+'">Por Indicadores</button></div>';
- root.innerHTML=resumo?tabs+'<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Visão geral dos discursos por indicador, com resultados, desvios e encaminhamentos.</p></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div><div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label><label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label><div class="sp2-progress"><div><b>'+approved+'</b> de <b>'+items.length+'</b> discursos aprovados</div><span><i style="width:'+pct+'%"></i></span></div></div><div class="spx-screen">'+sscSpExecutiveBody(items)+'</div><div class="ssc-sp-print-zone" hidden><article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1><p>Apuração '+sscSpEsc(SSC_SPEECH.versao)+' · '+approved+' de '+items.length+' discursos aprovados</p></header>'+sscSpExecutiveBody(items)+'</article></div></div>':tabs+'<div class="sp2"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Um discurso por indicador, com resultado, justificativa e encaminhamento. Os textos revisados ficam salvos.</p></div>'+
+ root.innerHTML=resumo?tabs+'<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Síntese integrada por IA dos discursos e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div><div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label><label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label><div class="sp2-progress"><div><b>'+approved+'</b> de <b>'+items.length+'</b> discursos aprovados</div><span><i style="width:'+pct+'%"></i></span></div></div><div class="spx-screen">'+sscSpExecutiveBody(items)+'</div><div class="ssc-sp-print-zone" hidden><article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1><p>Apuração '+sscSpEsc(SSC_SPEECH.versao)+' · '+approved+' de '+items.length+' discursos aprovados</p></header>'+sscSpExecutiveBody(items)+'</article></div></div>':tabs+'<div class="sp2"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Um discurso por indicador, com resultado, justificativa e encaminhamento. Os textos revisados ficam salvos.</p></div>'+
   '<div class="sp2-head-act"><div class="sp2-seg" role="group" aria-label="Modo"><button type="button" data-sp2-mode="indicadores" class="'+(SSC_SPEECH.mode!=='consolidado'?'on':'')+'">Por indicador</button><button type="button" data-sp2-mode="consolidado" class="'+(SSC_SPEECH.mode==='consolidado'?'on':'')+'">Roteiro consolidado</button></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div></div>'+
   '<div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label>'+
   '<label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label>'+
