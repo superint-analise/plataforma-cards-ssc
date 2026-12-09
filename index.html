@@ -7889,6 +7889,47 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
 <div class="su-toolbar" id="su-toolbar"><button class="su-btn ssc-tema-btn" type="button" onclick="v50ToggleTheme()" title="Alternar tema claro/escuro"></button><span id="su-quem"></span><button class="su-btn" id="su-sair">Sair</button></div>
-<script type="module" src="./plataforma.js?v=20261209-outlook-v1"></script>
+<style>
+#sscSpeechRoot .spx-tabs{display:flex;gap:6px;margin:0 0 12px;padding:5px;border:1px solid #31615A;background:#0B302C;border-radius:11px;width:fit-content}
+#sscSpeechRoot .spx-tabs button{border:0;border-radius:7px;background:transparent;color:#C8E5DF;font-weight:750;padding:10px 20px;cursor:pointer}
+#sscSpeechRoot .spx-tabs button.on{background:#009B91;color:#fff}
+#sscSpeechRoot .spx-tabs button:focus-visible{outline:2px solid #50EBE1;outline-offset:2px}
+#sscSpeechRoot .spx-summary{display:grid;gap:14px;margin-top:12px;color:#E8F6F4}
+#sscSpeechRoot .spx-intro,#sscSpeechRoot .spx-group,#sscSpeechRoot .spx-kpis>div{background:#0B302C;border:1px solid #31615A;border-radius:12px;padding:16px}
+#sscSpeechRoot .spx-intro h3,#sscSpeechRoot .spx-group h3{margin:0 0 8px;color:#E8F6F4;font-size:16px}
+#sscSpeechRoot .spx-intro p{margin:0 0 7px;line-height:1.65}
+#sscSpeechRoot .spx-intro small,#sscSpeechRoot .spx-muted,#sscSpeechRoot .spx-metric,#sscSpeechRoot .spx-review{color:#B7D6D0;font-size:12px}
+#sscSpeechRoot .spx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#sscSpeechRoot .spx-kpis small{display:block;font-size:12px;color:#C8E5DF}
+#sscSpeechRoot .spx-kpis b{display:block;font-size:27px;margin-top:5px;color:#E8F6F4}
+#sscSpeechRoot .spx-kpis .good b,#sscSpeechRoot .spx-group.good h3{color:#50EBE1}
+#sscSpeechRoot .spx-kpis .bad b,#sscSpeechRoot .spx-group.bad h3{color:#FACD91}
+#sscSpeechRoot .spx-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#sscSpeechRoot .spx-group h3 span{font-size:12px;margin-left:6px}
+#sscSpeechRoot .spx-group ul{padding:0;margin:0;list-style:none}
+#sscSpeechRoot .spx-group li{padding:11px 0;border-top:1px solid #31615A;overflow-wrap:anywhere}
+#sscSpeechRoot .spx-group li>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#sscSpeechRoot .spx-group li p{margin:5px 0 0;font-size:13px;line-height:1.55}
+#sscSpeechRoot .spx-metric{display:block;margin-top:4px}
+body:not(.v50-dark) #sscSpeechRoot .spx-tabs{background:#EAF5F1;border-color:#C5DBD4}
+body:not(.v50-dark) #sscSpeechRoot .spx-tabs button{color:#005852}
+body:not(.v50-dark) #sscSpeechRoot .spx-tabs button.on{color:#fff}
+body:not(.v50-dark) #sscSpeechRoot .spx-summary{color:#263433}
+body:not(.v50-dark) #sscSpeechRoot .spx-intro,body:not(.v50-dark) #sscSpeechRoot .spx-group,body:not(.v50-dark) #sscSpeechRoot .spx-kpis>div{background:#fff;border-color:#C5DBD4}
+body:not(.v50-dark) #sscSpeechRoot .spx-intro h3,body:not(.v50-dark) #sscSpeechRoot .spx-group h3,body:not(.v50-dark) #sscSpeechRoot .spx-kpis b{color:#005852}
+body:not(.v50-dark) #sscSpeechRoot .spx-intro small,body:not(.v50-dark) #sscSpeechRoot .spx-muted,body:not(.v50-dark) #sscSpeechRoot .spx-metric,body:not(.v50-dark) #sscSpeechRoot .spx-review,body:not(.v50-dark) #sscSpeechRoot .spx-kpis small{color:#49675F}
+body:not(.v50-dark) #sscSpeechRoot .spx-group li{border-color:#D8E5E1}
+body:not(.v50-dark) #sscSpeechRoot .spx-kpis .good b,body:not(.v50-dark) #sscSpeechRoot .spx-group.good h3{color:#087C62}
+body:not(.v50-dark) #sscSpeechRoot .spx-kpis .bad b,body:not(.v50-dark) #sscSpeechRoot .spx-group.bad h3{color:#A8620A}
+@media(max-width:760px){#sscSpeechRoot .spx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sscSpeechRoot .spx-groups{grid-template-columns:1fr}}
+@media print{body.ssc-speech-print #sscSpeechRoot .spx-tabs,body.ssc-speech-print #sscSpeechRoot .spx-screen,body.ssc-speech-print #sscSpeechRoot .spx .sp2-head,body.ssc-speech-print #sscSpeechRoot .spx .sp2-bar{display:none!important}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary{color:#263433!important}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-intro,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-group,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-kpis>div{background:#fff!important;border-color:#D8E5E1!important;break-inside:auto}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-groups{display:block}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-group{margin-bottom:12px}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-group li{break-inside:avoid;border-color:#D8E5E1!important}
+body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary h3,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary small,body.ssc-speech-print #sscSpeechRoot .ssc-sp-document .spx-summary b{color:#005852!important}}
+</style>
+<script type="module" src="./plataforma.js?v=20261209-speech-resumo-v1"></script>
 </body>
 </html>
