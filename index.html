@@ -6071,6 +6071,7 @@ function renderAllRegionTables(){
   sscAnaliticoBar();
   const mens=document.getElementById('sscMensalConsolidacao');if(mens){mens.hidden=SSC_AN.view!=='mensal';if(!mens.hidden&&window.__SSC_MONTHLY)window.__SSC_MONTHLY.render(mens).catch(console.error);} 
   const controls=document.querySelector('#view-tables .ssc-ind-coord-filter');if(controls)controls.hidden=SSC_AN.view==='mensal';
+  const outerFilters=document.querySelector('#view-tables .ssc-tables-filters');if(outerFilters){outerFilters.hidden=SSC_AN.view==='mensal';outerFilters.style.display=SSC_AN.view==='mensal'?'none':'';}
   const accumulatedPeriodFilter=document.querySelector('#sscPeriodTables')?.closest('.filter');if(accumulatedPeriodFilter)accumulatedPeriodFilter.hidden=SSC_AN.view==='mensal';
   sscTableBindFilters();
   sscTableSyncFilters();
@@ -7777,14 +7778,14 @@ function sscAnaliticoBar(){
  const el=document.getElementById("sscAnaliticoInfo");if(!el)return;
  const vis='<div class="ssc-an-seg" role="group" aria-label="Visão dos valores"><button type="button" class="'+(SSC_AN.view==="mensal"?"on":"")+'" onclick="sscSetAnView(\'mensal\')">Mensal</button><button type="button" class="'+(SSC_AN.view==="acumulado"?"on":"")+'" onclick="sscSetAnView(\'acumulado\')">Acumulado</button></div>';
  el.innerHTML=vis+(SSC_AN.view==="mensal"
-  ?'<span class="ssc-an-note">Fotografia oficial da competência: Planejado, Realizado, Avanço, mês anterior e comentários mensais. Indicadores acumulados no ano continuam acumulados na fonte, não representam necessariamente só o movimento do mês.</span>'
+  ?'<span class="ssc-an-note">Fotografia mensal por regional: planejado, realizado, avanço e justificativas da própria apuração, sem replicar o consolidado da Superintendência.</span>'
   :'<span class="ssc-an-note">Resultado acumulado publicado na base oficial do mês. Um comentário por indicador e competência.</span>');
 }
 function sscSetAnView(v){SSC_AN.view=v;renderAllRegionTables();}
 function sscSetAnWeek(s){SSC_AN.week=s;SSC_AN.view="mensal";renderAllRegionTables();}
 // Abre o Analítico já filtrado numa regional (link "Ver detalhes das coordenações").
 function sscOpenAnalitico(region){
-  if(region&&region!=="__GERAL__")sscTableRegionState.selected=new Set([region]);
+  if(region&&region!=="__GERAL__"){sscTableRegionState.selected=new Set([region]);window.__SSC_MONTHLY?.selectRegion?.(region);}
   switchView("tables");window.__SSC_RR_SIDEBAR_SYNC?.("tables");
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -8023,6 +8024,16 @@ body:not(.v50-dark) .ssc-recovery-dialog{background:#fff;color:#14302C;border-co
 body:not(.v50-dark) .ssc-recovery-dialog input{background:#fff;color:#14302C}
 body:not(.v50-dark) .ssc-recovery-dialog .ssc-rec-status{color:#A8620A}
 </style>
-<script type="module" src="./plataforma.js?v=20261209-recuperacao-assistida-v1"></script>
+<style>
+#view-tables .region-boundary.start,body.v50-dark #view-tables .region-boundary.start{color:#FFFFFF!important;opacity:1!important;font-weight:850!important;background:#005852!important;border-left:4px solid #F5AA41!important}
+#view-tables .region-boundary.start *{color:inherit!important;opacity:1!important}
+#view-tables .ssc-tables-filters[hidden]{display:none!important}
+#view-tables .ssc-demo-just,#view-tables .ssc-just-origin{display:inline-block;font-size:10px;font-weight:800;margin-bottom:5px;color:#A8620A}
+body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
+#view-tables .ssc-just-origin{color:#007A6F}body.v50-dark #view-tables .ssc-just-origin{color:#7FF3E6}
+#view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
+#view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
+</style>
+<script type="module" src="./plataforma.js?v=20261209-mensal-regional-v1"></script>
 </body>
 </html>

@@ -83,7 +83,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261209-avanco-inverso-v1');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261209-mensal-regional-v1');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -137,7 +137,7 @@ function navegar(view){
   if(view==='sup-speech'){SSC_SPEECH.supTab='resumo';SSC_SPEECH.edit='';renderSpeech(view);}
   if(view==='rr-speech')renderSpeech(view);
   if(view==='sup-onepage')renderOnepageSup();
-  if(view==='tables'&&window.__SSC_MONTHLY?.state?.rows){window.__SSC_MONTHLY.render('#sscMensalConsolidacao').catch(console.error);}
+  if(view==='tables'){window.__SSC_RENDER_TABLES?.();}
   if(view==='sup-span')renderSpanSup();
   if(view==='rr-span')renderSpanRR();
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');

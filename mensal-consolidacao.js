@@ -3,7 +3,10 @@
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
- const state={comp:'2026-11',versao:'parcial',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
+ const regionalTable='ssc_mensal_regional',allRegions=['Baixada','Centro Sul','Leste','Oeste','Vale'];
+ const regionalScopes=perfil?.aprovado?(['criador','superint'].includes(perfil.perfil)?allRegions:allRegions.filter(x=>x===perfil.regiao)):[];
+ const canEditRegional=reg=>perfil?.aprovado&&(['criador','superint'].includes(perfil.perfil)||(perfil.perfil==='gerente'&&perfil.regiao===reg));
+ const state={regiao:regionalScopes[0]||'',comp:'2026-11',versao:'parcial',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
  const labels={parcial:'Parcial',total:'Total'};
@@ -72,12 +75,12 @@ export function mountMonthlyConsolidation({db,perfil}){
  const sit=r=>{
   const v=r.valores||{},p=number(planned(v)),a=number(realized(v)),name=norm(r.indicador);
   const lower=/OPEX|PMSO|ERRO DE LEITURA|NAO LIDOS|PERDAS NAO TECNICAS|FORA PRAZO|RECLAMAC|\bIRL\b/.test(name);
-  const threshold=/CAPEX/.test(name)?.9:1;
+  const threshold=(/CAPEX/.test(name)&&!v.referencial)?0.9:1;
   if(p===null||a===null||p<0)return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Planejado ou realizado indisponível'};
   const good=lower?a<=p+1e-9:a>=p*threshold-1e-9;
   return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:lower&&p>0&&a===0?'∞%':(lower?a>0:p>0)?((lower?p/a:a/p)*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—',rule:lower?'Menor ou igual ao planejado':threshold===.9?'Maior ou igual a 90% do planejado':'Maior ou igual ao planejado'};
  };
- const just=r=>{const t=String(r.justificativa||'').trim();const short=t.length>165?t.slice(0,165).replace(/\s+\S*$/,'')+'…':t;return '<div class="ssc-mon-just-preview">'+esc(short||'Sem justificativa registrada')+'</div><button type="button" class="ssc-mon-open" data-mon-detail="'+esc(r.indicador)+'">'+(t?'Ver detalhes':'Adicionar justificativa')+'</button>'};
+ const just=r=>{const t=String(r.justificativa||'').trim();const origin=r.justificativa_origem==='demonstrativa'?'<span class="ssc-demo-just">Fictícia · demonstração</span>':r.justificativa_origem==='onepage_nominal'?'<span class="ssc-just-origin">Onepage · causa nominal</span>':r.justificativa_origem==='validada'?'<span class="ssc-just-origin">Validada</span>':'';if(sit(r).kind==='good'&&!t)return '<span class="ssc-mon-nojust">Meta atingida</span>';const short=t.length>165?t.slice(0,165).replace(/\s+\S*$/,'')+'…':t;return origin+'<div class="ssc-mon-just-preview">'+esc(short||'Sem justificativa registrada')+'</div><button type="button" class="ssc-mon-open" data-mon-detail="'+esc(r.indicador)+'">'+(t?'Ver detalhes':'Adicionar justificativa')+'</button>'};
  const tableHTML=rows=>{
   const list=rows.map(r=>({...r,__b:blocoOf(r)}));
   // agrupa blocos contíguos (ordem do Onepage)
@@ -86,12 +89,12 @@ export function mountMonthlyConsolidation({db,perfil}){
    if(i===0||list[i-1].__b!==r.__b){let n=1;while(list[i+n]&&list[i+n].__b===r.__b)n++;cell='<td class="block-label" rowspan="'+n+'">'+esc(r.__b.toUpperCase())+'</td>'}
    const v=r.valores||{},st=sit(r);
    return '<tr>'+cell+'<td class="indicator-name"><button type="button" class="ssc-mon-ind-link" data-mon-detail="'+esc(r.indicador)+'">'+esc(r.indicador)+'</button></td><td class="planned-cell">'+esc(planned(v))+'</td>'+
-    '<td>'+esc(realized(v))+'</td><td><span class="advance-badge '+(st.kind==='bad'?'advance-bad':st.kind==='good'?'advance-ok':'')+'">'+esc(st.advance)+'</span></td>'+
+    '<td>'+esc(realized(v))+(v['Realizado R$ MM']!=null?'<small class="ssc-mon-money">R$ '+esc(v['Realizado R$ MM'])+' mi</small>':'')+'</td><td><span class="advance-badge '+(st.kind==='bad'?'advance-bad':st.kind==='good'?'advance-ok':'')+'">'+esc(st.advance)+'</span></td>'+
     '<td><span class="ssc-mon-sit '+st.kind+'">'+esc(st.label)+'</span></td><td class="ssc-mon-just-td">'+just(r)+'</td></tr>';
   }).join('');
   const ok=list.filter(r=>sit(r).kind==='good').length,bad=list.filter(r=>sit(r).kind==='bad').length;
   return '<section class="card all-tables-card ssc-mon-card"><div class="v41-thead"><span class="v41-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M6 20V9l6-5 6 5v11M9 12h6M9 16h6"/></svg></span>'+
-   '<div class="v41-thead-t"><strong>Superintendência · Mensal</strong><small>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+' · '+list.length+' indicadores</small></div>'+
+   '<div class="v41-thead-t"><strong>'+esc(state.regiao||'Regional')+' · Mensal</strong><small>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+' · '+list.length+' indicadores</small></div>'+
    '<div class="v41-thead-r"><span class="v41-pill ok">'+ok+' dentro da meta</span>'+(bad?'<span class="v41-pill bad">'+bad+' fora da meta</span>':'')+'</div></div>'+
    '<div class="data-table-block"><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Avanço</th><th>Situação</th><th>Justificativa</th></tr></thead><tbody>'+body+'</tbody></table></div></div></section>';
  };
@@ -126,20 +129,20 @@ export function mountMonthlyConsolidation({db,perfil}){
  };
 
  function openDetail(indicator,root){
-  if(!permitted)return;const row=state.rows.find(r=>r.indicador===indicator);if(!row)return;
-  const comp=state.comp,versao=state.versao,original=String(row.justificativa||''),st=sit(row),v=row.valores||{};
+  if(!regionalScopes.includes(state.regiao))return;const row=state.rows.find(r=>r.indicador===indicator);if(!row)return;
+  const comp=state.comp,versao=state.versao,regiao=state.regiao,original=String(row.justificativa||''),st=sit(row),v=row.valores||{};
   const dialog=document.createElement('dialog');dialog.className='ssc-mon-detail-dialog';
   const metric=(l,x,k='')=>'<div class="ssc-mon-detail-kpi '+k+'"><small>'+esc(l)+'</small><strong>'+esc(x)+'</strong></div>';
-  dialog.innerHTML='<div class="ssc-mon-detail-head"><div><small>ANALÍTICO MENSAL · '+esc(monthLabel(comp))+' · '+esc(labels[versao])+'</small><h2>'+esc(indicator)+'</h2><p>'+esc(blocoOf(row))+'</p></div><button type="button" data-close aria-label="Fechar detalhes">✕</button></div>'+
+  dialog.innerHTML='<div class="ssc-mon-detail-head"><div><small>ANALÍTICO MENSAL · '+esc(regiao)+' · '+esc(monthLabel(comp))+' · '+esc(labels[versao])+'</small><h2>'+esc(indicator)+'</h2><p>'+esc(blocoOf(row))+'</p></div><button type="button" data-close aria-label="Fechar detalhes">✕</button></div>'+
    '<div class="ssc-mon-detail-body"><div class="ssc-mon-detail-grid">'+metric('Planejado',planned(v))+metric('Realizado',realized(v))+metric('Avanço',st.advance,st.kind)+metric('Situação',st.label,st.kind)+'</div><p class="ssc-mon-detail-rule">Regra: '+esc(st.rule)+'</p>'+
-   '<section class="ssc-mon-detail-comment"><h3>Justificativa completa</h3><div data-comment>'+esc(original||'Sem justificativa registrada.')+'</div><textarea data-editor rows="8" maxlength="12000" hidden aria-label="Editar justificativa">'+esc(original)+'</textarea></section><p data-message role="status"></p></div>'+
+   '<section class="ssc-mon-detail-comment"><h3>Justificativa completa'+(row.justificativa_origem==='demonstrativa'?' · FICTÍCIA / DEMONSTRAÇÃO':row.justificativa_origem==='onepage_nominal'?' · Onepage nominal':'')+'</h3><div data-comment>'+esc(original||'Sem justificativa registrada.')+'</div><textarea data-editor rows="8" maxlength="12000" hidden aria-label="Editar justificativa">'+esc(original)+'</textarea></section><p data-message role="status"></p></div>'+
    '<div class="ssc-mon-detail-foot"><button type="button" data-close>Fechar</button><button type="button" data-edit>'+ (original.trim()?'Editar justificativa':'Adicionar justificativa')+'</button><button type="button" data-save hidden>Salvar justificativa</button></div>';
   document.body.appendChild(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   const btn=dialog.querySelector('[data-save]'),editor=dialog.querySelector('[data-editor]'),edit=dialog.querySelector('[data-edit]'),comment=dialog.querySelector('[data-comment]'),msg=dialog.querySelector('[data-message]');
   dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());
-  edit.onclick=()=>{if(!state.stored){msg.textContent='Consolide primeiro esta apuração no Analítico para editar.';return;}comment.hidden=true;editor.hidden=false;edit.hidden=true;btn.hidden=false;editor.focus();};
+  edit.hidden=!canEditRegional(regiao);edit.onclick=()=>{if(!canEditRegional(regiao))return;if(!state.stored){msg.textContent='Consolide primeiro esta apuração no Analítico para editar.';return;}comment.hidden=true;editor.hidden=false;edit.hidden=true;btn.hidden=false;editor.focus();};
   btn.onclick=async()=>{const text=editor.value.trim();if(text===original){dialog.close();return;}btn.disabled=true;dialog.querySelectorAll('[data-close]').forEach(b=>b.disabled=true);msg.textContent='Salvando…';
-   try{const {data,error}=await db.from(table).update({justificativa:text,atualizado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}).eq('competencia',comp).eq('versao',versao).eq('indicador',indicator).eq('justificativa',original).select('indicador').maybeSingle();if(error)throw error;if(!data)throw Error('Registro alterado. Feche e atualize a página antes de editar.');dialog.close();if(state.comp===comp&&state.versao===versao){await render(root);const m=root.querySelector('.ssc-mon-message');if(m)m.textContent='Justificativa salva. Valores preservados.';}}
+   try{const origin=text?(row.justificativa_origem==='demonstrativa'?(confirm('Esta nova justificativa é REAL e foi validada pela gestão? Cancelar mantém o rótulo de demonstração.')?'validada':'demonstrativa'):'validada'):'sem_justificativa';const {data,error}=await db.from(regionalTable).update({justificativa:text,justificativa_origem:origin,atualizado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}).eq('competencia',comp).eq('versao',versao).eq('regiao',regiao).eq('indicador',indicator).eq('justificativa',original).select('indicador').maybeSingle();if(error)throw error;if(!data)throw Error('Registro alterado. Feche e atualize a página antes de editar.');dialog.close();if(state.comp===comp&&state.versao===versao&&state.regiao===regiao){await renderRegional(root);const m=root.querySelector('.ssc-mon-message');if(m)m.textContent='Justificativa salva. Valores preservados.';}}
    catch(e){btn.disabled=false;dialog.querySelectorAll('[data-close]').forEach(b=>b.disabled=false);msg.textContent='Falha ao salvar: '+e.message;}
   };dialog.addEventListener('cancel',e=>{if(btn.disabled)e.preventDefault()});dialog.showModal();
  }
@@ -265,7 +268,31 @@ export function mountMonthlyConsolidation({db,perfil}){
    alert(result.count+' painéis receberam os dados consolidados. Para um PDF com gráficos atualizados, gere novamente o HTML pelo Python.');
   });
  }
- window.__SSC_MONTHLY={render,load,applyToOnepage,addOnepageButton,state,parseHTML,
-  onNewContext:()=>{if(state.comp!=='2026-11'){state.comp='2026-11';state.versao='parcial';}state.loading=false}};
+
+// RR has its own regional table. The consolidated Superintendência data remains
+// available exclusively to the Onepage synchronization functions above.
+let regionalSeq=0;
+async function renderRegional(root){
+ if(typeof root==='string')root=document.querySelector(root);
+ if(!root)return;
+ if(!regionalScopes.length){root.textContent='Nenhuma regional autorizada para este perfil.';return;}
+ if(!regionalScopes.includes(state.regiao))state.regiao=regionalScopes[0];
+ const reg=state.regiao,comp=state.comp,versao=state.versao,seq=++regionalSeq;
+ const opt=(v,t,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
+ const years=[...new Set([comp,...monthOptions,...Array.from({length:12},(_,i)=>String(new Date().getFullYear())+'-'+String(i+1).padStart(2,'0'))])].sort().reverse();
+ root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Resultados exclusivos da regional na apuração selecionada. Valores publicados no Onepage; justificativas fictícias identificadas separadamente.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Total',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
+ root.onchange=e=>{const k=e.target.dataset.rrMonth;if(!['regiao','comp','versao'].includes(k))return;if(k==='regiao'&&!regionalScopes.includes(e.target.value))return;state[k]=e.target.value;renderRegional(root);};
+ root.onclick=e=>{const b=e.target.closest('[data-mon-detail]');if(b)openDetail(b.dataset.monDetail,root);};
+ state.rows=[];state.stored=false;
+ try{
+  const {data,error}=await db.from(regionalTable).select('competencia,versao,regiao,indicador,ordem,valores,justificativa,justificativa_origem,fonte').eq('competencia',comp).eq('versao',versao).eq('regiao',reg).order('ordem');
+  if(seq!==regionalSeq)return;if(error)throw error;
+  state.rows=data||[];state.stored=true;
+  const box=root.querySelector('.ssc-reg-month-body'),demo=state.rows.filter(x=>x.justificativa_origem==='demonstrativa').length;
+  box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
+ }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
+}
+ window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
+  onNewContext:()=>{state.loading=false}};
  return window.__SSC_MONTHLY;
 }
