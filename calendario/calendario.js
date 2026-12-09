@@ -462,14 +462,7 @@ export async function mountCalendar({db,perfil,navegar}){
    if(!ok)throw Error('Gravado no Supabase, mas não foi possível atualizar a lista. Recarregue a página.');
    if(!state.masters.some(r=>r.id===saved[0].id))throw Error('O evento foi gravado, mas não retornou na consulta.');
    close();
-   let notify='';
-   if(emails.length){
-    try{
-     const result=await db.functions.invoke('ssc-agenda-mailer',{body:{}});
-     if(result.error)notify=' Avisos enfileirados; o serviço de e-mail precisa estar configurado ou disponível.';
-     else notify=result.data?.sent>0?' '+result.data.sent+' e-mail(s) aceito(s) pelo provedor.':' Notificações na fila para processamento.';
-    }catch(e){notify=' Notificações na fila para processamento.';}
-   }
+   const notify=emails.length?' Os responsáveis serão notificados pela automação Outlook quando o computador emissor estiver disponível.':'';
    note('Evento salvo no Supabase.'+(recurring?' Recorrência permanente configurada.':'')+notify);
   }catch(e){note('Falha ao salvar o evento: '+(e.message||e),true)}
   finally{btn.disabled=false}
@@ -502,30 +495,9 @@ export async function mountCalendar({db,perfil,navegar}){
    const data=arr.filter(r=>!r.recurring&&!existing.has(r.name.toLocaleLowerCase('pt-BR').trim()+'|'+Boolean(r.atividade_superint))).map(r=>({report_month:next,name:r.name,category:r.category,frequency:r.frequency,info_type:r.info_type,info_owner:r.info_owner,period_start:null,period_end:null,publish_due:null,recurring:false,done:false,atividade_superint:Boolean(r.atividade_superint),notes:''}));
    if(!data.length)return note('Todos os modelos já existem no próximo mês; nenhuma duplicação realizada.');
    const {error}=await db.from('ssc_agenda_reports').insert(data);if(error)return note('Falha na cópia: '+error.message,true);state.month=next;await load();}
- async function mailDiagnostic(btn){
+ function mailDiagnostic(btn){
   if(!admin)return;
-  btn.disabled=true;note('Consultando eventos do Mailjet. Nenhum e-mail será reenviado.');
-  try{
-   const {data,error}=await db.functions.invoke('ssc-agenda-mailer',{body:{action:'diagnostico'}});
-   if(error||!data?.diagnostic)throw Error(error?.message||data?.error||'Resposta inválida do serviço');
-   const rows=data.results||[];
-   const colors={delivered:'good',opened:'good',clicked:'good',sent:'neutral',queued:'neutral',bounced:'bad',blocked:'bad',spam:'bad'};
-   const tr=rows.map(x=>'<tr><td>'+esc(new Date(x.date).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))+'</td>'+
-     '<td>'+esc(x.recipient_domain)+'</td><td>'+esc(x.platform_status==='sent'?'Aceito pelo provedor':x.platform_status)+'</td>'+
-     '<td><strong class="cal-mail-status '+(colors[String(x.provider_status).toLowerCase()]||'')+'">'+esc(x.provider_status)+'</strong></td>'+
-     '<td>'+esc(x.details||'')+'</td></tr>').join('');
-   const modal=$('calModal');
-   modal.innerHTML='<div class="cal-overlay"><div class="cal-dialog cal-mail-dialog" role="dialog" aria-modal="true">'+
-     '<header><h3>Diagnóstico de entrega · Mailjet</h3><button type="button" class="cal-btn" data-ca="close-maildiag">Fechar</button></header>'+
-     '<p>O status da plataforma confirma a aceitação da API, não a entrega. Envios antigos sem ID do Mailjet podem apresentar apenas correspondência aproximada.</p>'+
-     '<div class="cal-table-scroll"><table><thead><tr><th>Envio</th><th>Domínio destino</th><th>Plataforma</th><th>Mailjet</th><th>Precisão</th></tr></thead><tbody>'+
-     (tr||'<tr><td colspan="5">Nenhum envio recente</td></tr>')+'</tbody></table></div>'+
-     '<footer><button type="button" class="cal-btn" data-ca="close-maildiag">Fechar</button></footer></div></div>';
-   modal.querySelectorAll('[data-ca="close-maildiag"]').forEach(el=>el.addEventListener('click',()=>{modal.innerHTML='';document.body.style.overflow=''}));
-   document.body.style.overflow='hidden';
-   note('Consulta concluída. Verifique o status retornado pelo Mailjet na janela de diagnóstico.');
-  }catch(e){note('Não foi possível consultar a entrega: '+(e.message||e),true)}
-  finally{btn.disabled=false}
+  note('Envios pelo Outlook corporativo. Consulte Itens Enviados e Caixa de Saída no computador emissor. A plataforma não armazena histórico de mensagens.');
  }
  function print(){document.body.classList.add('cal-print');const end=()=>document.body.classList.remove('cal-print');window.addEventListener('afterprint',end,{once:true});window.print();setTimeout(end,1800)}
  panel.addEventListener('click',e=>{

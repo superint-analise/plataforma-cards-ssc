@@ -88,7 +88,7 @@ async function iniciar(){
   }catch(error){console.error('Módulo mensal independente:',error)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
-    const {mountCalendar}=await import('./calendario/calendario.js?v=20261209-conclusao-v1');
+    const {mountCalendar}=await import('./calendario/calendario.js?v=20261209-outlook-v1');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
   try{
