@@ -739,18 +739,23 @@ function sscOpEditorButton(){
 const sscRelCompLabel=c=>/^\d{4}-\d{2}$/.test(c)?competenciaLabel(c):c;
 async function sscRelLoad(id,tipo,rotulo,regiao=''){
  const box=$(id+'Box'),pdf=$(id+'Pdf'),status=$(id+'Status');if(!box)return;
+ const request=(box.__sscRelRequest||0)+1;box.__sscRelRequest=request;
  pdf.disabled=true;
+ status.textContent='Carregando '+rotulo+'…';
  box.innerHTML='<div class="ssc-op-empty">Carregando '+escapeHTML(rotulo)+' do Supabase privado…</div>';
  const selected=$('sscSuperPeriodo')?.value||competencia;
  let query=db.from('ssc_relatorios_html').select('competencia,html').eq('tipo',tipo).eq('publicado',true).order('competencia',{ascending:false}).limit(1);
  if(tipo==='span_regional')query=query.eq('regiao',regiao);
  let result;
  try{result=await query.maybeSingle();}catch(ex){result={error:ex};}
+ if(box.__sscRelRequest!==request)return false;
  if(result.error){
+  status.textContent='Falha ao carregar o relatório.';
   box.innerHTML='<div class="ssc-op-empty">Erro ao consultar o relatório protegido: '+escapeHTML(result.error.message||String(result.error))+'</div>';return false;
  }
  const report=result.data;
  if(!report?.html){
+  status.textContent='Relatório indisponível.';
   box.innerHTML='<div class="ssc-op-empty">Ainda não foi publicado um arquivo '+escapeHTML(rotulo)+(regiao?' para '+escapeHTML(regiao):'')+'. O usuário não precisa procurar arquivos na pasta pública do GitHub.</div>';return false;
  }
  box.innerHTML='<iframe class="ssc-op-frame" sandbox="allow-scripts allow-same-origin allow-modals" title="'+escapeHTML(rotulo)+'"></iframe>';
@@ -832,8 +837,9 @@ function sscRelPdf(id){
 function renderOnepageSup(){sscRelLoad('sscOp','onepage_superintendencia','Onepage')}
 function renderSpanSup(){sscRelLoad('sscSpanSup','span_superintendencia','Span of Control')}
 function renderSpanRR(){
- const reg=$('sscSpanRrReg')?.value||perfil.regiao;
- if(!reg){$('sscSpanRrBox').innerHTML='<div class="ssc-op-empty">Perfil sem regional definida.</div>';return}
+ const allowed=acessoCompleto()?SSC_REGIONAIS:[perfil?.regiao].filter(r=>SSC_REGIONAIS.includes(r));
+ const reg=$('sscSpanRrReg')?.value||allowed[0];
+ if(!allowed.includes(reg)){const box=$('sscSpanRrBox');box.__sscRelRequest=(box.__sscRelRequest||0)+1;box.innerHTML='<div class="ssc-op-empty">Regional não autorizada ou não definida.</div>';$('sscSpanRrPdf').disabled=true;$('sscSpanRrStatus').textContent='Regional indisponível.';return}
  const title=$('sscSpanRrTitulo');if(title)title.textContent='Span of Control — Regional '+reg;
  sscRelLoad('sscSpanRr','span_regional','Span of Control da Regional '+reg,reg);
 }
@@ -873,7 +879,7 @@ function montarPaginasNovasSuperintendencia(){
 function montarSpanRR(){
  if($('view-rr-span'))return;
  const regs=acessoCompleto()?SSC_REGIONAIS:[perfil.regiao].filter(Boolean);
- const extra=regs.length>1?'<select id="sscSpanRrReg" class="ssc-op-btn" aria-label="Regional">'+regs.map(r=>'<option>'+escapeHTML(r)+'</option>').join('')+'</select>':'';
+ const extra='<label for="sscSpanRrReg" style="display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700">Regional <select id="sscSpanRrReg" class="ssc-op-btn" aria-label="Regional"'+(regs.length<=1?' disabled':'')+'>'+regs.map(r=>'<option value="'+escapeHTML(r)+'">'+escapeHTML(r)+'</option>').join('')+'</select></label>';
  addSection('rr-span','Span of Control',sscRelHTML('sscSpanRr',{eyebrow:'RR · SPAN OF CONTROL',titulo:'Span of Control da Regional',
   texto:'Somente os dados da regional, sem comparação com as demais.',extra}));
  const h=document.querySelector('#view-rr-span .ssc-op-head h2');if(h)h.id='sscSpanRrTitulo';
