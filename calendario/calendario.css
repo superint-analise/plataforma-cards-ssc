@@ -803,3 +803,35 @@ body #view-calendario .cal-dialog .cal-assignee-option:has(input:checked){
 body #view-calendario .cal-dialog .cal-assignee-option:focus-within{
  outline:2px solid #007B73!important;outline-offset:1px;
 }
+
+/* Conclusão prevalece sobre a cor do prazo e da audiência (Geral/Superint).
+   Mesmo concluída com atraso, a entrega fica verde nas visões mensal e semanal. */
+body #view-calendario .cal-day .cal-event.done,
+body #view-calendario .cal-day .cal-event.donelate,
+body #view-calendario .cal-day .cal-event.done.superint,
+body #view-calendario .cal-day .cal-event.donelate.superint{
+ background:#DFF5E8!important;color:#146B4C!important;
+ -webkit-text-fill-color:#146B4C!important;border-color:#2FA77C!important;
+ border-left-color:#2FA77C!important;box-shadow:none!important;
+}
+body #view-calendario .cal-week-day .cal-week-entry.done,
+body #view-calendario .cal-week-day .cal-week-entry.donelate,
+body #view-calendario .cal-week-day .cal-week-entry.done.superint,
+body #view-calendario .cal-week-day .cal-week-entry.donelate.superint{
+ background:#E3F4EC!important;color:#146B4C!important;
+ border-color:#A8D9C1!important;border-left-color:#2FA77C!important;
+ box-shadow:none!important;
+}
+body #view-calendario .cal-week-day .cal-week-entry.done>strong,
+body #view-calendario .cal-week-day .cal-week-entry.donelate>strong{
+ color:#146B4C!important;-webkit-text-fill-color:#146B4C!important;
+}
+body #view-calendario .cal-day .cal-pill.done,
+body #view-calendario .cal-day .cal-pill.donelate{
+ background:#16794D!important;color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+}
+body #view-calendario .cal-week-day .cal-week-entry.done .cal-state,
+body #view-calendario .cal-week-day .cal-week-entry.donelate .cal-state{
+ background:#DFF5E8!important;color:#146B4C!important;
+ -webkit-text-fill-color:#146B4C!important;border-color:#A8D9C1!important;
+}
