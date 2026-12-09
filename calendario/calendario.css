@@ -575,7 +575,7 @@ body.v50-dark.ssc-calendar-active #view-calendario .cal-superint-check{display:f
 #view-calendario .cal-assignees{border:1px solid rgba(0,155,145,.28);border-radius:10px;padding:12px 14px;margin:0;background:rgba(0,155,145,.035)}
 #view-calendario .cal-assignees legend{font-size:12px;font-weight:850;color:var(--v-ink,#173d39);padding:0 6px}
 #view-calendario .cal-assignees>small{display:block;font-size:11px;line-height:1.5;color:var(--v-muted,#637b76);margin-bottom:9px}
-#view-calendario .cal-assignees-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;max-height:250px;overflow:auto}
+#view-calendario .cal-assignees-list{display:flex;flex-direction:column;align-items:stretch;gap:5px;max-height:280px;overflow-y:auto;overflow-x:hidden;padding:3px 5px 3px 3px;box-sizing:border-box}
 #view-calendario .cal-assignee-option{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;border:1px solid rgba(0,155,145,.18);border-radius:9px;padding:10px 11px;background:var(--v-surface,#fff);cursor:pointer;text-align:left}
 #view-calendario .cal-assignee-option input[type="checkbox"]{width:17px!important;min-width:17px!important;height:17px!important;padding:0!important;flex:0 0 17px;accent-color:#009B91;cursor:pointer}
 #view-calendario .cal-assignee-option>span{min-width:0;display:block;overflow-wrap:anywhere}
@@ -834,4 +834,23 @@ body #view-calendario .cal-week-day .cal-week-entry.done .cal-state,
 body #view-calendario .cal-week-day .cal-week-entry.donelate .cal-state{
  background:#DFF5E8!important;color:#146B4C!important;
  -webkit-text-fill-color:#146B4C!important;border-color:#A8D9C1!important;
+}
+
+/* Responsáveis: lista vertical compacta, seleção múltipla por linha. */
+body #view-calendario .cal-dialog .cal-assignees-list .cal-assignee-option{
+ width:100%;box-sizing:border-box;flex:0 0 auto;min-height:44px;
+ padding:7px 10px;border-radius:7px;
+}
+body #view-calendario .cal-dialog .cal-assignee-option>span{
+ flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;
+}
+body #view-calendario .cal-dialog .cal-assignee-option strong{
+ flex:0 1 220px;overflow-wrap:anywhere;
+}
+body #view-calendario .cal-dialog .cal-assignee-option small{
+ flex:1 1 190px;margin-top:0;overflow-wrap:anywhere;
+}
+@media(max-width:600px){
+ body #view-calendario .cal-dialog .cal-assignee-option>span{display:block}
+ body #view-calendario .cal-dialog .cal-assignee-option small{margin-top:3px}
 }
