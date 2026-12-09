@@ -3917,6 +3917,23 @@ body.v50-dark .ssc-sp-document h1,body.v50-dark .ssc-sp-document h2,body.v50-dar
 </style>
 <link rel="stylesheet" href="./calendario/calendario.css?v=20261209-lista-responsaveis-v1">
 <link rel="stylesheet" href="tema-claro.css?v=20261207-claro-v1">
+<style>
+#view-tables .ssc-mon-just-preview{font-size:12px;line-height:1.55;color:inherit;white-space:normal}
+#view-tables .ssc-mon-open,#view-tables .ssc-mon-ind-link{font:inherit;color:inherit;cursor:pointer;text-align:left}
+#view-tables .ssc-mon-open{display:block;margin-top:7px;padding:5px 9px;border:1px solid #009B91;border-radius:6px;background:transparent;font-size:11px;font-weight:700}
+#view-tables .ssc-mon-open:hover{background:#009B91;color:white}
+#view-tables .ssc-mon-ind-link{border:0;background:none;padding:0;font-weight:inherit;text-decoration:underline;text-decoration-color:#009B91;text-underline-offset:3px}
+.ssc-mon-detail-dialog{width:min(950px,92vw);max-height:88vh;overflow:auto;box-sizing:border-box;border:1px solid #93c7bc;border-radius:16px;padding:0;background:#f7fcfa;color:#263433;box-shadow:0 18px 70px #002b2955}
+.ssc-mon-detail-dialog::backdrop{background:#002b2999}
+.ssc-mon-detail-head{display:flex;justify-content:space-between;gap:16px;padding:22px 25px;background:linear-gradient(110deg,#005852,#009B91);color:white}
+.ssc-mon-detail-head small{font-size:11px;font-weight:700;letter-spacing:.07em}.ssc-mon-detail-head h2{color:white;margin:6px 0;font-size:24px}.ssc-mon-detail-head p{color:#e5fffa;margin:0;font-size:13px}
+.ssc-mon-detail-head button{align-self:flex-start;border:1px solid #ffffff80;background:transparent;color:white;border-radius:7px;padding:6px 11px;cursor:pointer}
+.ssc-mon-detail-body{padding:22px 25px}.ssc-mon-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ssc-mon-detail-kpi{background:white;border:1px solid #c4ddd6;border-radius:9px;padding:14px;min-width:0}.ssc-mon-detail-kpi small{display:block;color:#4c6b66;font-size:11px;font-weight:700}.ssc-mon-detail-kpi strong{display:block;color:#005852;font-size:20px;margin-top:7px;overflow-wrap:anywhere}.ssc-mon-detail-kpi.good{border-left:4px solid #009B91}.ssc-mon-detail-kpi.bad{border-left:4px solid #F5AA41}.ssc-mon-detail-kpi.bad strong{color:#9b5700}.ssc-mon-detail-rule{font-size:12px;color:#47635d}
+.ssc-mon-detail-comment{background:white;border:1px solid #c4ddd6;border-radius:10px;padding:18px;margin-top:18px}.ssc-mon-detail-comment h3{font-size:15px;color:#005852;margin:0 0 12px}.ssc-mon-detail-comment [data-comment]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;color:#263433}.ssc-mon-detail-comment textarea{box-sizing:border-box;width:100%;font:inherit;line-height:1.7;padding:12px;border:1px solid #93c7bc;border-radius:8px;color:#263433;background:white;resize:vertical}
+.ssc-mon-detail-dialog [hidden]{display:none!important}.ssc-mon-detail-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 25px;border-top:1px solid #c4ddd6;background:#edf7f3}.ssc-mon-detail-foot button{padding:10px 14px;border:1px solid #93c7bc;border-radius:7px;background:white;color:#005852;font-weight:700;cursor:pointer}.ssc-mon-detail-foot [data-edit],.ssc-mon-detail-foot [data-save]{background:#009B91;border-color:#009B91;color:white}.ssc-mon-detail-body [data-message]{color:#985a08;font-size:13px}
+@media(max-width:680px){.ssc-mon-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ssc-mon-detail-body,.ssc-mon-detail-head,.ssc-mon-detail-foot{padding:15px}.ssc-mon-detail-kpi strong{font-size:17px}}
+</style>
 </head>
 
 <body>
@@ -7943,6 +7960,6 @@ body:not(.v50-dark) #sscSpeechRoot .spx-narrative .spx-mark-laranja{color:#A8620
 body:not(.v50-dark) #sscSpeechRoot .spx-narrative footer{color:#49675F;border-color:#C5DBD4}
 @media print{body.ssc-speech-print #sscSpeechRoot .spx-narrative{background:white!important;color:#263433!important;border:0;padding:0;margin:0}body.ssc-speech-print #sscSpeechRoot .spx-narrative .spx-mark-verde{color:#087C62!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative .spx-mark-laranja{color:#A8620A!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative footer{color:#49675F!important}body.ssc-speech-print #sscSpeechRoot .spx-narrative p{font-size:11pt;line-height:1.55}}
 </style>
-<script type="module" src="./plataforma.js?v=20261209-span-regional-v1"></script>
+<script type="module" src="./plataforma.js?v=20261209-detalhe-v2"></script>
 </body>
 </html>
