@@ -770,3 +770,36 @@ body.v50-dark #view-calendario-secundario{background:#061F1D!important;color:#E8
 #view-calendario-secundario .ssc-sec-box-head small{font-size:12px}
 #calSidebarChildren .ssc-sec-menu{color:#E8F6F4!important}
 #calSidebarChildren .ssc-sec-menu.active{background:#14574D!important;color:#FFFFFF!important}
+
+/* Contraste dos responsáveis: o formulário do calendário tem superfície clara
+   também no tema escuro. Não herdar as cores claras do restante do painel. */
+body #view-calendario .cal-dialog .cal-assignees{
+ background:#F2F8F5!important;border-color:#B8D4CB!important;color:#183934!important;
+}
+body #view-calendario .cal-dialog .cal-assignees legend{
+ background:#F2F8F5!important;color:#173D39!important;-webkit-text-fill-color:#173D39!important;opacity:1!important;font-size:13px;
+}
+body #view-calendario .cal-dialog .cal-assignees>small,
+body #view-calendario .cal-dialog .cal-assignees>small b,
+body #view-calendario .cal-dialog .cal-empty-assignees{
+ color:#294D45!important;-webkit-text-fill-color:#294D45!important;opacity:1!important;font-size:12px;line-height:1.55;
+}
+body #view-calendario .cal-dialog .cal-assignee-option{
+ background:#FFFFFF!important;border-color:#C3D8D1!important;color:#173D39!important;-webkit-text-fill-color:#173D39!important;opacity:1!important;
+}
+body #view-calendario .cal-dialog .cal-assignee-option>span,
+body #view-calendario .cal-dialog .cal-assignee-option strong{
+ color:#173D39!important;-webkit-text-fill-color:#173D39!important;opacity:1!important;font-size:13px;
+}
+body #view-calendario .cal-dialog .cal-assignee-option small{
+ color:#3D5C54!important;-webkit-text-fill-color:#3D5C54!important;opacity:1!important;font-size:12px;line-height:1.45;
+}
+body #view-calendario .cal-dialog .cal-assignee-option:hover{
+ background:#EAF5F1!important;border-color:#007B73!important;
+}
+body #view-calendario .cal-dialog .cal-assignee-option:has(input:checked){
+ background:#DDF3EB!important;border-color:#007B73!important;
+}
+body #view-calendario .cal-dialog .cal-assignee-option:focus-within{
+ outline:2px solid #007B73!important;outline-offset:1px;
+}
