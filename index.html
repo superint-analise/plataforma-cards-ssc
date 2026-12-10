@@ -7773,8 +7773,7 @@ function sscMonthlyPrevRow(row){
  return rows.find(prev=>prev["Região"]===row["Região"]&&prev["Coordenação"]===row["Coordenação"]&&execNorm(prev["Indicador"])===execNorm(row["Indicador"]))||null;
 }
 function sscAnRequired(row,visao,prev){
- if(visao==="acumulado")return v41Status(row)!=="ok"&&v41Status(row)!=="na";
- return sscGood(row,"acumulado")===false||sscDrop(row,prev,"acumulado");
+ return sscGood(row,"acumulado")===false;
 }
 function sscAnaliticoTable(region,coord){
  const rows=rowsFor(region,coord);
