@@ -125,6 +125,7 @@ async function trocarCompetencia(comp){
   if(active==='view-conference')window.__SSC_RENDER_MEMORY?.();
 }
 function navegar(view){
+  if(view==='comite'&&!acessoComite())return;
   document.body.classList.toggle('ssc-calendar-active',String(view).startsWith('calendario-'));
   document.querySelectorAll('.view-section').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
@@ -174,6 +175,7 @@ const competenciaLabel=comp=>{
 };
 let comparisonRequest=0;
 let competenciasDisponiveis=[];
+const acessoComite=()=>perfil?.aprovado===true&&['criador','superint'].includes(perfil.perfil);
 const acessoCompleto=()=>perfil?.aprovado===true&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil.perfil));
 const proximaCompetencia=comp=>{
   const [ano,mes]=String(comp||'').split('-').map(Number);
@@ -614,6 +616,7 @@ function montarMenuRRComite(){
  const sup=nav.querySelector('.ssc-sup-sidebar-group');
  nav.insertBefore(group,sup?sup.nextSibling:nav.firstChild);
  window.__SSC_RR_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',keys.some(x=>x[0]===view));if(keys.some(x=>x[0]===view))expand(true)};
+ if(!acessoComite())return;
  const committee=document.createElement('div');committee.className='cal-sidebar-group ssc-committee-sidebar-group';
  const button=document.createElement('button');button.type='button';button.className='nav-item cal-sidebar-parent ssc-committee-sidebar-parent';
  button.dataset.view='comite';button.title='Comitê Operacional';
@@ -1152,6 +1155,7 @@ function sscComiteOnepage(html,comp,consolidado){
  return out;
 }
 async function abrirComite(){
+ if(!acessoComite())return;
  const root=$('sscComiteRoot');if(!root)return;
  const seq=++SSC_COMITE.request;
  root.innerHTML='<div class="ssc-op-empty">Consultando apuração mensal e justificativas…</div>';
@@ -1164,7 +1168,7 @@ async function abrirComite(){
    getAll('ssc_mensal_consolidado','competencia,versao,indicador,valores,justificativa',q=>q.eq('competencia',comp).eq('versao',versao)),
    versao==='parcial'?getAll('ssc_relatorios_html','competencia,html',q=>q.eq('tipo','onepage_superintendencia').eq('publicado',true).in('competencia',[comp,prev])):Promise.resolve([])
   ]);
-  if(seq!==SSC_COMITE.request)return;
+  if(seq!==SSC_COMITE.request||!acessoComite())return;
   const onepageRows=reports.flatMap(r=>sscComiteOnepage(r.html,r.competencia,r.competencia===comp?consolidado:[]));
   window.__SSC_COMITE_MONTH={comp,versao,just,monthlyFields:[...onepageRows,...fields],consolidado};
   SSC_COMITE.attention.clear();SSC_COMITE.open.clear();renderComite();
@@ -1172,6 +1176,7 @@ async function abrirComite(){
 }
 const SSC_BLOCOS=['Segurança','Perdas','Cliente','Qualidade','Produtividade','Orçamento','Leitura','Cobrança'];
 function renderComite(){
+ if(!acessoComite())return;
  const root=$('sscComiteRoot');if(!root)return;
  const d=window.__SSC_COMITE_DATA?.();
  if(!d){root.innerHTML='<div class="ssc-op-empty">Carregando…</div>';return}
