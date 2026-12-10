@@ -41,6 +41,10 @@ async function loadProfile(){
 }
 async function iniciar(){
   await loadProfile();
+  const {data:ctl,error:e}=await db.from('controle_publicacao').select('ranking_liberado_ate').eq('id',1).single();
+  if(e)throw e;
+  liberado=ctl.ranking_liberado_ate;
+
   const [notas,historico,fotografias]=await Promise.all([
     getAll('notas_mensais','competencia,nivel,regiao,coordenacao,score'),
     getAll('indicadores_mensais','competencia,dados'),
@@ -60,7 +64,7 @@ async function iniciar(){
   const texto=c=>{const [y,m]=c.split('-');return `${meses[Number(m)-1]}/${y}`;};
   for(const field of ['sscPeriodoPrincipal','sscPeriodTables','sscPeriodComparison','sscPeriodMemory']){
     const element=$(field);if(!element)continue;
-    const choices=field==='sscPeriodMemory'?comps.slice(0,2):comps;
+    const choices=field==='sscPeriodMemory'?mesesComparaveis().slice(0,2):comps;
     element.innerHTML=choices.map(c=>`<option value="${c}">${texto(c)}</option>`).join('');
     element.addEventListener('change',async e=>{
       const value=e.target.value,old=competencia;
@@ -69,14 +73,13 @@ async function iniciar(){
     });
   }
   window.__SSC_OPEN_MEMORY=async()=>{
-    if(!comps.includes(competencia)||!comps.slice(0,2).includes(competencia)){
-      await trocarCompetencia(comps[0]);
+    const allowed=mesesComparaveis().slice(0,2);
+    if(!allowed.length)return;
+    if(!allowed.includes(competencia)){
+      await trocarCompetencia(allowed[0]);
     }
   };
   if(!comps.length)throw Error('Conta aprovada. Ainda não há indicadores publicados.');
-  const {data:ctl,error:e}=await db.from('controle_publicacao').select('ranking_liberado_ate').eq('id',1).single();
-  if(e)throw e;
-  liberado=ctl.ranking_liberado_ate;
   competencia=comps[0];
   configurarMesComparacao();
   document.body.classList.add('auth-ok');auth.style.display='none';
@@ -1317,7 +1320,7 @@ function montarAdministracao(comps){
    '<div class="adm-card"><div class="adm-tools"><h2 style="margin:0">Usuários</h2><label class="adm-search"><span aria-hidden="true">⌕</span><input id="admBusca" type="search" placeholder="Buscar por nome, e-mail ou regional" aria-label="Buscar usuários"></label>'+
    '<div class="adm-chips" id="admChips"></div></div><div class="adm-table" id="admTable"></div></div>'+
   '</div><div class="adm-side">'+
-   '<div class="adm-card"><h2>Liberação do ranking</h2><p>Gerentes e coordenadores veem o ranking só até o mês liberado. A liberação não altera a base.</p>'+
+   '<div class="adm-card"><h2>Liberação de pontuações</h2><p>Gerentes e coordenadores veem as pontuações somente até o mês liberado. A liberação não altera a base.</p>'+
    '<div class="adm-timeline" id="admTimeline">'+tl.map(c=>'<div class="adm-tl" data-comp="'+escapeHTML(c)+'"><i>'+(c<=liberado?'✓':'')+'</i><small>'+escapeHTML(competenciaLabel(c).slice(0,3)+'/'+c.slice(2,4))+'</small></div>').join('')+'</div>'+
    '<select class="adm-select" id="su-release" aria-label="Competência a liberar">'+comps.map(c=>'<option value="'+escapeHTML(c)+'">'+escapeHTML(competenciaLabel(c))+'</option>').join('')+'</select>'+
    '<button type="button" class="adm-btn main" id="su-release-btn">Liberar ranking até a competência</button><p class="adm-status" id="su-release-status"></p></div>'+
@@ -1501,7 +1504,7 @@ const coordsDaRegional=r=>COORDENACOES.filter(c=>(r==='Baixada'||c!=='Construç�
 const selectOpts=(items,selected)=>'<option value="">Selecione</option>'+items.map(v=>'<option value="'+escapeHTML(v)+'" '+(v===selected?'selected':'')+'>'+escapeHTML(v)+'</option>').join('');
 async function liberarRanking(){
   const comp=$('su-release').value;
-  if(!confirm(`Liberar o ranking geral até ${comp} para todos os perfis autorizados?`))return;
+  if(!confirm(`Liberar as pontuações até ${comp} para todos os perfis autorizados?`))return;
   const {error}=await db.rpc('admin_liberar_ranking',{p_competencia:comp});
   $('su-release-status').textContent=error?error.message:`Liberado até ${comp}.`;
   if(!error){liberado=comp;admTimelineSync();configurarMesComparacao();await mostrarRankingAutorizado();renderRanking();}
