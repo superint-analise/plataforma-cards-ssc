@@ -3976,6 +3976,7 @@ body dialog.ssc-mon-detail-dialog .ssc-mon-detail-body [data-message]{color:#171
 </style>
 <style>body.ssc-nota-bloqueada #v50Cockpit,body.ssc-nota-bloqueada #regionHero,body.ssc-nota-bloqueada #managerCard,body.ssc-nota-bloqueada .coord-section,body.ssc-nota-bloqueada .calc-col{display:none!important}body.ssc-nota-bloqueada #view-overview .page-head::after{content:'Pontuações aguardando liberação oficial.';display:block;padding:12px;color:var(--text)}</style>
 <style>body.v50-dark .ssc-mon-detail-comment textarea[data-editor]{background:#041A18!important;color:#E8F6F4!important;-webkit-text-fill-color:#E8F6F4!important;caret-color:#E8F6F4!important;border-color:rgba(80,235,225,.35)!important}body.v50-dark .ssc-mon-detail-comment textarea[data-editor]::placeholder{color:#A8C5C1!important;-webkit-text-fill-color:#A8C5C1!important}</style>
+<style>body.ssc-regional-mode #view-general .ranking-section,body.ssc-regional-mode #v50Podium{display:block!important}</style>
 </head>
 
 <body>
@@ -5035,7 +5036,8 @@ function rankDisplay(position,kind="medal"){
 }
 
 function rankingListFor(coord){
-  const sorted=REGION_ORDER
+  const official=window.__SSC_RANK_FULL;
+  const sorted=(official?official.filter(x=>coord==="Gerência"?x.nivel==="Gerência":x.nivel==="Coordenação"&&x.coordenacao===coord).map(x=>({region:x.regiao,score:Number(x.score),irl:number(x.irl)})):REGION_ORDER
     .map(region=>{
       if(coord==="Gerência"){
         const scores=coordinationScores(region);
@@ -5049,7 +5051,7 @@ function rankingListFor(coord){
         ? {region,score:totalScore(rows),irl:coordinationIRL(rows)}
         : null;
     })
-    .filter(Boolean)
+    .filter(Boolean))
     .sort((a,b)=>{
       if(Math.abs(a.score-b.score)>1e-9)return b.score-a.score;
       if(coord==="Gerência")return a.region.localeCompare(b.region,"pt-BR");
@@ -5085,6 +5087,7 @@ function positionFor(region,coord){
   return found?found.position:null;
 }
 
+window.__SSC_DRAW_FULL_RANKING=region=>{renderRankings(region);renderAllCoordinationRanking(region);v50Podium(region);};
 function renderRankings(region){
   const gerenciaRanking=rankingListFor("Gerência");
 
@@ -5975,12 +5978,12 @@ function coordinationIRL(rows){
 function renderAllCoordinationRanking(region){
   if(!allCoordinationRanking)return;
 
-  const items=REGION_ORDER.flatMap(reg=>
+  const items=(window.__SSC_RANK_FULL?window.__SSC_RANK_FULL.filter(x=>x.nivel==="Coordenação").map(x=>({region:x.regiao,coord:x.coordenacao,score:Number(x.score),irl:number(x.irl)})):REGION_ORDER.flatMap(reg=>
     COORD_ORDER.filter(coord=>coord!=="Gerência"&&rowsFor(reg,coord).length).map(coord=>{
       const rows=rowsFor(reg,coord);
       return {region:reg,coord,score:totalScore(rows),irl:coordinationIRL(rows)};
     })
-  ).sort((a,b)=>{
+  )).sort((a,b)=>{
     // Classificação da melhor para a pior: maior score primeiro.
     // O desempate pelo IRL ocorre apenas com notas efetivamente iguais.
     // Não criar empates artificiais por arredondamento de exibição.
@@ -7278,6 +7281,7 @@ function renderConference(){
 }
 
 function switchView(view){
+  if(view==="general")window.__SSC_OPEN_EXECUTIVE?.();
   document.body.classList.remove('ssc-calendar-active');
   // O HTML gerado nesta versão não incorpora o gerenciador de perfis.
   // Não referenciar CURRENT_ACCESS_PROFILE sem ele estar definido.
@@ -7453,7 +7457,7 @@ function v50Gaps(region){
 }
 function v50Podium(region){
   const box=document.getElementById("v50Podium");if(!box)return;
-  const per=CURRENT_PERIOD,list=v50RegionsWithData().map(r=>({r,v:v41ManagerScoreAt(r,per)??regionScore(r),p:v50Prev(r)})).filter(x=>Number.isFinite(x.v)).sort((a,b)=>b.v-a.v);
+  const per=CURRENT_PERIOD,list=(window.__SSC_RANK_FULL?rankingListFor("Gerência").map(x=>({r:x.region,v:x.score,p:null})):v50RegionsWithData().map(r=>({r,v:v41ManagerScoreAt(r,per)??regionScore(r),p:v50Prev(r)}))).filter(x=>Number.isFinite(x.v)).sort((a,b)=>b.v-a.v);
   if(list.length<3){box.innerHTML="";return}
   const card=(x,pos)=>{const d=Number.isFinite(x.p)?x.v-x.p:null;
     return `<div class="v50-pod p${pos} ${x.r===region?"sel":""}">
@@ -8089,6 +8093,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261210-pontuacoes-v6"></script>
+<script type="module" src="./plataforma.js?v=20261210-ranking-v7"></script>
 </body>
 </html>
