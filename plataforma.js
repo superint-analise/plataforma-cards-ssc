@@ -122,6 +122,7 @@ async function trocarCompetencia(comp){
   document.body.classList.toggle('ssc-nota-bloqueada',!pode);
   semanas=s;
   ranking=r.filter(x=>window.__SSC_PODE_NOTA(x.competencia));
+  window.__SSC_RANK_FULL=acessoComite()?null:[];
   window.__SSC_SET_CONTEXT?.(comp,semanas);
   window.__CARREGAR_DADOS_SEGUROS(m.map(x=>x.dados),window.__SSC_DEMO_ACCESS===true&&perfil.perfil!=='criador'?'superint':perfil.perfil);
   await mostrarRankingAutorizado();
@@ -236,36 +237,27 @@ async function buscarHistoricoAutorizado(mes){
   if(!data?.liberado||data.competencia!==mes)throw Error('O período solicitado ainda não está liberado para comparação.');
   return data;
 }
+let rankRequest=0;
 async function mostrarRankingAutorizado(){
-  const box=$('sscAuthorizedRanking');
-  const sec=box?.closest('.ranking-section');
-  const sections=document.querySelectorAll('#view-general .ranking-section');
-  const restrito=!acessoCompleto();
-  if(sections.length){
-    sections.forEach((el,i)=>{
-      if(restrito && i>0)el.style.display='none';
-      else el.style.removeProperty('display');
-    });
-  }
-  if(!box||!sec)return;
-  sec.classList.toggle('ssc-historical-mode',restrito);
-  box.hidden=!restrito;
-  if(!restrito)return;
-  const mes=mesesComparaveis()[0];
-  if(!mes){box.innerHTML='<h2>Ranking oficial</h2><p>Nenhum mês liberado para comparação entre Regionais.</p>';return}
-  box.innerHTML='<h2>Ranking das Gerências · '+escapeHTML(competenciaLabel(mes))+'</h2><p class="ssc-rank-caption">Ranking divulgado. As suas notas e indicadores operacionais permanecem no mês selecionado.</p><p>Carregando classificação autorizada…</p>';
-  try{
-    const data=await buscarHistoricoAutorizado(mes);
-    if(!acessoCompleto()&&mes!==mesesComparaveis()[0])return;
-    const content=linhasRankingHistorico(data.resultados,perfil.regiao);
-    box.innerHTML='<h2>Ranking oficial das Gerências · '+escapeHTML(competenciaLabel(mes))+'</h2>'+
-      '<p class="ssc-rank-caption">Classificação compartilhada após liberação. Indicadores e notas da sua área seguem o período selecionado.</p>'+
-      (content?'<div class="ssc-rank-list">'+content+'</div>':'<p>Nenhum resultado autorizado para este período.</p>');
-  }catch(e){
-    console.error('Ranking autorizado:',e);
-    box.innerHTML='<h2>Ranking oficial</h2><p>Não foi possível consultar o ranking liberado: '+escapeHTML(e.message)+'</p>';
-  }
+ const seq=++rankRequest,box=$('sscAuthorizedRanking'),sec=box?.closest('.ranking-section');
+ const restricted=!acessoComite();
+ const mes=competencia;
+ if(!restricted){window.__SSC_RANK_FULL=null;return;}
+ const sections=document.querySelectorAll('#view-general .ranking-section');
+ const allowed=window.__SSC_PODE_NOTA?.(mes);
+ sections.forEach(el=>el.style.setProperty('display',allowed?'block':'none','important'));
+ sec?.classList.remove('ssc-historical-mode');
+ if(box)box.hidden=true;
+ window.__SSC_RANK_FULL=[];
+ if(!allowed)return;
+ window.__SSC_DRAW_FULL_RANKING?.(perfil.regiao);
+ const {data,error}=await db.rpc('ssc_ranking_completo',{p_competencia:mes});
+ if(seq!==rankRequest||mes!==competencia)return;
+ if(error){console.error(error);if(box){box.hidden=false;box.textContent='Não foi possível carregar o ranking autorizado.';}return;}
+ window.__SSC_RANK_FULL=Array.isArray(data)?data:[];
+ window.__SSC_DRAW_FULL_RANKING?.(perfil.regiao);
 }
+window.__SSC_OPEN_EXECUTIVE=()=>{if(!window.__SSC_PODE_NOTA?.(competencia)){const mes=competenciasDisponiveis.find(c=>window.__SSC_PODE_NOTA?.(c));if(mes)trocarCompetencia(mes).catch(err);}};
 window.__SSC_RENDER_COMPARISON=()=>renderComparacaoHistorica();
 async function renderComparacaoHistorica(){
   const container=$('sscComparisonOfficial'),visual=$('sscComparisonVisual'),sel=$('sscCompMonthSelect');
