@@ -596,12 +596,12 @@ function montarMenuRRComite(){
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
  if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
  if(!$('view-rr-pleitos-orcamento'))addSection('rr-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('RR'));
- const keys=[['general','Visão Geral'],['tables','Analítico'],['evolution','Evolução Temporal'],['comparison','Comparação'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
+ const keys=[['general','Visão Executiva'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
  parent.setAttribute('aria-expanded','false');parent.setAttribute('aria-controls','sscRRSidebarChildren');
- parent.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11M10 20V5M16 20V13M22 20V8M2 21h22"/></svg></span><span class="ssc-nav-label">RR</span><svg class="cal-sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+ parent.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11M10 20V5M16 20V13M22 20V8M2 21h22"/></svg></span><span class="ssc-nav-label">Gestão de Performance</span><svg class="cal-sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
  const children=document.createElement('div');children.className='cal-sidebar-children';children.id='sscRRSidebarChildren';children.hidden=true;
  keys.forEach(([view,label])=>{
   const item=nav.querySelector('.nav-item[data-view="'+view+'"]');if(!item)return;
