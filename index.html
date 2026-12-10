@@ -5087,7 +5087,7 @@ function positionFor(region,coord){
   return found?found.position:null;
 }
 
-window.__SSC_DRAW_FULL_RANKING=region=>{renderRankings(region);renderAllCoordinationRanking(region);v50Podium(region);};
+window.__SSC_DRAW_FULL_RANKING=region=>{for(const id of ["rankingOverview","miniRankings","allCoordinationRanking","v50Podium"])document.getElementById(id)?.style.removeProperty("display");renderRankings(region);renderAllCoordinationRanking(region);v50Podium(region);};
 function renderRankings(region){
   const gerenciaRanking=rankingListFor("Gerência");
 
@@ -7953,8 +7953,8 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   if(!DATA.length)throw new Error('Não existem indicadores autorizados para este perfil nesta competência.');
   const restrito=!['criador','superint'].includes(role);
   document.querySelectorAll('.ranking-section, #rankingOverview, #miniRankings, #allCoordinationRanking').forEach(el=>{
-    // Ranking detalhado entre regionais: somente criador/superintendência.
-    if(restrito)el.style.display='none';else el.style.removeProperty('display');
+    // Ranking completo somente na competência autorizada.
+    if(restrito&&document.body.classList.contains('ssc-nota-bloqueada'))el.style.display='none';else el.style.removeProperty('display');
   });
   // Comparação histórica autorizada a todos os perfis por consulta protegida.
   const comparison=document.querySelector('[data-view="comparison"]');
@@ -8093,6 +8093,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261210-ranking-v7"></script>
+<script type="module" src="./plataforma.js?v=20261210-ranking-v8"></script>
 </body>
 </html>
