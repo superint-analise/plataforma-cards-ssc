@@ -610,12 +610,14 @@ function montarMenuRRComite(){
   item.title=label;
   children.appendChild(item);
  });
- const expand=on=>{const yes=Boolean(on);group.classList.toggle('expanded',yes);children.hidden=!yes;parent.setAttribute('aria-expanded',String(yes))};
+ const rrFixo=['gerente','coordenador'].includes(perfil?.perfil);
+ const expand=on=>{const yes=rrFixo||Boolean(on);group.classList.toggle('expanded',yes);children.hidden=!yes;parent.setAttribute('aria-expanded',String(yes))};
  parent.addEventListener('click',()=>expand(!group.classList.contains('expanded')));
  group.append(parent,children);
+ if(rrFixo){expand(true);parent.setAttribute('aria-disabled','true');parent.querySelector('.cal-sidebar-chevron')?.remove();}
  const sup=nav.querySelector('.ssc-sup-sidebar-group');
  nav.insertBefore(group,sup?sup.nextSibling:nav.firstChild);
- window.__SSC_RR_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',keys.some(x=>x[0]===view));if(keys.some(x=>x[0]===view))expand(true)};
+ window.__SSC_RR_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',keys.some(x=>x[0]===view));if(rrFixo||keys.some(x=>x[0]===view))expand(true)};
  if(!acessoComite())return;
  const committee=document.createElement('div');committee.className='cal-sidebar-group ssc-committee-sidebar-group';
  const button=document.createElement('button');button.type='button';button.className='nav-item cal-sidebar-parent ssc-committee-sidebar-parent';
