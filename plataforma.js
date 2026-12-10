@@ -50,6 +50,12 @@ async function iniciar(){
     getAll('indicadores_mensais','competencia,dados'),
     getAll('indicadores_semanais','competencia,inicio_semana,fim_semana,regiao,coordenacao,indicador,dados',q=>q.order('inicio_semana',{ascending:true}))
   ]);
+  const podeNota=c=>acessoComite()||Boolean(liberado&&c<=liberado);
+  window.__SSC_PODE_NOTA=podeNota;
+  const limpar=(r)=>{if(podeNota(r.competencia))return r;const dados={...r.dados};for(const k of Object.keys(dados))if(/score|pontos|pontuação|nota/i.test(k))delete dados[k];return {...r,dados};};
+  historico.splice(0,historico.length,...historico.map(limpar));
+  fotografias.splice(0,fotografias.length,...fotografias.map(limpar));
+  notas.splice(0,notas.length,...notas.filter(n=>podeNota(n.competencia)));
   notasMensais=notas;
   // A RLS impede usuários regionais e coordenadores de ler indicadores da Superintendência.
   if(acessoCompleto()){
@@ -111,8 +117,11 @@ async function trocarCompetencia(comp){
     getAll('indicadores_mensais','dados',q=>q.eq('competencia',competenciaAnterior))
   ]);
   window.__SSC_MONTH_PREV=()=>anterior.map(x=>x.dados);
+  const pode=window.__SSC_PODE_NOTA(comp);
+  if(!pode){for(const row of [...m,...s]){row.dados={...row.dados};for(const k of Object.keys(row.dados))if(/score|pontos|pontuação|nota/i.test(k))delete row.dados[k];}}
+  document.body.classList.toggle('ssc-nota-bloqueada',!pode);
   semanas=s;
-  ranking=r;
+  ranking=r.filter(x=>window.__SSC_PODE_NOTA(x.competencia));
   window.__SSC_SET_CONTEXT?.(comp,semanas);
   window.__CARREGAR_DADOS_SEGUROS(m.map(x=>x.dados),window.__SSC_DEMO_ACCESS===true&&perfil.perfil!=='criador'?'superint':perfil.perfil);
   await mostrarRankingAutorizado();
