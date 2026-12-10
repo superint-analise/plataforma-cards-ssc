@@ -7824,6 +7824,50 @@ window.__SSC_COMITE_DATA=()=>{
   const j=comments.at(-1);
   return {coordenacao:coord,meta:r.__metaDisplay||formatDataValue(plan,ind),realizado:r.__realDisplay||formatDataValue(real,ind),avanco:irl?formatDataValue(a,ind):sscPctTxt(a),avancoNum:a,avancoAnt:b,anterior:irl?formatDataValue(b,ind):sscPctTxt(b),fora:good===false,queda:drop,risco:risk,flag:good===false||risk,justificativa:j?.justificativa||"",justGeral:r.__justGeral||""};
  };
+ // Committee only: monthly values, historical memory weights, no official accumulated scores.
+ const monthlyPoint=(r,month)=>{
+  const ref=SSC_HIST_ROWS.get(sscRowKey(sscPeriodo(month),r))||(month===SSC_CURRENT_COMP?DATA.find(x=>key(x)===key(r)):null);
+  if(!ref)return null;
+  const criterion=CONF_FAIXAS[ref["Critério"]]?ref["Critério"]:confChaveIndicador(ref["Indicador"]);
+  const w=v41Weight(ref);if(!CONF_FAIXAS[criterion]||w===null||w<=0)return null;
+  const p=sscPick(r,"Planejado","mensal"),v=sscPick(r,"Realizado","mensal");
+  let a=sscAdv(r,"mensal");
+  if(criterion==="IRL")a=v;
+  else if(p!==null&&v!==null&&p>0){
+   if(["NAO_LIDOS","ERRO_LEITURA"].includes(criterion))a=v===0?Infinity:p/v;
+   else a=v/p;
+  }
+  if(a===null||Number.isNaN(a))return {weight:w,score:null};
+  const ge=t=>a>=t-1e-9,le=t=>a<=t+1e-9;
+  let pts;
+  switch(criterion){
+   case "IRL":pts=le(.25)?1:le(.45)?.9:le(.65)?.8:0;break;
+   case "IQG":pts=ge(1)?1:0;break;
+   case "AIS":pts=ge(1)?1:ge(.99)?.5:0;break;
+   case "CAPEX":pts=ge(.9)?1:0;break;
+   case "OPEX":pts=le(1)?1:0;break;
+   case "CORTE_DISJUNTOR":case "NAO_LIDOS":pts=ge(.996)?1:ge(.989)?.5:0;break;
+   case "ERRO_LEITURA":pts=ge(.996)?1:ge(.989)?.5:ge(.969)?.2:0;break;
+   case "ADERENCIA_FATURA":pts=ge(.999)?1:ge(.986)?.5:0;break;
+   default:pts=ge(.996)?1:ge(.986)?.5:0;
+  }
+  return {weight:w,score:pts*w*10};
+ };
+ const calc=(list,month,region)=>{
+  const coords=COORD_ORDER.filter(c=>c!=="Gerência").map(c=>{
+   const rr=list.filter(r=>r["Região"]===region&&r["Coordenação"]===c);
+   const refs=(month===SSC_CURRENT_COMP?DATA:[...SSC_HIST_ROWS.entries()].filter(([k])=>k.startsWith(sscPeriodo(month)+"¦")).map(([,r])=>r)).filter(r=>r["Região"]===region&&r["Coordenação"]===c&&v41Weight(r)>0&&CONF_FAIXAS[CONF_FAIXAS[r["Critério"]]?r["Critério"]:confChaveIndicador(r["Indicador"])]);
+   if(!refs.length)return null;
+   const values=refs.map(ref=>{const r=rr.find(x=>key(x)===key(ref));return r?monthlyPoint(r,month):null});
+   return {coord:c,nota:values.every(x=>x&&x.score!==null)?values.reduce((a,x)=>a+x.score,0):null};
+  }).filter(Boolean);
+  return {coords,nota:coords.length&&coords.every(x=>x.nota!==null)?coords.reduce((a,x)=>a+x.nota,0)/coords.length:null};
+ };
+ for(const box of out){
+  const now=calc(rows,comp,box.regiao),old=calc(prev,previousComp,box.regiao);
+  box.nota=now.nota;box.notaAnt=old.nota;box.notasCoords=now.coords;
+  box.indicadores=rows.filter(r=>r["Região"]===box.regiao).map(r=>({...info(r),indicador:r["Indicador"],score:monthlyPoint(r,comp)?.score??null}));
+ }
  const groups=new Map();
  for(const r of rows){const k=r["Região"]+"|"+execNorm(r["Indicador"]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
  for(const list of groups.values()){
@@ -8039,6 +8083,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261210-gestao-performance-v4"></script>
+<script type="module" src="./plataforma.js?v=20261210-comite-mensal-v5"></script>
 </body>
 </html>
