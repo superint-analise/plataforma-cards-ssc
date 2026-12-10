@@ -3974,6 +3974,7 @@ body dialog.ssc-mon-detail-dialog .ssc-mon-detail-foot button{background:#fff!im
 body dialog.ssc-mon-detail-dialog .ssc-mon-detail-foot [data-edit],body dialog.ssc-mon-detail-dialog .ssc-mon-detail-foot [data-save]{background:#005852!important;color:white!important;border-color:#005852!important}
 body dialog.ssc-mon-detail-dialog .ssc-mon-detail-body [data-message]{color:#171717!important}
 </style>
+<style>body.ssc-nota-bloqueada #v50Cockpit,body.ssc-nota-bloqueada #regionHero,body.ssc-nota-bloqueada #managerCard,body.ssc-nota-bloqueada .coord-section,body.ssc-nota-bloqueada .calc-col{display:none!important}body.ssc-nota-bloqueada #view-overview .page-head::after{content:'Pontuações aguardando liberação oficial.';display:block;padding:12px;color:var(--text)}</style>
 </head>
 
 <body>
@@ -4586,6 +4587,7 @@ function rowsFor(region,coord){
 }
 
 function totalScore(rows){
+  if(document.body.classList.contains('ssc-nota-bloqueada'))return null;
   if(!rows.length)return null;
   const a=rows[0],has=rows.some(r=>number(r["Score"])!==null);
   if(!has){
@@ -4611,6 +4613,7 @@ function coordinationScores(region){
 }
 
 function regionScore(region){
+  if(document.body.classList.contains('ssc-nota-bloqueada'))return null;
   const official=SSC_HIST_NOTAS.get([CURRENT_PERIOD,'Gerência',region,'Gerência'].join('¦'));
   if(Number.isFinite(official))return official;
   const scores=coordinationScores(region).map(x=>x.score).filter(Number.isFinite);
@@ -5210,6 +5213,7 @@ function v41Ring(p,col){const r=15,c=2*Math.PI*r;return `<svg width="40" height=
 
 /* ================== V41 — Visão Geral: destaque da nota ================== */
 function v41ManagerScoreAt(region,period){
+  if(!sscNotaPeriodoPermitida(period))return null;
   if(SSC_WEEK_META.has(period)){
     const group=SSC_WEEK_META.get(period).rows.filter(r=>r["Região"]===region && r["Coordenação"]!=="Gerência");
     const ownCoords=[...new Set(group.map(r=>r["Coordenação"]))];
@@ -6917,7 +6921,9 @@ function periodValueForRow(row,period){
   return period===CURRENT_PERIOD?numericAdvance(row):null;
 }
 
+function sscNotaPeriodoPermitida(period){const week=SSC_WEEK_META.get(period);const p=String(period).split('/');const comp=week?.comp||(p.length===2?`${p[1]}-${String(['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].findIndex(m=>m.toLowerCase()===p[0].toLowerCase())+1).padStart(2,'0')}`:'');return window.__SSC_PODE_NOTA?window.__SSC_PODE_NOTA(comp):true;}
 function scoreForPeriod(rows,period){
+  if(!sscNotaPeriodoPermitida(period))return null;
   if(SSC_WEEK_META.has(period)){
     if(!rows?.length)return null;
     const region=rows[0]["Região"],coord=rows[0]["Coordenação"];
@@ -8083,6 +8089,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261210-comite-mensal-v5"></script>
+<script type="module" src="./plataforma.js?v=20261210-pontuacoes-v6"></script>
 </body>
 </html>
