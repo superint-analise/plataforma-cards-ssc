@@ -70,7 +70,7 @@ async function iniciar(){
   const texto=c=>{const [y,m]=c.split('-');return `${meses[Number(m)-1]}/${y}`;};
   for(const field of ['sscPeriodoPrincipal','sscPeriodTables','sscPeriodComparison','sscPeriodMemory']){
     const element=$(field);if(!element)continue;
-    const choices=field==='sscPeriodMemory'?mesesComparaveis().slice(0,2):comps;
+    const choices=field==='sscPeriodMemory'?mesesComparaveis().slice(0,2):field==='sscPeriodoPrincipal'?comps.filter(podeNota):comps;
     element.innerHTML=choices.map(c=>`<option value="${c}">${texto(c)}</option>`).join('');
     element.addEventListener('change',async e=>{
       const value=e.target.value,old=competencia;
@@ -86,7 +86,7 @@ async function iniciar(){
     }
   };
   if(!comps.length)throw Error('Conta aprovada. Ainda não há indicadores publicados.');
-  competencia=comps[0];
+  competencia=comps.find(podeNota)||comps[0];
   configurarMesComparacao();
   document.body.classList.add('auth-ok');auth.style.display='none';
   await trocarCompetencia(competencia);
@@ -138,6 +138,7 @@ async function trocarCompetencia(comp){
 }
 function navegar(view){
   if(view==='comite'&&!acessoComite())return;
+  if(view==='general'&&!window.__SSC_PODE_NOTA?.(competencia)){const mes=mesesComparaveis().find(c=>window.__SSC_PODE_NOTA?.(c));if(mes)trocarCompetencia(mes).catch(err);}
   document.body.classList.toggle('ssc-calendar-active',String(view).startsWith('calendario-'));
   document.querySelectorAll('.view-section').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
