@@ -1659,7 +1659,7 @@ async function sscIdentificarEmail(){
    sscMsgCadastro('E-mail não pré-autorizado. Informe seu nome; após confirmar o endereço, a solicitação dependerá da aprovação do Criador.');
    return sscCadastroEncontrado;
   }
-  if(data.ja_cadastrado){sscMsgCadastro('E-mail já cadastrado. Volte ao login para acessar ou recuperar a senha.');return null}
+  if(data.ja_cadastrado){sscMsgCadastro('E-mail já cadastrado. Se ainda não confirmou, use Reenviar confirmação. Caso já esteja confirmado, volte ao login.');return null}
   sscCadastroEncontrado={...data,email,pendente:false};
   $('su-nome').value=data.nome||'';$('su-nome').disabled=true;$('su-nome').setAttribute('aria-disabled','true');
   $('su-funcao').value=data.cargo||'';$('su-regional').value=data.regiao||'';$('su-coordenacao').value=data.coordenacao||'';
@@ -1669,6 +1669,26 @@ async function sscIdentificarEmail(){
 }
 $('su-email-novo').addEventListener('input',()=>{sscLimparCadastro();sscMsgCadastro('')});
 $('su-email-novo').addEventListener('blur',sscIdentificarEmail);
+$('su-resend-confirmation').addEventListener('click',async()=>{
+ const button=$('su-resend-confirmation');
+ const email=$('su-email-novo').value.trim().toLowerCase();
+ if(!email||!$('su-email-novo').checkValidity()){
+  msg.textContent='Informe seu e-mail acima para solicitar uma nova confirmação.';
+  $('su-email-novo').focus();return;
+ }
+ if(button.disabled)return;
+ button.disabled=true;
+ msg.textContent='Solicitando novo e-mail de confirmação…';
+ try{
+  const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;
+  msg.textContent='Se houver uma conta aguardando confirmação, um novo e-mail será enviado. Utilize apenas a mensagem mais recente. Se o link já tiver sido usado, tente entrar pelo login.';
+ }catch(error){
+  console.error('Reenvio da confirmação:',error);
+  msg.textContent='Não foi possível reenviar: '+(error.message||String(error));
+ }finally{button.disabled=false;}
+});
+
 let sscRecoveryClient=null;
 function sscMostrarRedefinicao(){
  sscRecoveryMode=true;
@@ -1752,8 +1772,8 @@ $('su-solicitacao').addEventListener('submit',async e=>{
   }
   if(data?.session)await db.auth.signOut();
   msg.textContent=external?
-   'Solicitação registrada. Confirme o e-mail em até 10 minutos. Depois, aguarde a aprovação do Criador.':
-   'Cadastro registrado. Confirme o e-mail em até 10 minutos. Seu acesso será liberado automaticamente.';
+   'Solicitação registrada. Confirme o e-mail pelo link recebido; depois aguarde a aprovação do Criador. Se o link falhar, utilize Reenviar confirmação.':
+   'Cadastro registrado. Confirme o e-mail pelo link recebido. O acesso de pré-autorizados será liberado automaticamente após a confirmação.';
   form.reset();sscLimparCadastro();sscMsgCadastro('');
  }catch(ex){
   const text=String(ex?.message||ex);
