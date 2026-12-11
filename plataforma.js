@@ -1326,7 +1326,7 @@ function montarAdministracao(comps){
    '<div class="adm-card"><h2>1. Pré-autorizados</h2><p>Defina e-mail, função e lotação. O acesso é liberado automaticamente somente após a confirmação do e-mail. Não é necessário aprovar novamente.</p>'+
    '<form id="admPreForm" class="adm-pre-form"><label>Nome<input id="admPreName" type="text" required minlength="2" maxlength="160" placeholder="Nome completo"></label>'+
    '<label>E-mail<input id="admPreEmail" type="email" required maxlength="254" placeholder="pessoa@empresa.com"></label>'+
-   '<label>Função<select id="admPreRole"><option value="superint">Superintendência</option><option value="gerente">Gerente</option><option value="coordenador">Coordenador</option></select></label>'+
+   '<label>Função<select id="admPreRole"><option value="superint">Superintendência</option><option value="criador">Criador</option><option value="gerente">Gerente</option><option value="coordenador">Coordenador</option></select></label>'+
    '<label id="admPreRegWrap">Regional<select id="admPreReg">'+selectOpts(REGIONAIS,'Baixada')+'</select></label>'+
    '<label id="admPreCoordWrap">Coordenação<select id="admPreCoord"></select></label>'+
    '<div class="adm-pre-actions"><button type="submit" class="adm-btn ok" id="admPreSave">Salvar pré-autorização</button><button type="button" class="adm-btn" id="admPreClear">Limpar</button></div></form>'+
@@ -1358,7 +1358,7 @@ function montarAdministracao(comps){
 function admTimelineSync(){document.querySelectorAll('#admTimeline .adm-tl').forEach(el=>{const ok=el.dataset.comp<=liberado;el.classList.toggle('ok',ok);el.querySelector('i').textContent=ok?'✓':''})}
 function admConfigPre(){
  const role=$('admPreRole').value,reg=$('admPreReg').value,coord=$('admPreCoord'),selected=coord.value;
- $('admPreRegWrap').hidden=role==='superint';$('admPreCoordWrap').hidden=role!=='coordenador';
+ $('admPreRegWrap').hidden=['criador','superint'].includes(role);$('admPreCoordWrap').hidden=role!=='coordenador';
  const opts=coordsDaRegional(reg);
  coord.innerHTML=selectOpts(opts,opts.includes(selected)?selected:opts[0]);
 }
@@ -1372,7 +1372,7 @@ async function admSalvarPre(e){
  if(!form.reportValidity()||button.disabled)return;
  const payload={p_acao:'salvar',p_email:$('admPreEmail').value.trim().toLowerCase(),
  p_nome:$('admPreName').value.trim(),p_perfil:$('admPreRole').value,
- p_regiao:$('admPreRole').value==='superint'?null:$('admPreReg').value,
+ p_regiao:['criador','superint'].includes($('admPreRole').value)?null:$('admPreReg').value,
  p_coordenacao:$('admPreRole').value==='coordenador'?$('admPreCoord').value:null};
  button.disabled=true;$('admPreStatus').textContent='Salvando…';
  try{
