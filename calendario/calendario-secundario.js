@@ -25,7 +25,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
  const allowedMonth=m=>m===currentMonth()||m===shiftMonth(currentMonth(),1);
  const minDate=()=>startOfMonth(currentMonth());
  const maxDate=()=>{const [y,m]=shiftMonth(currentMonth(),1).split('-').map(Number);return y+'-'+pad(m)+'-'+pad(new Date(y,m,0).getDate());};
- const state={month:dateNow().slice(0,7),day:dateNow(),tasks:[],users:[],people:[],agendaContacts:[],access:accessRows,editing:null,query:'',busy:false,error:'',loaded:false,contactForm:false};
+ const state={month:dateNow().slice(0,7),day:dateNow(),tasks:[],users:[],people:[],agendaContacts:[],preauthorized:[],access:accessRows,editing:null,query:'',busy:false,error:'',loaded:false,contactForm:false};
  const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
  if(!nav||!main)return;
  const item=document.createElement('button');
@@ -52,12 +52,13 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
    requests.push(db.from(accessTable).select('usuario_id,concedido_em'));
    requests.push(db.from('perfis').select('usuario_id,nome,email,perfil,regiao,aprovado').eq('aprovado',true).order('nome'));
    requests.push(db.from('ssc_agenda_contatos').select('id,nome,email,cargo,ativo').eq('ativo',true).order('nome'));
+   requests.push(db.rpc('ssc_admin_listar_preautorizados'));
   }
   const results=await Promise.all(requests);
   for(const r of results)if(r.error)throw r.error;
   state.tasks=results[0].data||[];
   state.people=results[1].data||[];
-  if(creator){state.access=results[2].data||[];state.users=results[3].data||[];state.agendaContacts=results[4].data||[];}
+  if(creator){state.access=results[2].data||[];state.users=results[3].data||[];state.agendaContacts=results[4].data||[];state.preauthorized=results[5].data||[];}
   state.loaded=true;render();
  }
  function dayView(){
@@ -99,6 +100,7 @@ export async function mountSecondaryCalendar({db,perfil,navegar}){
   const normEmail=e=>String(e||'').trim().toLowerCase();
   const out=state.users.map(u=>({key:'user:'+u.usuario_id,nome:u.nome||u.email,email:u.email||'',cargo:u.perfil||'',contact:state.people.find(p=>normEmail(p.email)&&normEmail(p.email)===normEmail(u.email))}));
   const emails=new Set(out.map(p=>normEmail(p.email)).filter(Boolean));
+  for(const p of state.preauthorized){const email=normEmail(p.email);if(email&&emails.has(email))continue;out.push({key:'pre:'+email,nome:p.nome,email:p.email||'',cargo:p.perfil||'Pré-autorizado',contact:state.people.find(q=>email&&normEmail(q.email)===email)});if(email)emails.add(email);}
   for(const p of state.agendaContacts){const email=normEmail(p.email);if(email&&emails.has(email))continue;out.push({key:'agenda:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'Contato da agenda',contact:state.people.find(q=>email&&normEmail(q.email)===email)});if(email)emails.add(email);}
   for(const p of state.people){const email=normEmail(p.email);if(email&&emails.has(email))continue;out.push({key:'contact:'+p.id,nome:p.nome,email:p.email||'',cargo:p.cargo||'',contact:p});if(email)emails.add(email);}
   return out.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
