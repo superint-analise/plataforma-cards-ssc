@@ -1289,7 +1289,8 @@ window.__SSC_ON_JUST_CHANGE=()=>{
 };
 
 // ---------- Administração (novo layout; usa as RPCs já existentes) ----------
-const ADM={users:[],filtro:'todos',busca:'',aberto:null};
+
+const ADM={users:[],pre:[],contacts:[],confirmed:new Map(),filtro:'todos',busca:'',aberto:null};
 function sscRecoveryDialog(title,description){
  const dialog=document.createElement('dialog');dialog.className='ssc-recovery-dialog';
  dialog.innerHTML='<h2></h2><p></p><div class="ssc-rec-body"></div><p class="ssc-rec-status" role="status"></p><button type="button" class="ssc-rec-close">Fechar</button>';
@@ -1312,15 +1313,27 @@ async function admEmitirRecuperacao(u,button){
   copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);d.querySelector('.ssc-rec-status').textContent='Código copiado. Envie somente ao titular.'}catch{input.select();d.querySelector('.ssc-rec-status').textContent='Selecione e copie o código manualmente.'}};
  }catch(e){alert(e.message||'Não foi possível emitir o código.')}finally{button.disabled=false;}
 }
+
 const ADM_ROLE_TXT={criador:'Criador',superint:'Superintendência',gerente:'Gerente',coordenador:'Coordenador',pendente:'Pendente'};
+const admPessoa = u=>'<span class="adm-av">'+escapeHTML(sscIniciais(u.nome||u.email))+'</span><div><b>'+escapeHTML(u.nome||u.email)+'</b><small>'+escapeHTML(u.email||'Sem e-mail')+'</small></div>';
+const admNotice=t=>{const e=$('admNotice');if(e)e.textContent=t||'';};
 function montarAdministracao(comps){
  const tl=[...comps].sort().slice(-12);
  addSection('administracao','Administração',
-  '<div class="adm-hero"><div><div class="adm-eyebrow">ADMINISTRAÇÃO · CRIADOR</div><h1>Acessos e publicação</h1><p>Cadastro automático após confirmação de e-mail, gestão de perfis, ranking e histórico semanal.</p></div><div class="adm-kpis" id="admKpis"></div></div>'+
+  '<div class="adm-hero"><div><div class="adm-eyebrow">ADMINISTRAÇÃO · CRIADOR</div><h1>Gestão de Pessoas e Acessos</h1><p>Pré-autorizados, usuários ativos, contatos e solicitações: permissões controladas pelo Criador.</p></div><div class="adm-kpis" id="admKpis"></div></div>'+
+  '<p id="admNotice" class="adm-status" role="status"></p>'+
   '<div class="adm-layout"><div class="adm-main">'+
-   '<div class="adm-card pend" id="admPendCard"><h2>Solicitações pendentes</h2><p>Confira os dados do cadastro. <b>Ajustar</b> abre a função, a regional e a coordenação antes de aprovar.</p><div class="adm-pend-grid" id="admPend"></div></div>'+
-   '<div class="adm-card"><div class="adm-tools"><h2 style="margin:0">Usuários</h2><label class="adm-search"><span aria-hidden="true">⌕</span><input id="admBusca" type="search" placeholder="Buscar por nome, e-mail ou regional" aria-label="Buscar usuários"></label>'+
-   '<div class="adm-chips" id="admChips"></div></div><div class="adm-table" id="admTable"></div></div>'+
+   '<div class="adm-card"><h2>1. Pré-autorizados</h2><p>Defina e-mail, função e lotação. O acesso é liberado automaticamente somente após a confirmação do e-mail. Não é necessário aprovar novamente.</p>'+
+   '<form id="admPreForm" class="adm-pre-form"><label>Nome<input id="admPreName" type="text" required minlength="2" maxlength="160" placeholder="Nome completo"></label>'+
+   '<label>E-mail<input id="admPreEmail" type="email" required maxlength="254" placeholder="pessoa@empresa.com"></label>'+
+   '<label>Função<select id="admPreRole"><option value="superint">Superintendência</option><option value="gerente">Gerente</option><option value="coordenador">Coordenador</option></select></label>'+
+   '<label id="admPreRegWrap">Regional<select id="admPreReg">'+selectOpts(REGIONAIS,'Baixada')+'</select></label>'+
+   '<label id="admPreCoordWrap">Coordenação<select id="admPreCoord"></select></label>'+
+   '<div class="adm-pre-actions"><button type="submit" class="adm-btn ok" id="admPreSave">Salvar pré-autorização</button><button type="button" class="adm-btn" id="admPreClear">Limpar</button></div></form>'+
+   '<p id="admPreStatus" class="adm-status" role="status"></p><div class="adm-table" id="admPreList"></div></div>'+
+   '<div class="adm-card"><div class="adm-tools"><h2 style="margin:0">2. Usuários autorizados</h2><label class="adm-search"><span aria-hidden="true">⌕</span><input id="admBusca" type="search" placeholder="Buscar por nome, e-mail ou regional" aria-label="Buscar usuários"></label><div class="adm-chips" id="admChips"></div></div><div class="adm-table" id="admTable"></div></div>'+
+   '<div class="adm-card"><h2>3. Somente contatos</h2><p>Contatos do calendário podem receber tarefas sem ter acesso à plataforma. Autorizar acesso reutiliza o mesmo e-mail, sem duplicar a pessoa.</p><div class="adm-table" id="admContactList"></div></div>'+
+   '<div class="adm-card pend" id="admPendCard"><h2>4. Solicitações pendentes</h2><p>Cadastros de pessoas não pré-autorizadas exigem confirmação do e-mail e aprovação do Criador. Use Analisar para definir a função e a lotação.</p><div class="adm-pend-grid" id="admPend"></div></div>'+
   '</div><div class="adm-side">'+
    '<div class="adm-card"><h2>Liberação de pontuações</h2><p>Gerentes e coordenadores veem as pontuações somente até o mês liberado. A liberação não altera a base.</p>'+
    '<div class="adm-timeline" id="admTimeline">'+tl.map(c=>'<div class="adm-tl" data-comp="'+escapeHTML(c)+'"><i>'+(c<=liberado?'✓':'')+'</i><small>'+escapeHTML(competenciaLabel(c).slice(0,3)+'/'+c.slice(2,4))+'</small></div>').join('')+'</div>'+
@@ -1329,78 +1342,170 @@ function montarAdministracao(comps){
    '<div class="adm-card danger"><h2>Limpeza do histórico semanal</h2><p>Só depois do ranking divulgado e da carga da competência seguinte. Não há backup automático.</p>'+
    '<select class="adm-select" id="su-clean" aria-label="Competência a limpar">'+comps.map(c=>'<option value="'+escapeHTML(c)+'">'+escapeHTML(competenciaLabel(c))+'</option>').join('')+'</select>'+
    '<button type="button" class="adm-btn del" id="su-clean-btn">Excluir semanas da competência</button><p class="adm-status" id="su-clean-status"></p></div>'+
-   // TODO Supabase: limpeza mensal automática (manter só mês atual e anterior) via RPC admin_limpar_competencia.
   '</div></div>');
  $('su-release').value=liberado;admTimelineSync();
  $('su-release-btn').addEventListener('click',liberarRanking);
  $('su-clean-btn').addEventListener('click',limparSemanas);
  $('admBusca').addEventListener('input',e=>{ADM.busca=e.target.value;admRenderUsuarios()});
  $('admChips').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(!c)return;ADM.filtro=c.dataset.f;admRenderUsuarios()});
- listarUsuarios().catch(err);
+ $('admPreRole').addEventListener('change',admConfigPre);
+ $('admPreReg').addEventListener('change',admConfigPre);
+ $('admPreClear').addEventListener('click',admClearPre);
+ $('admPreForm').addEventListener('submit',admSalvarPre);
+ admConfigPre();
+ listarUsuarios().catch(e=>{console.error('Administração:',e);admNotice('Erro ao carregar pessoas: '+e.message)});
 }
 function admTimelineSync(){document.querySelectorAll('#admTimeline .adm-tl').forEach(el=>{const ok=el.dataset.comp<=liberado;el.classList.toggle('ok',ok);el.querySelector('i').textContent=ok?'✓':''})}
+function admConfigPre(){
+ const role=$('admPreRole').value,reg=$('admPreReg').value,coord=$('admPreCoord'),selected=coord.value;
+ $('admPreRegWrap').hidden=role==='superint';$('admPreCoordWrap').hidden=role!=='coordenador';
+ const opts=coordsDaRegional(reg);
+ coord.innerHTML=selectOpts(opts,opts.includes(selected)?selected:opts[0]);
+}
+function admClearPre(){
+ $('admPreForm').reset();$('admPreEmail').readOnly=false;$('admPreStatus').textContent='';
+ admConfigPre();
+}
+async function admSalvarPre(e){
+ e.preventDefault();
+ const form=$('admPreForm'),button=$('admPreSave');
+ if(!form.reportValidity()||button.disabled)return;
+ const payload={p_acao:'salvar',p_email:$('admPreEmail').value.trim().toLowerCase(),
+ p_nome:$('admPreName').value.trim(),p_perfil:$('admPreRole').value,
+ p_regiao:$('admPreRole').value==='superint'?null:$('admPreReg').value,
+ p_coordenacao:$('admPreRole').value==='coordenador'?$('admPreCoord').value:null};
+ button.disabled=true;$('admPreStatus').textContent='Salvando…';
+ try{
+  const {error}=await db.rpc('ssc_admin_gerenciar_preautorizado',payload);
+  if(error)throw error;
+  admClearPre();await listarUsuarios();admNotice('Pré-autorização salva. O titular terá acesso após confirmar o e-mail.');
+ }catch(err){$('admPreStatus').textContent='Falha: '+err.message}
+ finally{button.disabled=false;}
+}
 function admEditor(u){
  const role=u.aprovado?u.perfil:(u.solicitacao_perfil||'pendente'),reg=u.aprovado?u.regiao:u.solicitacao_regiao,coord=u.aprovado?u.coordenacao:u.solicitacao_coordenacao;
  return '<div class="adm-edit" data-uid="'+escapeHTML(u.usuario_id)+'"><label>Função<select class="adm-f-role">'+selectOpts(['pendente','criador','superint','gerente','coordenador'],role)+'</select></label>'+
-  '<label class="adm-f-reg-wrap">Regional<select class="adm-f-reg">'+selectOpts(REGIONAIS,reg)+'</select></label>'+
-  '<label class="adm-f-coord-wrap">Coordenação<select class="adm-f-coord" data-coord="'+escapeHTML(coord||'')+'"></select></label>'+
-  '<button type="button" class="adm-btn ok" data-adm-save>Salvar permissões</button>'+
-  (u.aprovado&&['superint','gerente','coordenador'].includes(u.perfil)?'<button type="button" class="adm-btn" data-adm-recover>Emitir código de recuperação</button>':'')+
-  (u.usuario_id===perfil.usuario_id?'':'<button type="button" class="adm-btn no" data-adm-del>Excluir conta</button>')+'<span class="adm-status"></span></div>';
+ '<label class="adm-f-reg-wrap">Regional<select class="adm-f-reg">'+selectOpts(REGIONAIS,reg)+'</select></label>'+
+ '<label class="adm-f-coord-wrap">Coordenação<select class="adm-f-coord" data-coord="'+escapeHTML(coord||'')+'"></select></label>'+
+ '<button type="button" class="adm-btn ok" data-adm-save>'+(u.aprovado?'Salvar permissões':'Aprovar acesso')+'</button>'+
+ (u.aprovado&&['superint','gerente','coordenador'].includes(u.perfil)?'<button type="button" class="adm-btn" data-adm-recover>Emitir código de recuperação</button>':'')+
+ (u.aprovado&&u.usuario_id!==perfil.usuario_id?'<button type="button" class="adm-btn no" data-adm-revoke>Revogar acesso</button>':'')+
+ (u.usuario_id===perfil.usuario_id?'':'<button type="button" class="adm-btn no" data-adm-del>Excluir conta</button>')+
+ '<span class="adm-status" role="status"></span></div>';
 }
 function admConfigEditor(box){
  const role=box.querySelector('.adm-f-role'),reg=box.querySelector('.adm-f-reg'),co=box.querySelector('.adm-f-coord');
  box.querySelector('.adm-f-reg-wrap').hidden=!['gerente','coordenador'].includes(role.value);
  box.querySelector('.adm-f-coord-wrap').hidden=role.value!=='coordenador';
  const items=coordsDaRegional(reg.value),chosen=items.includes(co.value)?co.value:co.dataset.coord;
- co.innerHTML=selectOpts(items,chosen);
+ co.innerHTML=selectOpts(items,items.includes(chosen)?chosen:items[0]);
+ co.dataset.coord=co.value;
 }
 async function admSalvar(u,t,reg,co,status){
- if(t==='gerente'&&!reg||t==='coordenador'&&(!reg||!co)){status.textContent='Selecione regional e coordenação';return}
- if(u.usuario_id===perfil.usuario_id&&t!=='criador'){status.textContent='Não é possível remover seu próprio acesso de criador';return}
+ if(t==='pendente'){status.textContent='Selecione a função antes de aprovar.';return;}
+ if((t==='gerente'&&!reg)||(t==='coordenador'&&(!reg||!co))){status.textContent='Selecione regional e coordenação';return;}
+ if(u.usuario_id===perfil.usuario_id&&t!=='criador'){status.textContent='Não é possível remover seu próprio acesso de criador';return;}
  status.textContent='Salvando…';
- const {error}=await db.rpc('admin_aprovar',{p_usuario:u.usuario_id,p_perfil:t,p_regiao:['gerente','coordenador'].includes(t)?reg:null,p_coordenacao:t==='coordenador'?co:null,p_aprovado:t!=='pendente'});
- if(error){status.textContent=error.message;return}
- ADM.aberto=null;await listarUsuarios();
+ const {error}=await db.rpc('admin_aprovar',{p_usuario:u.usuario_id,p_perfil:t,p_regiao:['gerente','coordenador'].includes(t)?reg:null,p_coordenacao:t==='coordenador'?co:null,p_aprovado:true});
+ if(error){status.textContent=error.message;return;}
+ ADM.aberto=null;await listarUsuarios();admNotice(u.aprovado?'Permissões atualizadas.':'Solicitação aprovada com sucesso.');
 }
 function admRenderUsuarios(){
  const users=ADM.users,pend=users.filter(u=>!u.aprovado),ok=users.filter(u=>u.aprovado);
  const cnt=r=>ok.filter(u=>u.perfil===r).length;
- $('admKpis').innerHTML=[['USUÁRIOS',ok.length],['CADASTROS NÃO ATIVOS',pend.length,pend.length?'warn':''],['GERENTES',cnt('gerente')],['COORDENADORES',cnt('coordenador')]]
+ $('admKpis').innerHTML=[['AUTORIZADOS',ok.length],['PRÉ-AUTORIZADOS',ADM.pre.length],['SOMENTE CONTATOS',ADM.contacts.length],['PENDENTES',pend.length,pend.length?'warn':'']]
   .map(k=>'<div class="adm-kpi '+(k[2]||'')+'"><small>'+k[0]+'</small><b>'+k[1]+'</b></div>').join('');
- $('admPendCard').hidden=true;
- $('admPend').innerHTML='';
  const roles=['todos','criador','superint','gerente','coordenador'];
  $('admChips').innerHTML=roles.map(r=>'<button type="button" class="adm-chip'+(ADM.filtro===r?' on':'')+'" data-f="'+r+'">'+(r==='todos'?'Todos ('+ok.length+')':escapeHTML(ADM_ROLE_TXT[r])+' ('+cnt(r)+')')+'</button>').join('');
  const q=supNormalize(ADM.busca);
  const list=ok.filter(u=>(ADM.filtro==='todos'||u.perfil===ADM.filtro)&&(!q||supNormalize([u.nome,u.email,u.regiao,u.coordenacao].join(' ')).includes(q)));
- $('admTable').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span></span></div>'+
-  (list.map(u=>'<div class="adm-row" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person"><span class="adm-av">'+escapeHTML(sscIniciais(u.nome||u.email))+'</span><div><b>'+escapeHTML(u.nome||u.email)+'</b><small>'+escapeHTML(u.email)+'</small></div></div>'+
-   '<span><i class="adm-role '+escapeHTML(u.perfil)+'" style="font-style:normal">'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</i></span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao?sscShort(u.coordenacao):'—')+'</span>'+
-   '<span><button type="button" class="adm-btn" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Editar')+'</button></span>'+(ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<div class="adm-row"><span>Nenhum usuário encontrado.</span></div>');
+ $('admTable').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span>AÇÃO</span></div>'+
+ (list.map(u=>'<div class="adm-row" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
+ '<span><i class="adm-role '+escapeHTML(u.perfil)+'" style="font-style:normal">'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</i></span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao?sscShort(u.coordenacao):'—')+'</span>'+
+ '<span><button type="button" class="adm-btn" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Editar')+'</button></span>'+(ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<div class="adm-row"><span>Nenhum usuário encontrado.</span></div>');
+ $('admPreList').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span>AÇÕES</span></div>'+
+ (ADM.pre.map(u=>'<div class="adm-row" data-pre-email="'+escapeHTML(u.email)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
+ '<span>'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao||'—')+'</span>'+
+ '<div class="adm-btns"><button type="button" class="adm-btn" data-pre-edit>Editar</button><button type="button" class="adm-btn no" data-pre-del>Excluir</button></div></div>').join('')||'<div class="adm-row"><span>Não há pré-autorizados aguardando cadastro.</span></div>');
+ const known=new Set([...users,...ADM.pre].map(x=>String(x.email||'').trim().toLowerCase()));
+ const contacts=ADM.contacts.filter(c=>!c.email||!known.has(String(c.email).trim().toLowerCase()));
+ $('admContactList').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>ORIGEM</span><span>CONTATO</span><span></span><span>AÇÃO</span></div>'+
+ (contacts.map(c=>'<div class="adm-row" data-contact-email="'+escapeHTML(c.email||'')+'"><div class="adm-person">'+admPessoa(c)+'</div>'+
+ '<span>'+escapeHTML(c.origem)+'</span><span>'+escapeHTML(c.cargo||'—')+'</span><span>Sem acesso</span>'+
+ '<span>'+(c.email?'<button type="button" class="adm-btn ok" data-contact-auth>Autorizar acesso</button>':'E-mail necessário')+'</span></div>').join('')||'<div class="adm-row"><span>Não há contatos exclusivos.</span></div>');
+ $('admPendCard').hidden=false;
+ $('admPend').innerHTML=pend.map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
+ '<div class="adm-req">'+(ADM.confirmed.get(u.usuario_id)?'E-mail confirmado · aguardando aprovação':'Aguardando confirmação do e-mail')+'</div>'+
+ '<div class="adm-btns"><button type="button" class="adm-btn ok" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Analisar / aprovar')+'</button>'+
+ '<button type="button" class="adm-btn no" data-adm-del>Excluir solicitação</button></div>'+
+ (ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<p class="adm-status">Nenhuma solicitação pendente.</p>';
  document.querySelectorAll('#view-administracao .adm-edit').forEach(admConfigEditor);
 }
 async function listarUsuarios(){
- ADM.users=await getAll('perfis');
- ADM.users.sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
+ const [users,pr,st,agenda,sec]=await Promise.all([
+  getAll('perfis'),
+  db.rpc('ssc_admin_listar_preautorizados'),
+  db.rpc('ssc_admin_status_confirmacao'),
+  getAll('ssc_agenda_contatos','id,nome,email,cargo,ativo',q=>q.eq('ativo',true)),
+  getAll('ssc_calendario_secundario_pessoas','id,nome,email,cargo,ativo',q=>q.eq('ativo',true))
+ ]);
+ if(pr.error)throw pr.error;if(st.error)throw st.error;
+ ADM.users=users.sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
+ ADM.pre=pr.data||[];ADM.confirmed=new Map((st.data||[]).map(x=>[x.usuario_id,x.confirmado]));
+ const seen=new Set();
+ ADM.contacts=[...agenda.map(x=>({...x,origem:'Agenda'})),...sec.map(x=>({...x,origem:'Calendário secundário'}))]
+  .filter(x=>{const email=String(x.email||'').trim().toLowerCase(),k=email||'id:'+x.origem+':'+x.id;
+   if(seen.has(k))return false;seen.add(k);return true;})
+  .sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'pt-BR'));
  admRenderUsuarios();
  const root=$('view-administracao');
  if(root.dataset.bound)return;root.dataset.bound='1';
  root.addEventListener('change',e=>{const ed=e.target.closest('.adm-edit');if(ed&&e.target.matches('select'))admConfigEditor(ed)});
  root.addEventListener('click',async e=>{
+  const pre=e.target.closest('[data-pre-email]');
+  if(pre){
+   const p=ADM.pre.find(x=>x.email===pre.dataset.preEmail);if(!p)return;
+   if(e.target.closest('[data-pre-edit]')){
+    $('admPreName').value=p.nome;$('admPreEmail').value=p.email;$('admPreEmail').readOnly=true;
+    $('admPreRole').value=p.perfil;$('admPreReg').value=p.regiao||'Baixada';
+    admConfigPre();if(p.coordenacao&&[...$('admPreCoord').options].some(x=>x.value===p.coordenacao))$('admPreCoord').value=p.coordenacao;
+    $('admPreForm').scrollIntoView({behavior:'smooth',block:'center'});$('admPreName').focus();return;
+   }
+   if(e.target.closest('[data-pre-del]')){
+    if(!confirm('Excluir a pré-autorização de '+p.email+'? Contatos e histórico do calendário serão preservados.'))return;
+    const {error}=await db.rpc('ssc_admin_gerenciar_preautorizado',{p_acao:'desativar',p_email:p.email});
+    if(error)admNotice('Erro: '+error.message);else{await listarUsuarios();admNotice('Pré-autorização excluída.');}return;
+   }
+  }
+  const contact=e.target.closest('[data-contact-email]');
+  if(contact&&e.target.closest('[data-contact-auth]')){
+   const person=ADM.contacts.find(x=>String(x.email||'').toLowerCase()===contact.dataset.contactEmail.toLowerCase());
+   if(!person)return;
+   admClearPre();$('admPreName').value=person.nome;$('admPreEmail').value=person.email;
+   $('admPreForm').scrollIntoView({behavior:'smooth',block:'center'});$('admPreRole').focus();
+   $('admPreStatus').textContent='Defina função e lotação e salve para autorizar este contato.';return;
+  }
   const host=e.target.closest('[data-uid]');if(!host||!e.target.closest('button'))return;
   const u=ADM.users.find(x=>x.usuario_id===host.dataset.uid);if(!u)return;
   const status=(e.target.closest('.adm-edit')||host).querySelector('.adm-status')||{textContent:''};
   if(e.target.closest('[data-adm-adj]')){ADM.aberto=ADM.aberto===u.usuario_id?null:u.usuario_id;admRenderUsuarios();return}
   if(e.target.closest('[data-adm-recover]')){await admEmitirRecuperacao(u,e.target.closest('[data-adm-recover]'));return}
-  if(e.target.closest('[data-adm-save]')){const ed=e.target.closest('.adm-edit');await admSalvar(u,ed.querySelector('.adm-f-role').value,ed.querySelector('.adm-f-reg').value,ed.querySelector('.adm-f-coord').value,status);return}
+  if(e.target.closest('[data-adm-save]')){
+   const ed=e.target.closest('.adm-edit');
+   await admSalvar(u,ed.querySelector('.adm-f-role').value,ed.querySelector('.adm-f-reg').value,ed.querySelector('.adm-f-coord').value,status);return;
+  }
+  if(e.target.closest('[data-adm-revoke]')){
+   if(u.usuario_id===perfil.usuario_id||!confirm('Revogar o acesso de '+u.email+'? O contato do calendário será preservado.'))return;
+   const {error}=await db.rpc('admin_aprovar',{p_usuario:u.usuario_id,p_perfil:'pendente',p_aprovado:false});
+   if(error)status.textContent=error.message;else{ADM.aberto=null;await listarUsuarios();admNotice('Acesso revogado.');}return;
+  }
   if(e.target.closest('[data-adm-del]')){
    if(u.usuario_id===perfil.usuario_id)return;
-   if(!confirm((u.aprovado?'Excluir definitivamente a conta ':'Recusar e excluir o cadastro de ')+u.email+'? Esta operação remove o cadastro e o acesso.'))return;
+   if(!confirm('Excluir a conta de '+u.email+' e retirar seu acesso? O contato do calendário será mantido.'))return;
    status.textContent='Excluindo…';
    const {error}=await db.rpc('admin_excluir_usuario',{p_usuario:u.usuario_id});
    if(error){status.textContent=error.message;return}
-   ADM.aberto=null;await listarUsuarios();
+   ADM.aberto=null;await listarUsuarios();admNotice('Conta excluída e acesso removido.');
   }
  });
 }
@@ -1533,32 +1638,33 @@ $('su-voltar').addEventListener('click',()=>{
 });
 
 let sscCadastroEncontrado=null;
-const sscMsgCadastro=(text)=>{const el=$('su-email-identificado');if(el)el.textContent=text};
+const sscMsgCadastro=text=>{const el=$('su-email-identificado');if(el)el.textContent=text};
 function sscLimparCadastro(){
  sscCadastroEncontrado=null;
  for(const id of ['su-nome','su-funcao','su-regional','su-coordenacao'])$(id).value='';
+ $('su-nome').disabled=false;$('su-nome').removeAttribute('aria-disabled');
 }
 async function sscIdentificarEmail(){
  sscLimparCadastro();
  const email=$('su-email-novo').value.trim().toLowerCase();
  if(!email||!$('su-email-novo').checkValidity()){sscMsgCadastro('');return null}
- sscMsgCadastro('Consultando e-mail autorizado…');
+ sscMsgCadastro('Verificando pré-autorização…');
  try{
   const {data,error}=await db.rpc('consultar_cadastro_ssc_v2',{p_email:email});
   if(error)throw error;
-  // Evitar que uma resposta antiga preencha dados de outro e-mail.
   if(email!==$('su-email-novo').value.trim().toLowerCase())return null;
-  const person=data;
-  if(!person){sscMsgCadastro('Email não identificado');return null}
-  if(person.ja_cadastrado){sscMsgCadastro('Email já cadastrado. Caso tenha esquecido as credenciais, volte à página inicial e clique em recuperar senha.');msg.textContent='';return null}
-  sscCadastroEncontrado={...person,email};
-  $('su-nome').value=person.nome||'';
-  $('su-funcao').value=person.cargo||'';
-  $('su-regional').value=person.regiao||'';
-  $('su-coordenacao').value=person.coordenacao||'';
-  sscMsgCadastro('E-mail identificado. Confira os dados preenchidos e crie sua senha.');
+  if(!data){
+   sscCadastroEncontrado={email,pendente:true};
+   sscMsgCadastro('E-mail não pré-autorizado. Informe seu nome; após confirmar o endereço, a solicitação dependerá da aprovação do Criador.');
+   return sscCadastroEncontrado;
+  }
+  if(data.ja_cadastrado){sscMsgCadastro('E-mail já cadastrado. Volte ao login para acessar ou recuperar a senha.');return null}
+  sscCadastroEncontrado={...data,email,pendente:false};
+  $('su-nome').value=data.nome||'';$('su-nome').disabled=true;$('su-nome').setAttribute('aria-disabled','true');
+  $('su-funcao').value=data.cargo||'';$('su-regional').value=data.regiao||'';$('su-coordenacao').value=data.coordenacao||'';
+  sscMsgCadastro('Pré-autorização localizada. Após confirmar o e-mail, o perfil será liberado automaticamente.');
   return sscCadastroEncontrado;
- }catch(e){sscMsgCadastro('Não foi possível verificar este e-mail. Tente novamente.');console.error('Cadastro SSC',e);return null}
+ }catch(ex){sscMsgCadastro('Não foi possível verificar o cadastro: '+ex.message);return null}
 }
 $('su-email-novo').addEventListener('input',()=>{sscLimparCadastro();sscMsgCadastro('')});
 $('su-email-novo').addEventListener('blur',sscIdentificarEmail);
@@ -1633,7 +1739,7 @@ $('su-solicitacao').addEventListener('submit',async e=>{
  try{
   const response=await db.auth.signUp({
    email,password:$('su-pass-novo').value,
-   options:{emailRedirectTo:location.origin+location.pathname}
+   options:{emailRedirectTo:location.origin+location.pathname,data:{nome:$('su-nome').value.trim()}}
   });
   if(response.error)throw response.error;
   if(response.data?.user&&Array.isArray(response.data.user.identities)&&response.data.user.identities.length===0){
@@ -1648,7 +1754,7 @@ $('su-solicitacao').addEventListener('submit',async e=>{
   form.reset();sscLimparCadastro();sscMsgCadastro('');
  }catch(ex){
   const errorText=String(ex?.message||ex);
-  msg.textContent=/Email não identificado/i.test(errorText)?'Email não identificado':/already registered|already exists|user already|already been registered/i.test(errorText)?'Email já cadastrado. Caso tenha esquecido as credenciais, volte à página inicial e clique em recuperar senha.':'Não foi possível concluir o cadastro: '+errorText;
+  msg.textContent=/already registered|already exists|user already|already been registered/i.test(errorText)?'E-mail já cadastrado. Volte à página de login.':'Não foi possível concluir o cadastro: '+errorText;
  }finally{button.disabled=false}
 });
 $('su-sair').addEventListener('click',async()=>{await db.auth.signOut();document.body.classList.remove('auth-ok');auth.style.display='grid';location.reload()});
