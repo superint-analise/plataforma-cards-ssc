@@ -1418,23 +1418,24 @@ function admRenderUsuarios(){
  const roles=['todos','criador','superint','gerente','coordenador'];
  $('admChips').innerHTML=roles.map(r=>'<button type="button" class="adm-chip'+(ADM.filtro===r?' on':'')+'" data-f="'+r+'">'+(r==='todos'?'Todos ('+ok.length+')':escapeHTML(ADM_ROLE_TXT[r])+' ('+cnt(r)+')')+'</button>').join('');
  const q=supNormalize(ADM.busca);
- const list=ok.filter(u=>(ADM.filtro==='todos'||u.perfil===ADM.filtro)&&(!q||supNormalize([u.nome,u.email,u.regiao,u.coordenacao].join(' ')).includes(q)));
+ const matches=u=>!q||supNormalize([u.nome,u.email,u.regiao,u.coordenacao,u.cargo,u.origem].join(' ')).includes(q);
+ const list=ok.filter(u=>(ADM.filtro==='todos'||u.perfil===ADM.filtro)&&matches(u));
  $('admTable').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span>AÇÃO</span></div>'+
  (list.map(u=>'<div class="adm-row" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
  '<span><i class="adm-role '+escapeHTML(u.perfil)+'" style="font-style:normal">'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</i></span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao?sscShort(u.coordenacao):'—')+'</span>'+
  '<span><button type="button" class="adm-btn" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Editar')+'</button></span>'+(ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<div class="adm-row"><span>Nenhum usuário encontrado.</span></div>');
  $('admPreList').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>FUNÇÃO</span><span>REGIONAL</span><span>COORDENAÇÃO</span><span>AÇÕES</span></div>'+
- (ADM.pre.map(u=>'<div class="adm-row" data-pre-email="'+escapeHTML(u.email)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
+ (ADM.pre.filter(matches).map(u=>'<div class="adm-row" data-pre-email="'+escapeHTML(u.email)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
  '<span>'+escapeHTML(ADM_ROLE_TXT[u.perfil]||u.perfil)+'</span><span>'+escapeHTML(u.regiao||'—')+'</span><span>'+escapeHTML(u.coordenacao||'—')+'</span>'+
  '<div class="adm-btns"><button type="button" class="adm-btn" data-pre-edit>Editar</button><button type="button" class="adm-btn no" data-pre-del>Excluir</button></div></div>').join('')||'<div class="adm-row"><span>Não há pré-autorizados aguardando cadastro.</span></div>');
  const known=new Set([...users,...ADM.pre].map(x=>String(x.email||'').trim().toLowerCase()));
- const contacts=ADM.contacts.filter(c=>!c.email||!known.has(String(c.email).trim().toLowerCase()));
+ const contacts=ADM.contacts.filter(c=>(!c.email||!known.has(String(c.email).trim().toLowerCase()))&&matches(c));
  $('admContactList').innerHTML='<div class="adm-row h"><span>PESSOA</span><span>ORIGEM</span><span>CONTATO</span><span></span><span>AÇÃO</span></div>'+
  (contacts.map(c=>'<div class="adm-row" data-contact-email="'+escapeHTML(c.email||'')+'"><div class="adm-person">'+admPessoa(c)+'</div>'+
  '<span>'+escapeHTML(c.origem)+'</span><span>'+escapeHTML(c.cargo||'—')+'</span><span>Sem acesso</span>'+
  '<span>'+(c.email?'<button type="button" class="adm-btn ok" data-contact-auth>Autorizar acesso</button>':'E-mail necessário')+'</span></div>').join('')||'<div class="adm-row"><span>Não há contatos exclusivos.</span></div>');
  $('admPendCard').hidden=false;
- $('admPend').innerHTML=pend.map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
+ $('admPend').innerHTML=pend.filter(matches).map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
  '<div class="adm-req">'+(ADM.confirmed.get(u.usuario_id)?'E-mail confirmado · aguardando aprovação':'Aguardando confirmação do e-mail')+'</div>'+
  '<div class="adm-btns"><button type="button" class="adm-btn ok" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Analisar / aprovar')+'</button>'+
  '<button type="button" class="adm-btn no" data-adm-del>Excluir solicitação</button></div>'+
