@@ -2224,7 +2224,7 @@ body.auth-ok .auth-screen{display:none!important}
 .auth-box label{display:block;font-size:11px;color:#244c47;font-weight:700;margin:6px 0 0;line-height:1.5;position:static}
 .auth-box button,.su-btn{cursor:pointer;padding:10px 14px;border:0;border-radius:7px;background:#00877d;color:#fff;font-weight:700}
 .auth-box button:disabled,.su-btn:disabled{opacity:.5;cursor:not-allowed}
-#su-cadastrar,#su-voltar{width:100%;margin-top:9px;background:#e7f4f1;color:#005852}
+#su-cadastrar,#su-voltar,#su-resend-confirmation{width:100%;margin-top:9px;background:#e7f4f1;color:#005852}
 #su-msg{white-space:pre-line;min-height:30px}
 .su-toolbar{position:fixed;z-index:500;right:12px;top:6px;display:none;align-items:center;gap:10px;background:#fff;border:1px solid #c4d8d4;padding:3px 8px;border-radius:8px;font-size:10px;color:#005852}
 body.auth-ok .su-toolbar{display:flex}
@@ -7996,7 +7996,7 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   <button type="button" id="su-cadastrar">Cadastrar acesso</button>
   <form id="su-solicitacao" hidden>
     <h3>Cadastro de acesso</h3>
-    <p style="font-size:12px;line-height:1.5">Informe seu e-mail e confirme o endereço em até 10 minutos. Pré-autorizados recebem acesso automaticamente após a confirmação. Demais pessoas podem solicitar acesso e aguardam aprovação do Criador.</p>
+    <p style="font-size:12px;line-height:1.5">Informe seu e-mail e confirme o endereço pelo link enviado. Pré-autorizados recebem acesso após a confirmação. Demais pessoas aguardam aprovação do Criador. Se o link estiver inválido, solicite o reenvio.</p>
     <label for="su-email-novo">E-mail</label><input id="su-email-novo" type="email" autocomplete="email" required>
     <p id="su-email-identificado" aria-live="polite" style="font-size:12px"></p>
     <div class="su-locked-fields"><label for="su-nome">Nome</label><input id="su-nome" autocomplete="name" maxlength="120" required>
@@ -8005,7 +8005,8 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
     <label for="su-coordenacao">Coordenação</label><input id="su-coordenacao" disabled tabindex="-1" aria-disabled="true">
     </div>
     <label for="su-pass-novo">Criar senha (mínimo 8 caracteres)</label><input id="su-pass-novo" type="password" minlength="8" autocomplete="new-password" required>
-    <button type="submit">Confirmar e enviar e-mail</button>
+    <button type="submit">Cadastrar e enviar confirmação</button>
+    <button type="button" id="su-resend-confirmation" class="su-btn-secondary">Reenviar e-mail de confirmação</button>
     <button id="su-voltar" type="button">Voltar ao login</button>
   </form><p id="su-msg" aria-live="polite"></p>
 </div></div>
@@ -8100,6 +8101,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261211-pessoas-v1"></script>
+<script type="module" src="./plataforma.js?v=20261211-cadastro-email-v2"></script>
 </body>
 </html>
