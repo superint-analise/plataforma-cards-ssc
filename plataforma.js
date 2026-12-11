@@ -98,7 +98,7 @@ async function iniciar(){
   }catch(error){console.error('Módulo mensal independente:',error)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
-    const {mountCalendar}=await import('./calendario/calendario.js?v=20261209-outlook-v1');
+    const {mountCalendar}=await import('./calendario/calendario.js?v=20261211-pessoas-v1');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
   try{
@@ -1730,32 +1730,35 @@ $('su-solicitacao').addEventListener('submit',async e=>{
  const form=e.currentTarget,button=form.querySelector('button[type="submit"]');
  if(button.disabled)return;
  const email=$('su-email-novo').value.trim().toLowerCase();
+ const enteredName=$('su-nome').value.trim();
  if(!sscCadastroEncontrado||sscCadastroEncontrado.email!==email){
   const checked=await sscIdentificarEmail();
-  if(!checked){return}
+  if(!checked)return;
+  if(checked.pendente&&!$('su-nome').value.trim())$('su-nome').value=enteredName;
  }
+ if($('su-nome').value.trim().length<2){msg.textContent='Informe seu nome para solicitar acesso.';return;}
+ const external=sscCadastroEncontrado?.pendente===true;
  button.disabled=true;
- msg.textContent='Criando conta e enviando e-mail de confirmação…';
+ msg.textContent='Criando cadastro e enviando confirmação de e-mail…';
  try{
-  const response=await db.auth.signUp({
+  const {data,error}=await db.auth.signUp({
    email,password:$('su-pass-novo').value,
    options:{emailRedirectTo:location.origin+location.pathname,data:{nome:$('su-nome').value.trim()}}
   });
-  if(response.error)throw response.error;
-  if(response.data?.user&&Array.isArray(response.data.user.identities)&&response.data.user.identities.length===0){
-   msg.textContent='Email já cadastrado. Caso tenha esquecido as credenciais, volte à página inicial e clique em recuperar senha.';return;
+  if(error)throw error;
+  if(data?.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
+   msg.textContent='Este e-mail já possui cadastro. Volte ao login ou utilize Recuperar senha.';return;
   }
-  if(response.data?.session){
-   await db.auth.signOut();
-   msg.textContent='Cadastro criado. Consulte seu e-mail e siga as instruções de confirmação.';
-  }else{
-   msg.textContent='Cadastro registrado. Confirme o e-mail em até 10 minutos. Se o prazo expirar, sua conta não será ativada e você precisará se cadastrar novamente.';
-  }
+  if(data?.session)await db.auth.signOut();
+  msg.textContent=external?
+   'Solicitação registrada. Confirme o e-mail em até 10 minutos. Depois, aguarde a aprovação do Criador.':
+   'Cadastro registrado. Confirme o e-mail em até 10 minutos. Seu acesso será liberado automaticamente.';
   form.reset();sscLimparCadastro();sscMsgCadastro('');
  }catch(ex){
-  const errorText=String(ex?.message||ex);
-  msg.textContent=/already registered|already exists|user already|already been registered/i.test(errorText)?'E-mail já cadastrado. Volte à página de login.':'Não foi possível concluir o cadastro: '+errorText;
- }finally{button.disabled=false}
+  const text=String(ex?.message||ex);
+  msg.textContent=/already registered|already exists|user already|already been registered/i.test(text)?
+   'E-mail já cadastrado. Volte à página de login.':'Não foi possível concluir o cadastro: '+text;
+ }finally{button.disabled=false;}
 });
 $('su-sair').addEventListener('click',async()=>{await db.auth.signOut();document.body.classList.remove('auth-ok');auth.style.display='grid';location.reload()});
 const {data:{session}}=await db.auth.getSession();
