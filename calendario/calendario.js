@@ -36,17 +36,20 @@ export async function mountCalendar({db,perfil,navegar}){
  ['Plano de Horas Extras','Gestão','Semanal','Parcial','Acompanhamento semanal de horas extras.'],
  ['Gestão Financeira | OPEX / CAPEX','Orçamento','Mensal','Parcial','Aderência financeira, realizado e projeções.']];
  const state={month:current,day:today,week:iso(monday(today)),tab:'monthly',masters:[],data:[],category:'',status:'',search:'',edit:null,busy:false,visibility:canSeeSuperint?'todos':'geral',person:'',peopleMode:'person',peopleSearch:''};
- let registeredParticipants=[],agendaContacts=[],accountParticipants=[];
+ let registeredParticipants=[],agendaContacts=[],accountParticipants=[],preauthorizedParticipants=[];
  async function loadParticipants(){
   if(!admin)return;
-  const [accounts,contacts]=await Promise.all([
+  const [accounts,contacts,preauthorized]=await Promise.all([
    db.from('perfis').select('nome,email,aprovado').eq('aprovado',true).order('nome'),
-   db.from('ssc_agenda_contatos').select('id,nome,email,cargo,regiao,coordenacao,telefone,observacoes,ativo').order('nome')
+   db.from('ssc_agenda_contatos').select('id,nome,email,cargo,regiao,coordenacao,telefone,observacoes,ativo').order('nome'),
+   db.rpc('ssc_admin_listar_preautorizados')
   ]);
-  if(accounts.error||contacts.error)throw Error('Não foi possível consultar o diretório de pessoas: '+(accounts.error||contacts.error).message);
+  if(accounts.error||contacts.error||preauthorized.error)throw Error('Não foi possível consultar o diretório de pessoas: '+(accounts.error||contacts.error||preauthorized.error).message);
   accountParticipants=(accounts.data||[]).filter(p=>p.email).map(p=>({nome:p.nome||p.email,email:p.email.toLowerCase().trim(),tipo:'Conta da plataforma'}));
   agendaContacts=contacts.data||[];
+  preauthorizedParticipants=(preauthorized.data||[]).map(p=>({nome:p.nome||p.email,email:String(p.email).toLowerCase().trim(),tipo:'Pré-autorizado'}));
   const all=new Map(accountParticipants.map(p=>[p.email,p]));
+  for(const p of preauthorizedParticipants){if(p.email&&!all.has(p.email))all.set(p.email,p);}
   for(const c of agendaContacts.filter(c=>c.ativo)){
    const email=c.email.toLowerCase().trim();
    if(!all.has(email))all.set(email,{nome:c.nome,email,tipo:'Contato da Agenda'});
@@ -368,7 +371,8 @@ export async function mountCalendar({db,perfil,navegar}){
       '<div class="cal-bar"><button type="button" class="cal-btn" data-cal-edit-person="'+esc(c.id)+'">Editar</button>'+
       '<button type="button" class="cal-btn" data-cal-toggle-person="'+esc(c.id)+'">'+(c.ativo?'Desativar':'Ativar')+'</button></div></div>'
     ).join(''):'<p>Nenhum contato cadastrado.</p>')+
-    '<h4>Usuários com acesso aprovado ('+accountParticipants.length+')</h4>'+
+    '<h4>Pré-autorizados ('+preauthorizedParticipants.length+')</h4>'+preauthorizedParticipants.map(p=>'<div class="cal-person-line"><div><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · Aguardando criação de conta</small></div></div>').join('')+
+     '<h4>Usuários com acesso aprovado ('+accountParticipants.length+')</h4>'+
     accountParticipants.map(p=>'<div class="cal-person-line"><div><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · Acesso à plataforma</small></div></div>').join('');
  }
  function openPeople(person=null){
@@ -431,7 +435,7 @@ export async function mountCalendar({db,perfil,navegar}){
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
   const emails=[...new Set(f.getAll('participant_emails').map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
   const permitted=new Set(registeredParticipants.map(p=>p.email));
-  if(emails.some(x=>!permitted.has(x)))return note('Escolha um usuário com acesso aprovado ou um contato ativo da Agenda.',true);
+  if(emails.some(x=>!permitted.has(x)))return note('Escolha um usuário autorizado, pré-autorizado ou contato ativo da Agenda.',true);
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
   if(recurring&&!['Diário','Semanal','Quinzenal','Mensal'].includes(freq))return note('Escolha periodicidade diária, semanal, quinzenal ou mensal para a recorrência.',true);
