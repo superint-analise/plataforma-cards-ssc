@@ -3351,6 +3351,13 @@ button.ssc-cm-heat-row{all:unset;display:grid;grid-template-columns:100px repeat
 .ssc-cm-ata-print{display:none}
 
 /* ---- Administração ---- */
+.adm-pre-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:14px 0}
+.adm-pre-form label{display:grid;gap:5px;font-size:11px;font-weight:700;color:#BFD9D5}
+.adm-pre-form input,.adm-pre-form select{width:100%;min-width:0;height:36px;border-radius:8px;border:1px solid rgba(80,235,225,.35);background:#041A18;color:#E8F6F4;padding:0 9px}
+.adm-pre-actions{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+#view-administracao .adm-pre-form input:read-only{opacity:.7}
+@media(max-width:850px){.adm-pre-form{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
+
 #view-administracao{color:#E8F6F4}
 .adm-hero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:18px 22px;border-radius:16px;background:linear-gradient(120deg,#3A2A0C,#0A3430 55%);border:1px solid rgba(245,170,65,.35);margin-bottom:16px}
 .adm-hero h1{margin:6px 0 2px;font-size:26px;color:#fff}.adm-hero p{margin:0;font-size:13px;color:#BFD9D5}
@@ -3920,7 +3927,7 @@ body.v50-dark #view-tables .ssc-mon-sit.neutral{color:#BFDAD4}
 
 body.v50-dark .ssc-sp-document h1,body.v50-dark .ssc-sp-document h2,body.v50-dark .ssc-sp-document h3,body.v50-dark .ssc-sp-document strong,.ssc-sp-document h1,.ssc-sp-document h2{color:#123C38!important}.ssc-sp-document header p,.ssc-sp-document p{color:#243F3B!important}.ssc-sp-document small{color:#00665D!important}
 </style>
-<link rel="stylesheet" href="./calendario/calendario.css?v=20261209-lista-responsaveis-v1">
+<link rel="stylesheet" href="./calendario/calendario.css?v=20261211-pessoas-v1">
 <link rel="stylesheet" href="tema-claro.css?v=20261207-claro-v1">
 <style>
 #view-tables .ssc-mon-just-preview{font-size:12px;line-height:1.55;color:inherit;white-space:normal}
@@ -7989,10 +7996,10 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
   <button type="button" id="su-cadastrar">Cadastrar acesso</button>
   <form id="su-solicitacao" hidden>
     <h3>Cadastro de acesso</h3>
-    <p style="font-size:12px;line-height:1.5">Informe seu e-mail corporativo. Seus dados serão preenchidos automaticamente com base na lista autorizada. Após o cadastro, confirme o e-mail em até 10 minutos. Sem confirmação, o cadastro expira e será necessário refazê-lo.</p>
-    <label for="su-email-novo">E-mail corporativo</label><input id="su-email-novo" type="email" autocomplete="email" required>
+    <p style="font-size:12px;line-height:1.5">Informe seu e-mail e confirme o endereço em até 10 minutos. Pré-autorizados recebem acesso automaticamente após a confirmação. Demais pessoas podem solicitar acesso e aguardam aprovação do Criador.</p>
+    <label for="su-email-novo">E-mail</label><input id="su-email-novo" type="email" autocomplete="email" required>
     <p id="su-email-identificado" aria-live="polite" style="font-size:12px"></p>
-    <div class="su-locked-fields"><label for="su-nome">Nome</label><input id="su-nome" autocomplete="name" maxlength="120" required disabled tabindex="-1" aria-disabled="true">
+    <div class="su-locked-fields"><label for="su-nome">Nome</label><input id="su-nome" autocomplete="name" maxlength="120" required>
     <label for="su-funcao">Cargo</label><input id="su-funcao" required disabled tabindex="-1" aria-disabled="true">
     <label for="su-regional">Regional</label><input id="su-regional" disabled tabindex="-1" aria-disabled="true">
     <label for="su-coordenacao">Coordenação</label><input id="su-coordenacao" disabled tabindex="-1" aria-disabled="true">
@@ -8093,6 +8100,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261210-ranking-v8"></script>
+<script type="module" src="./plataforma.js?v=20261211-pessoas-v1"></script>
 </body>
 </html>
