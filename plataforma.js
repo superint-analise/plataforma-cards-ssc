@@ -664,7 +664,11 @@ function sscRelHTML(id,{eyebrow,titulo,texto,extra=''}){
 
 const SSC_OP_EDITOR={competencia:null,versao:null,doc:null,items:[],request:0};
 const SSC_OP_SLOT_NAMES={LPV:'LPV',IPV:'IPV',IPP:'IPP - Performance das Equipes',IQG:'IQG – Índice de Qualidade Geral',CAPEX:'CAPEX (R$ MM)',OPEX:'OPEX (R$ MM)',PRAZO:'% Atendimento no prazo (serv. regulados)',ARREC:'Arrecadação (R$ MM)',ERRO_LEITURA:'Erro de leitura',NAO_LIDOS:'Clientes não lidos',ADERENCIA:'Aderência de entrega de fatura',CORTE:'Corte no disjuntor',PF_PERDAS:'Plano físico – Perdas',PF_CORE:'Plano físico – Core',IEN:'IEN (GWh)','BLOCO:AIS':'AIS% REALIZADO R$',IRL:'IRL'};
-const sscOpDefaultVersion=comp=>comp<new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date())?'total':'parcial';
+async function sscPreferredVersion(comp,opts={}){
+ const api=window.__SSC_MONTHLY;
+ if(!api?.preferredVersion)throw Error('Módulo de apuração indisponível.');
+ return api.preferredVersion(comp,opts);
+}
 function sscOpCommentNodes(doc,versao){
  const slots=[...(doc?.querySelectorAll('[data-slot]')||[])].filter(el=>Object.hasOwn(SSC_OP_SLOT_NAMES,el.dataset.slot));
  if(slots.length)return slots.map((slot,index)=>{
@@ -790,15 +794,26 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
   if(zoom<1)doc.body.style.zoom=zoom;
   fr.style.height=Math.max(620,Math.ceil(el.scrollHeight)+12)+'px';
  }catch(ex){console.warn('Ajuste visual do relatório:',ex)}},{once:true});
- fr.srcdoc=report.html;fr.__sscHtml=report.html;
+ fr.__sscHtml=report.html;
  if(tipo==='onepage_superintendencia'){
   sscOpEditorButton();
   window.__SSC_MONTHLY?.addOnepageButton?.();
-  const cv=$('sscOpCommentVersion');if(cv)cv.value=sscOpDefaultVersion(report.competencia);
-  fr.addEventListener('load',async()=>{if(box.__sscRelRequest===request)await sscOpRefreshComments();},{once:true});
+  const cv=$('sscOpCommentVersion'),consolidar=$('sscOpConsolidarVersao');
+  if(cv)cv.disabled=true;
+  fr.addEventListener('load',async()=>{
+   try{
+    if(box.__sscRelRequest!==request)return;
+    const preferred=await sscPreferredVersion(report.competencia);
+    if(box.__sscRelRequest!==request)return;
+    if(cv){cv.value=preferred;cv.disabled=false;}
+    if(consolidar)consolidar.value=preferred;
+    await sscOpRefreshComments();
+   }catch(err){if(box.__sscRelRequest===request){if(cv)cv.disabled=false;const st=$('sscOpCommentStatus');if(st)st.textContent='Falha ao verificar apurações: '+(err.message||err);}}
+  },{once:true});
  }
  pdf.disabled=false;
  status.dataset.competencia=report.competencia;
+ fr.srcdoc=report.html;
  status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
  return true;
 }
@@ -910,7 +925,7 @@ function montarSpanRR(){
 }
 
 // ---------- Speech gerencial por variável: Onepage + Supabase ----------
-const SSC_SPEECH={supTab:'resumo',cur:'',page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
+const SSC_SPEECH={supTab:'resumo',cur:'',page:'sup-speech',comp:'2026-11',versao:'total',versionContext:'',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
 const sscSpKey=()=>SSC_SPEECH.comp+'|'+SSC_SPEECH.versao+'|'+SSC_SPEECH.page+'|'+SSC_SPEECH.reg;
 function sscSpEsc(s){return escapeHTML(String(s??''));}
 function sscSpNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
@@ -1011,7 +1026,16 @@ function sscSpDocument(items,scope){
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
  '<section><h2>Encerramento</h2><p>Resultados acima da meta não exigem justificativa corretiva. O histórico acumulado é apenas uma referência de trajetória e só é apresentado quando há correspondência segura. Encaminhamentos são ações gerenciais opcionais.</p></section></article>';
 }
-let sscRrSpeechSeq=0;
+let sscRrSpeechSeq=0,sscSpeechPreferenceSeq=0;
+async function sscSpeechPrefer(scope){
+ const comp=SSC_SPEECH.comp,context=scope+'|'+comp;
+ if(SSC_SPEECH.versionContext===context)return true;
+ const seq=++sscSpeechPreferenceSeq;
+ const version=await sscPreferredVersion(comp,{regiao:scope==='Superintendência'?null:scope,speechScope:scope});
+ if(seq!==sscSpeechPreferenceSeq||SSC_SPEECH.comp!==comp)return false;
+ SSC_SPEECH.versao=version;SSC_SPEECH.versionContext=context;SSC_SPEECH.loaded='';
+ return true;
+}
 async function renderSpeech(pagina='sup-speech'){
  if(pagina!=='rr-speech')return renderSpeechSup();
  const root=$('sscRrSpeechRoot');if(!root)return;
@@ -1019,7 +1043,10 @@ async function renderSpeech(pagina='sup-speech'){
  if(!scopes.length){root.textContent='Nenhuma regional disponível para este perfil.';return;}
  if(SSC_SPEECH.page!==pagina){SSC_SPEECH.page=pagina;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';}
  if(!scopes.includes(SSC_SPEECH.reg))SSC_SPEECH.reg=scopes[0];
- const scope=SSC_SPEECH.reg,comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,seq=++sscRrSpeechSeq;
+ const scope=SSC_SPEECH.reg;
+ try{if(!await sscSpeechPrefer(scope))return;}catch(e){root.textContent='Não foi possível consultar apurações: '+(e.message||e);return;}
+ if(SSC_SPEECH.page!==pagina||SSC_SPEECH.reg!==scope)return;
+ const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,seq=++sscRrSpeechSeq;
  const opts=[...new Set([comp,'2026-11',...(typeof competenciasDisponiveis!=='undefined'?competenciasDisponiveis:[]),...notasMensais.map(x=>x.competencia)])].filter(Boolean).sort().reverse();
  const option=(v,label,selected)=>'<option value="'+sscSpEsc(v)+'"'+(v===selected?' selected':'')+'>'+sscSpEsc(label)+'</option>';
  root.innerHTML='<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">RR · SPEECH REGIONAL</span><h2>Resumo executivo — '+sscSpEsc(scope)+' · '+sscSpEsc(competenciaLabel(comp))+'</h2><p>Síntese regional dos resultados e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-rr-pdf disabled>Exportar PDF</button></div><div class="sp2-bar"><label>Regional<select data-rr-field="reg">'+scopes.map(v=>option(v,v,scope)).join('')+'</select></label><label>Competência<select data-rr-field="comp">'+opts.map(v=>option(v,competenciaLabel(v),comp)).join('')+'</select></label><label>Apuração<select data-rr-field="versao">'+option('parcial','Parcial',versao)+option('total','Total',versao)+'</select></label></div><div class="spx-screen" aria-live="polite">Carregando resumo regional…</div><div class="ssc-sp-print-zone" hidden></div></div>';
@@ -1063,6 +1090,8 @@ async function renderSpeechSup(){
  const root=$('sscSpeechRoot');if(!root)return;
  if(!acessoCompleto()){root.innerHTML='';return;}
  if(SSC_SPEECH.page!=='sup-speech'){SSC_SPEECH.page='sup-speech';SSC_SPEECH.loaded='';SSC_SPEECH.edit='';SSC_SPEECH.mode='indicadores';SSC_SPEECH.supTab='resumo';}
+ try{if(!await sscSpeechPrefer('Superintendência'))return;}catch(e){root.textContent='Não foi possível consultar apurações: '+(e.message||e);return;}
+ if(SSC_SPEECH.page!=='sup-speech')return;
  const key=sscSpKey();
  if(SSC_SPEECH.loaded!==key){
   root.innerHTML='<div class="sp2-loading">Carregando discursos e informações mensais…</div>';
@@ -1179,7 +1208,8 @@ async function abrirComite(){
  root.innerHTML='<div class="ssc-op-empty">Consultando apuração mensal e justificativas…</div>';
  try{
   const monthly=window.__SSC_MONTHLY?.state;
-  const comp=monthly?.comp||competencia,versao=monthly?.versao||'parcial',prev=competenciaAnterior(comp);
+  const comp=monthly?.comp||competencia,versao=await sscPreferredVersion(comp),prev=competenciaAnterior(comp);
+  if(seq!==SSC_COMITE.request||!acessoComite())return;
   const [just,fields,consolidado,reports]=await Promise.all([
    getAll('superintendencia_justificativas','periodo,semana_inicio,regiao,coordenacao,indicador,justificativa,visao,apagado,atualizado_em',q=>q.in('periodo',[comp,competenciaLabel(comp)]).eq('visao','mensal').eq('apagado',false)),
    getAll('indicadores_mensais','competencia,dados',q=>q.in('competencia',[comp,prev])),
