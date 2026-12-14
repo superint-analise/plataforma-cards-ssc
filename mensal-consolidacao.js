@@ -1,6 +1,6 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
-import {createMonthlyBreakdown} from './mensal-coordenacoes.js?v=20261214-blocos-v3';
+import {createMonthlyBreakdown} from './mensal-coordenacoes.js?v=20261214-justificativa-v4';
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
