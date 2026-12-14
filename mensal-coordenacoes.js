@@ -18,33 +18,46 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
  const real=r=>display(r,realized(r.valores||{}));
  const values=r=>{const s=result(r);return '<td class="planned-cell">'+esc(plan(r))+'</td><td>'+esc(real(r))+'</td><td><span class="advance-badge '+(s.kind==='good'?'advance-ok':s.kind==='bad'?'advance-bad':'')+'">'+esc(s.advance)+'</span></td><td><span class="ssc-mon-sit '+s.kind+'">'+esc(s.label)+'</span></td>';};
  function mount(root,regional,coords,justs){
-  const jmap=new Map(justs.map(j=>[key(j),j]));
-  const groups=new Map(regional.map(r=>[r.indicador,{r,children:[]}]));
-  coords.forEach(c=>{if(!groups.has(c.indicador))groups.set(c.indicador,{r:null,children:[]});groups.get(c.indicador).children.push(c)});
-  const items=[...groups.entries()];
-  const coordIndex=new Map(coords.map((c,i)=>[key(c),i]));
-  const blocks=items.map(([name,g],i)=>{
-   const representative=g.r||g.children[0];
-   const kids=g.children;
-   const needed=kids.filter(c=>result(c).kind==='bad');
-   const done=needed.filter(c=>jmap.get(key(c))?.justificativa?.trim()).length;
-   const count=kids.length;
-   const button=count?'<button type="button" data-mc-expand="'+i+'" aria-expanded="false" style="font:inherit;color:inherit;border:0;background:transparent;cursor:pointer;text-align:left;padding:0">▸ '+esc(name)+' <small>('+count+')</small></button>':esc(name);
-   const legacy=count&&g.r?.justificativa?.trim()?' <button type="button" class="ssc-mon-open" data-mc-regional="'+i+'">Justificativa regional</button>':'';
-   const note=count?'<span>'+done+'/'+needed.length+' desvios justificados</span>':g.r&&(g.r.justificativa?.trim()||result(g.r).kind==='bad')?'<button type="button" class="ssc-mon-open" data-mc-regional="'+i+'">Justificativa regional</button>':g.r&&result(g.r).kind==='good'?'Meta atingida':'—';
-   return '<tr><td class="block-label">'+esc(representative.valores?.Bloco||blocoOf(representative))+'</td><td class="indicator-name">'+button+'</td>'+(g.r?values(g.r):'<td>—</td><td>—</td><td>—</td><td>Sem valor regional</td>')+'<td class="ssc-mon-just-td">'+note+legacy+'</td></tr>'+
-    kids.map(c=>{const j=jmap.get(key(c));const s=result(c);const label=j?.justificativa?.trim()?'Ver justificativa':s.kind==='bad'?'Justificar':s.kind==='good'?'Meta atingida · Justificativa':'Justificativa';return '<tr data-mc-child="'+i+'" hidden style="background:rgba(0,155,145,.045)"><td></td><td style="padding-left:24px">↳ '+esc(c.coordenacao)+'</td>'+values(c)+'<td><button type="button" class="ssc-mon-open" data-mc-just="'+coordIndex.get(key(c))+'">'+label+'</button>'+(j?.justificativa?.trim()?'<div class="ssc-mon-just-preview">'+esc(j.justificativa.slice(0,160))+'</div>':'')+'</td></tr>';}).join('');
+ const jmap=new Map(justs.map(j=>[key(j),j]));
+ const order=['Gerência','Varejo','Projetos Especiais e Grandes Clientes','Leitura','Construção'];
+ const groups=new Map();
+ if(regional.length)groups.set('Gerência',regional);
+ for(const r of coords){if(!groups.has(r.coordenacao))groups.set(r.coordenacao,[]);groups.get(r.coordenacao).push(r);}
+ const names=[...groups.keys()].sort((a,b)=>(order.includes(a)?order.indexOf(a):99)-(order.includes(b)?order.indexOf(b):99)||a.localeCompare(b,'pt-BR'));
+ const references=[];
+ const canEdit=r=>perfil?.aprovado&&(['criador','superint'].includes(perfil.perfil)||perfil.regiao===r.regiao&&(perfil.perfil==='gerente'||(perfil.perfil==='coordenador'&&!!r.coordenacao&&(perfil.coordenacao===r.coordenacao||(perfil.coordenacoes||[]).includes(r.coordenacao)))));
+ const block=r=>String(r.valores?.Bloco||blocoOf(r)||'Outros').toUpperCase();
+ const commentCell=r=>{
+  const j=r.coordenacao?jmap.get(key(r)):r;
+  const text=String(j?.justificativa||'').trim();
+  const info=r.coordenacao&&j?[['Ação corretiva',j.acao_corretiva],['Responsável',j.responsavel],['Prazo',j.prazo]].filter(([,v])=>String(v||'').trim()):[];
+  const has=!!text||info.length>0;
+  const origin=!r.coordenacao&&r.justificativa_origem==='demonstrativa'?'<span class="ssc-demo-just">Fictícia · demonstração</span>':'';
+  const status=result(r).kind;
+  const visible=(text?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere">'+esc(text)+'</div>':'')+info.map(([l,v])=>'<div class="ssc-mon-just-preview" style="overflow-wrap:anywhere"><strong>'+esc(l)+':</strong> '+esc(v)+'</div>').join('');
+  const i=references.push(r)-1;
+  const button=canEdit(r)?'<button type="button" class="ssc-mon-open" style="margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
+  return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+button+'</td>';
+ };
+ const html=names.map(name=>{
+  const rows=[...groups.get(name)].sort((a,b)=>(a.ordem??0)-(b.ordem??0)||a.indicador.localeCompare(b.indicador,'pt-BR'));
+  const bad=rows.filter(r=>result(r).kind==='bad');
+  const ok=rows.filter(r=>result(r).kind==='good').length;
+  const pending=rows.filter(isPending).length;
+  const justified=bad.filter(r=>String((r.coordenacao?jmap.get(key(r)):r)?.justificativa||'').trim()).length;
+  const body=rows.map((r,i)=>{
+   let cell='';
+   if(i===0||block(rows[i-1])!==block(r)){let n=1;while(rows[i+n]&&block(rows[i+n])===block(r))n++;cell='<td class="block-label" rowspan="'+n+'">'+esc(block(r))+'</td>';}
+   return '<tr>'+cell+'<td class="indicator-name">'+esc(r.indicador)+'</td>'+values(r)+commentCell(r)+'</tr>';
   }).join('');
-  root.innerHTML='<section class="card all-tables-card ssc-mon-card"><div class="v41-thead"><div class="v41-thead-t"><strong>Indicadores mensais</strong><small>'+regional.length+' indicadores regionais · '+coords.length+' registros de coordenação</small></div><div class="v41-thead-r"><button type="button" class="ssc-mon-secondary" data-mc-all>Expandir todos</button></div></div><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Bloco</th><th>Indicador / Coordenação</th><th>Planejado</th><th>Realizado</th><th>Avanço</th><th>Situação</th><th>Justificativas</th></tr></thead><tbody>'+blocks+'</tbody></table></div><p class="ssc-mon-foot">Valores regionais e de coordenação vêm da base mensal. Não são calculados por soma de percentuais. Indicadores pendentes permanecem sem classificação.</p></section>';
-  const toggle=(i,open)=>{const b=root.querySelector('[data-mc-expand="'+i+'"]');if(!b)return;b.setAttribute('aria-expanded',String(open));b.firstChild.textContent=(open?'▾ ':'▸ ')+items[i][0]+' ';root.querySelectorAll('[data-mc-child="'+i+'"]').forEach(row=>{row.hidden=!open;row.style.display=open?'table-row':'none';});};
-  root.querySelectorAll('[data-mc-child]').forEach(r=>r.style.display='none');
-  root.onclick=e=>{const expand=e.target.closest('[data-mc-expand]'),all=e.target.closest('[data-mc-all]'),regionalButton=e.target.closest('[data-mc-regional]'),just=e.target.closest('[data-mc-just]');
-   if(expand){toggle(Number(expand.dataset.mcExpand),expand.getAttribute('aria-expanded')!=='true');return;}
-   if(all){const open=all.textContent==='Expandir todos';items.forEach((_,i)=>toggle(i,open));all.textContent=open?'Recolher todos':'Expandir todos';return;}
-   if(regionalButton){const r=items[Number(regionalButton.dataset.mcRegional)]?.[1].r;if(r)openRegional(r.indicador);return;}
-   if(just){const c=coords[Number(just.dataset.mcJust)];if(c)open(c,jmap.get(key(c)),saved=>{const openIds=[...root.querySelectorAll('[data-mc-expand][aria-expanded="true"]')].map(x=>Number(x.dataset.mcExpand));if(!root.isConnected)return;jmap.set(key(c),saved);mount(root,regional,coords,[...jmap.values()]);openIds.forEach(i=>{const b=root.querySelector('[data-mc-expand="'+i+'"]');if(b)b.click()});});}
-  };
- }
+  return '<section class="card all-tables-card ssc-mon-card" data-mc-group="'+esc(name)+'"><div class="v41-thead"><div class="v41-thead-t"><strong>'+esc(name==='Projetos Especiais e Grandes Clientes'?'Grandes Clientes':name)+'</strong><small>'+esc(rows[0]?.regiao||'')+' · '+rows.length+' indicadores</small></div><div class="v41-thead-r"><span class="v41-pill ok">'+ok+' dentro da meta</span>'+(bad.length?'<span class="v41-pill bad">'+bad.length+' fora da meta · '+justified+'/'+bad.length+' justificados</span>':'')+(pending?'<span class="ssc-mon-sit neutral">'+pending+' pendentes</span>':'')+'</div></div><div class="data-table-block"><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Avanço</th><th>Situação</th><th>Justificativas</th></tr></thead><tbody>'+body+'</tbody></table></div></div></section>';
+ }).join('');
+ root.innerHTML='<div class="ssc-tables-group"><div class="region-boundary start">REGIONAL — '+esc(regional[0]?.regiao||coords[0]?.regiao||'')+'</div>'+html+'</div>';
+ root.onclick=e=>{const btn=e.target.closest('[data-mc-just]');if(!btn)return;const r=references[Number(btn.dataset.mcJust)];if(!r||!canEdit(r))return;
+  if(!r.coordenacao){openRegional(r.indicador);return;}
+  open(r,jmap.get(key(r)),saved=>{if(!root.isConnected)return;jmap.set(key(r),saved);mount(root,regional,coords,[...jmap.values()]);});
+ };
+}
  function open(c,old,after){
   const s=result(c),dialog=document.createElement('dialog');
   dialog.className='ssc-mon-detail-dialog';
