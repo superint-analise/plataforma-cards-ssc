@@ -1,3 +1,14 @@
+function calendarPlan(start,end,frequency,weekdays){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!end||end<start)return [];
+ const anchor=new Date(start+'T12:00:00Z'),limit=new Date(end+'T12:00:00Z'),out=[];
+ if(!Number.isFinite(+anchor)||!Number.isFinite(+limit)||+limit-+anchor>370*86400000)return [];
+ for(let d=new Date(anchor);d<=limit;d.setUTCDate(d.getUTCDate()+1)){
+  const weekday=(d.getUTCDay()+6)%7+1;
+  const monthEnd=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  if(frequency==='Semanal'&&weekdays.includes(weekday)||frequency==='Mensal'&&d.getUTCDate()===Math.min(anchor.getUTCDate(),monthEnd))out.push(d.toISOString().slice(0,10));
+ }
+ return out;
+}
 function rioHolidays(y){
  const map=new Map([['01-01','Confraternização Universal'],['01-20','São Sebastião (Rio)'],['04-21','Tiradentes'],['04-23','São Jorge'],['05-01','Dia do Trabalho'],['09-07','Independência'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']].map(([k,v])=>[y+'-'+k,v]));
  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
@@ -353,7 +364,7 @@ export async function mountCalendar({db,perfil,navegar}){
    '<fieldset class="cal-field wide cal-assignees"><legend>Responsáveis (recebem a tarefa)</legend><small>Quem for marcado aqui é o responsável e recebe o aviso. Não é necessário ter login. Busque por nome ou e-mail e adicione destinatários avulsos, sem criar acesso à plataforma.'+(r.info_owner&&!(r.participant_emails||[]).length?' Responsável registrado antes: <b>'+esc(r.info_owner)+'</b> (mantido se ninguém for marcado).':'')+'</small><input type="search" id="calRecipientSearch" placeholder="Buscar nome ou e-mail" aria-label="Buscar destinatários" style="width:100%;margin:6px 0"><div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="email" id="calExtraEmail" placeholder="Adicionar e-mail avulso" aria-label="E-mail avulso" style="flex:1;min-width:0"><button type="button" class="cal-btn" id="calAddEmail">Adicionar</button></div><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · '+esc(p.tipo)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhuma pessoa disponível. Cadastre alguém em Pessoas / Contatos.</p>')+'</div></fieldset>'+
    '<div class="cal-field wide cal-audience-field"><label class="cal-superint-check"><input type="checkbox" name="atividade_superint" '+(r.atividade_superint?'checked':'')+'><span><strong>Atividade Superint</strong><small>Quando marcada, só Criador e Superintendência podem consultar esta atividade. Desmarcada, a atividade é Geral.</small></span></label></div>'+
    check('recurring','Recorrente',r.recurring)+check('done','Concluído',r.done)+
-   '<div class="cal-field wide cal-recurrence-options" id="calRecurrenceOptions" hidden><label>Repetir nos dias da semana</label><div class="cal-repeat-days">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((n,i)=>'<label><input type="checkbox" name="repeat_weekdays" value="'+(i+1)+'" '+((r.repeat_weekdays||[]).includes(i+1)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="calF_repeat_until">Repetir até (opcional)</label><input id="calF_repeat_until" name="repeat_until" type="date" value="'+esc(r.repeat_until||'')+'"><small>Sem data final: a recorrência continua nos novos meses e semanas.</small></div>'+
+   '<div class="cal-field wide cal-recurrence-options" id="calRecurrenceOptions" hidden>'+(record?'':'<label for="calRepeatMode">Tipo de recorrência</label><select id="calRepeatMode" name="repeat_mode"><option value="padrao">Padrão — série automática</option><option value="manual">Manual — definir cada data</option></select>')+'<label>Repetir nos dias da semana</label><div class="cal-repeat-days">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((n,i)=>'<label><input type="checkbox" name="repeat_weekdays" value="'+(i+1)+'" '+((r.repeat_weekdays||[]).includes(i+1)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="calF_repeat_until">Repetir até (opcional)</label><input id="calF_repeat_until" name="repeat_until" type="date" value="'+esc(r.repeat_until||'')+'"><small>Sem data final, a série padrão continua nos novos meses. A programação manual ou com exceções gera datas individuais no mês atual e no próximo, sem alterar séries antigas.</small>'+(!record?'<div id="calRecurrencePreview"></div>':'')+'</div>'+(!record?'<div id="calHolidayAlert" class="cal-field wide" hidden></div>':'')+
    (!record?'<div class="cal-field wide" id="calDailyExtra" hidden><label>Datas sem expediente (opcional, DD/MM/AAAA separadas por vírgula)</label><input name="excluded_days" type="text" placeholder="Ex.: 02/11/2026, 25/12/2026"><small>Diário: gera uma ocorrência por dia útil entre as datas de referência.</small></div>':'')+
    '<div class="cal-field wide"><label>Observações e orientações</label><textarea name="notes" rows="4" maxlength="1800">'+esc(r.notes)+'</textarea></div></div>'+
    '<div id="calFormMessage" role="alert" hidden style="padding:10px 14px;color:#B83C38;font-weight:700"></div>'+
@@ -362,6 +373,19 @@ export async function mountCalendar({db,perfil,navegar}){
   bindRecipients(r);
   {
    const form=$('calForm');
+   const selections=new Map();
+   const preview=()=>{const host=$('calRecurrencePreview'),notice=$('calHolidayAlert');if(!host||!notice)return;
+    const start=form.elements.namedItem('publish_due').value,freq=form.elements.namedItem('frequency').value,recurrent=form.elements.namedItem('recurring').checked;
+    const h=start&&holiday(start);notice.hidden=!h||recurrent;notice.textContent=h?'Feriado: '+h+'. Altere a data do report para um dia útil, se necessário.':'';
+    if(!recurrent||!start||!['Semanal','Mensal'].includes(freq)){host.innerHTML='';return;}
+    const mode=$('calRepeatMode').value,endMonth=date(advance(next,1)+'-01'),windowEnd=iso(offset(endMonth,-1));
+    const until=form.elements.namedItem('repeat_until').value,end=until&&until<windowEnd?until:windowEnd;
+    const days=[...form.querySelectorAll('[name="repeat_weekdays"]:checked')].map(x=>Number(x.value));
+    const dates=calendarPlan(start,end,freq,days),conflicts=dates.filter(d=>holiday(d)||[0,6].includes(date(d).getDay()));
+    if(mode==='padrao'&&!conflicts.length){host.innerHTML='<p style="font-size:12px">Nenhum conflito com feriados ou fins de semana no período visível. Série padrão automática.</p>';return;}
+    host.innerHTML='<div style="margin-top:10px;border-top:1px solid #CDD6D3;padding-top:10px"><strong>Prévia das ocorrências</strong><small style="display:block;margin:5px 0">'+(mode==='manual'?'Edite ou cancele cada data.':'Escolha como tratar cada feriado ou fim de semana. Se houver ajustes, será gravada uma programação individual até '+fmt(windowEnd)+', sem série permanente além desse período.')+'</small>'+
+     dates.map(d=>{const conflict=conflicts.includes(d),prior=selections.get(d)||{},choice=prior.choice||(conflict?'escolher':'manter'),chosen=prior.date||d;return '<div style="padding:7px 0;border-bottom:1px solid #CCD6D3"><strong>'+fmt(d)+'</strong>'+(conflict?' <small style="color:#B45309">'+esc(holiday(d)||'Fim de semana')+'</small>':'')+((mode==='manual'||conflict)?'<select data-cal-plan="'+d+'" aria-label="Ação para '+fmt(d)+'">'+[['escolher','Escolha a ação'],['manter','Manter data'],['anterior','Dia útil anterior'],['posterior','Próximo dia útil'],['cancelar','Cancelar ocorrência'],...(mode==='manual'?[['personalizar','Escolher outra data']]:[])].map(([v,l])=>'<option value="'+v+'"'+(choice===v?' selected':'')+'>'+l+'</option>').join('')+'</select><input type="date" data-cal-plan-date="'+d+'" value="'+esc(chosen)+'" '+(choice==='personalizar'?'':'hidden')+' aria-label="Nova data para '+fmt(d)+'">':'<small> · Data padrão</small>')+'</div>';}).join('')+'</div>';
+   };
    const syncRepeat=()=>{
     const freq=form.elements.namedItem('frequency').value;
     const recurrent=form.elements.namedItem('recurring').checked;
@@ -372,7 +396,9 @@ export async function mountCalendar({db,perfil,navegar}){
      const day=form.elements.namedItem('publish_due').value;
      if(day)form.querySelector('[name="repeat_weekdays"][value="'+isoDay(date(day))+'"]').checked=true;
     }
+    preview();
    };
+   form.addEventListener('change',e=>{if(e.target.id==='calRepeatMode'||e.target.name==='repeat_weekdays'||e.target.name==='repeat_until')preview();if(e.target.dataset.calPlan){const d=e.target.dataset.calPlan;selections.set(d,{...(selections.get(d)||{}),choice:e.target.value});preview();}if(e.target.dataset.calPlanDate){const d=e.target.dataset.calPlanDate;selections.set(d,{choice:'personalizar',date:e.target.value});}});
    form.elements.namedItem('frequency').addEventListener('change',syncRepeat);
    form.elements.namedItem('recurring').addEventListener('change',syncRepeat);
    form.elements.namedItem('publish_due').addEventListener('change',()=>{
@@ -488,6 +514,21 @@ export async function mountCalendar({db,perfil,navegar}){
    notes:(v.notes||'').trim(),updated_at:new Date().toISOString()
   };
   if(!data.name)return note('Informe o nome do evento.',true);
+  let plannedRows=null;
+  if(!state.edit&&recurring&&['Semanal','Mensal'].includes(freq)){
+   const endMonth=date(advance(next,1)+'-01'),windowEnd=iso(offset(endMonth,-1)),end=v.repeat_until&&v.repeat_until<windowEnd?v.repeat_until:windowEnd;
+   const dates=calendarPlan(due,end,freq,weekdays),mode=v.repeat_mode||'padrao';
+   const actions=new Map([...form.querySelectorAll('[data-cal-plan]')].map(el=>[el.dataset.calPlan,el.value]));
+   if(mode==='manual'||actions.size){
+    if([...actions.values()].includes('escolher'))return note('Escolha uma ação para cada conflito de data.',true);
+    const effective=[];
+    for(const d of dates){const act=actions.get(d)||'manter',value=act==='personalizar'?form.querySelector('[data-cal-plan-date="'+d+'"]').value:adjustBusinessDay(d,act,holiday);if(act==='cancelar')continue;if(!value||!allowed(value.slice(0,7)))return note('Todas as novas datas devem estar no mês atual ou no próximo.',true);if(act==='personalizar'&&(holiday(value)||[0,6].includes(date(value).getDay())))return note('A data escolhida manualmente deve ser um dia útil.',true);effective.push(value);}
+    if(new Set(effective).size!==effective.length)return note('Duas ocorrências ficaram na mesma data. Escolha datas diferentes ou cancele uma delas.',true);
+    if(!effective.length)return note('Todas as ocorrências foram canceladas. Nenhum evento foi criado.',true);
+    if(!confirm('Gravar '+effective.length+' ocorrência(s) individual(is) até '+fmt(windowEnd)+'? A programação não continuará automaticamente além das datas listadas.'))return;
+    plannedRows=effective.map(d=>({...data,publish_due:d,report_month:d.slice(0,7),recurring:false,repeat_weekdays:[],repeat_until:null,done:false}));
+   }
+  }
   btn.disabled=true;note('');
   try{
    for(const email of emails.filter(e=>!registeredParticipants.some(p=>p.email===e))){
@@ -495,19 +536,19 @@ export async function mountCalendar({db,perfil,navegar}){
     const {error}=await db.from('ssc_agenda_contatos').insert({nome:email,email,ativo:true});if(error)throw error;
    }
    if(emails.some(e=>!registeredParticipants.some(p=>p.email===e)))await loadParticipants();
-   const req=state.edit?db.from('ssc_agenda_reports').update(data).eq('id',state.edit):db.from('ssc_agenda_reports').insert(data);
+   const req=state.edit?db.from('ssc_agenda_reports').update(data).eq('id',state.edit):db.from('ssc_agenda_reports').insert(plannedRows||data);
    const {data:saved,error}=await req.select('id,report_month,name,atividade_superint,done');
    if(error)throw error;
-   if(saved?.length!==1)throw Error('O Supabase não confirmou a gravação.');
+   if(saved?.length!==(plannedRows?.length||1))throw Error('O Supabase não confirmou todas as gravações.');
    state.month=allowed(m)?m:state.month;state.day=allowed(m)?due:state.day;state.week=iso(monday(state.day));
    state.visibility=canSeeSuperint?(data.atividade_superint?'superint':'geral'):'geral';
    state.category='';state.status='';state.search='';
    const ok=await load();
    if(!ok)throw Error('Gravado no Supabase, mas não foi possível atualizar a lista. Recarregue a página.');
-   if(!state.masters.some(r=>r.id===saved[0].id))throw Error('O evento foi gravado, mas não retornou na consulta.');
+   if(!saved.every(x=>state.masters.some(r=>r.id===x.id)))throw Error('O evento foi gravado, mas não retornou na consulta.');
    close();
    const notify=emails.length?' Os responsáveis serão notificados pela automação Outlook quando o computador emissor estiver disponível.':'';
-   note('Evento salvo no Supabase.'+(recurring?' Recorrência permanente configurada.':'')+notify);
+   note((plannedRows?plannedRows.length+' ocorrências individuais salvas no Supabase.':'Evento salvo no Supabase.'+(recurring?' Recorrência padrão configurada.':''))+notify);
   }catch(e){note('Falha ao salvar o evento: '+(e.message||e),true)}
   finally{btn.disabled=false}
  }
