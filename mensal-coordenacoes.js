@@ -1,4 +1,56 @@
 // Detalhamento mensal por coordenação. Sem credenciais privilegiadas.
+export function monthlyResult(r,sit,norm){
+ const v=r.valores||{};
+ if(v.Pendente===true||v['Situacao fonte']==='PENDENTE')return {kind:'neutral',label:'Pendente',advance:'—',rule:'Aguardando preenchimento'};
+ if(r.fonte==='python'&&norm(r.indicador)==='IRL'){
+  const a=v['Realizado origem'];
+  if(typeof a!=='number')return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Realizado indisponível'};
+  const good=a<=.25;
+  return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:v['Classe IRL']||'—',rule:'IRL ≤ 0,25'};
+ }
+ return sit(r);
+}
+
+export function monthlyIndicatorKey(value){
+ const n=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+ return n==='IQG INDICE DE QUALIDADE GERAL SLA'?'IQG INDICE DE QUALIDADE GERAL':n;
+}
+
+export function monthlyRegionalSummary(row,coords,justs,classify){
+ const same=(a,b)=>a.competencia===b.competencia&&a.versao===b.versao&&a.regiao===b.regiao;
+ const own=String(row.justificativa||'').trim();
+ const manual=row.justificativa_origem==='demonstrativa'?'':own;
+ const deviations=coords.filter(c=>same(c,row)&&monthlyIndicatorKey(c.indicador)===monthlyIndicatorKey(row.indicador)&&classify(c).kind==='bad').map(c=>{
+  const j=justs.find(j=>same(j,c)&&j.coordenacao===c.coordenacao&&j.indicador===c.indicador);
+  const status=classify(c);
+  return {coordenacao:c.coordenacao,indicador:c.indicador,avanco:status.advance,justificativa:String(j?.justificativa||'').trim()};
+ });
+ const regionalStatus=classify(row).kind;
+ const detail=deviations.map(d=>d.coordenacao+(d.indicador!==row.indicador?' ('+d.indicador+')':'')+' — fora da meta'+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa||'justificativa pendente.') );
+ const intro=deviations.length?(regionalStatus==='good'?'Meta regional atingida, porém há desvios nas coordenações.':'Desvios nas coordenações.'):'';
+ return {manual,regionalStatus,deviations,childText:[intro,...detail].filter(Boolean).join('\n')};
+}
+
+export function monthlyOnepageSuggestions(regional,coords,justs,classify){
+ const result=new Map();
+ const compact=t=>{const s=String(t||'').replace(/\s+/g,' ').trim();return s.length<=300?s:s.slice(0,297).replace(/\s+\S*$/,'')+'…';};
+ const byIndicator=new Map();
+ for(const r of regional){
+  const summary=monthlyRegionalSummary(r,coords,justs,classify);
+  const parts=[];
+  if(summary.manual&&summary.regionalStatus==='bad')parts.push(compact(summary.manual));
+  if(summary.deviations.length){
+   const items=summary.deviations.map(d=>d.coordenacao+(d.indicador!==r.indicador?' ('+d.indicador+')':'')+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa?compact(d.justificativa):'justificativa pendente.'));
+   parts.push((summary.regionalStatus==='good'?'Meta regional atingida, mas houve desvios: ':'Desvios: ')+items.join('; '));
+  }
+  if(!parts.length)continue;
+  const k=monthlyIndicatorKey(r.indicador);if(!byIndicator.has(k))byIndicator.set(k,[]);
+  byIndicator.get(k).push({regiao:r.regiao,bad:summary.regionalStatus==='bad',text:parts.join(' | ')});
+ }
+ for(const [k,items] of byIndicator)result.set(k,items.sort((a,b)=>Number(b.bad)-Number(a.bad)||a.regiao.localeCompare(b.regiao,'pt-BR')).map(x=>x.regiao+': '+x.text).join('\n'));
+ return result;
+}
+
 export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional}){
  const key=r=>JSON.stringify([r.indicador,r.coordenacao]);
  const display=(r,x)=>{
@@ -13,7 +65,7 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   return raw.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+(percent?'%':'');
  };
  const isPending=r=>r.valores?.Pendente===true||r.valores?.['Situacao fonte']==='PENDENTE';
- const result=r=>{if(isPending(r))return {kind:'neutral',label:'Pendente',advance:'—',rule:'Aguardando preenchimento'};if(r.fonte==='python'&&norm(r.indicador)==='IRL'){const a=r.valores?.['Realizado origem'];if(typeof a!=='number')return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Realizado indisponível'};const good=a<=.25;return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:r.valores?.['Classe IRL']||'—',rule:'IRL ≤ 0,25'};}return sit(r);};
+ const result=r=>monthlyResult(r,sit,norm);
  const plan=r=>r.fonte==='python'&&norm(r.indicador)==='IRL'&&!isPending(r)?'≤ 0,25 (ref.)':display(r,planned(r.valores||{}));
  const real=r=>display(r,realized(r.valores||{}));
  const values=r=>{const s=result(r);return '<td class="planned-cell">'+esc(plan(r))+'</td><td>'+esc(real(r))+'</td><td><span class="advance-badge '+(s.kind==='good'?'advance-ok':s.kind==='bad'?'advance-bad':'')+'">'+esc(s.advance)+'</span></td><td><span class="ssc-mon-sit '+s.kind+'">'+esc(s.label)+'</span></td>';};
@@ -35,8 +87,10 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   const status=result(r).kind;
   const visible=text?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere">'+esc(text)+'</div>':'';
   const i=references.push(r)-1;
-  const button=canEdit(r)?'<button type="button" class="ssc-mon-open" style="margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
-  return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+button+'</td>';
+  const button=canEdit(r)&&status==='bad'?'<button type="button" class="'+(has?'ssc-mon-open':'ssc-just-btn')+'" style="display:block;margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
+  const summary=!r.coordenacao?monthlyRegionalSummary(r,coords,justs,result):null;
+  const child=summary?.childText?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere;margin-top:8px"><strong>Consolidação das coordenações</strong><div style="white-space:pre-wrap!important">'+esc(summary.childText)+'</div></div>':'';
+  return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+child+button+'</td>';
  };
  const html=names.map(name=>{
   const rows=[...groups.get(name)].sort((a,b)=>(a.ordem??0)-(b.ordem??0)||a.indicador.localeCompare(b.indicador,'pt-BR'));
