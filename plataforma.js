@@ -92,7 +92,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-comite-v6');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-fechamento-v7');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -696,7 +696,7 @@ async function sscOpApplyComments(doc,comp,versao){
  const seq=++SSC_OP_EDITOR.request;
  SSC_OP_EDITOR.items=[];SSC_OP_EDITOR.doc=doc;SSC_OP_EDITOR.competencia=comp;SSC_OP_EDITOR.versao=versao;
  const status=$('sscOpCommentStatus');
- if(status)status.textContent='Carregando comentários '+versao+'…';
+ if(status)status.textContent='Carregando comentários '+(versao==='total'?'Fechamento':'Parcial')+'…';
  const api=window.__SSC_MONTHLY;
  if(!api?.getOnepageSuggestions)throw Error('Módulo mensal indisponível.');
  const [suggestions,savedResult]=await Promise.all([api.getOnepageSuggestions(comp,versao),db.from('ssc_onepage_justificativas').select('chave,texto,origem').eq('competencia',comp)]);
@@ -714,7 +714,7 @@ async function sscOpApplyComments(doc,comp,versao){
   el.dataset.sscOpKey=key;
   return {index,key,title,original,suggested,text:current,origem:reviewed?'manual':suggested?'analitico':'arquivo'};
  });
- if(status)status.textContent='Comentários: '+(versao==='total'?'Total':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com comentários mensais · sínteses do assistente quando disponíveis. Números e gráficos: HTML publicado.';
+ if(status)status.textContent='Comentários: '+(versao==='total'?'Fechamento':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com comentários mensais · sínteses do assistente quando disponíveis. Números e gráficos: HTML publicado.';
  sscOpResize(doc);
 }
 async function sscOpRefreshComments(){
@@ -737,7 +737,7 @@ function sscOpEditorOpen(){
    '<div class="ssc-op-edit-row-actions">'+(item.suggested?'<button type="button" data-op-use-analitico="'+i+'">Usar justificativa do Analítico</button>':'<small>Sem comentário mensal correspondente; edição manual permitida.</small>')+'</div></article>';
  }).join('');
  overlay.innerHTML='<div class="ssc-op-editor-panel" role="dialog" aria-modal="true" aria-label="Editar justificativas do Onepage">'+
-  '<div class="ssc-op-editor-head"><div><h2>Editar justificativas do Onepage</h2><p>Competência '+escapeHTML(sscRelCompLabel(context.comp))+' · '+escapeHTML(context.versao==='total'?'Total':'Parcial')+'. Alterações aparecem no HTML e no PDF, sem modificar a página Analítico.</p></div><button type="button" data-op-close>Fechar</button></div>'+
+  '<div class="ssc-op-editor-head"><div><h2>Editar justificativas do Onepage</h2><p>Competência '+escapeHTML(sscRelCompLabel(context.comp))+' · '+escapeHTML(context.versao==='total'?'Fechamento':'Parcial')+'. Alterações aparecem no HTML e no PDF, sem modificar a página Analítico.</p></div><button type="button" data-op-close>Fechar</button></div>'+
   '<div class="ssc-op-editor-content">'+rows+'</div><div class="ssc-op-editor-foot"><span id="sscOpEditorMessage" role="status"></span><button type="button" class="ssc-op-btn primary" data-op-save>Salvar justificativas</button></div></div>';
  document.body.appendChild(overlay);
  overlay.addEventListener('click',async event=>{
@@ -757,7 +757,7 @@ function sscOpEditorOpen(){
 }
 function sscOpEditorButton(){
  const pdf=$('sscOpPdf');if(!pdf||$('sscOpEdit'))return;
- const controls=document.createElement('span');controls.className='ssc-mon-op-actions';controls.innerHTML='<label>Apuração dos comentários <select id="sscOpCommentVersion"><option value="parcial">Parcial</option><option value="total">Total</option></select></label><button type="button" class="ssc-op-btn" id="sscOpRefreshComments">Atualizar justificativas</button><small id="sscOpCommentStatus" role="status"></small>';pdf.insertAdjacentElement('beforebegin',controls);
+ const controls=document.createElement('span');controls.className='ssc-mon-op-actions';controls.innerHTML='<label>Apuração dos comentários <select id="sscOpCommentVersion"><option value="parcial">Parcial</option><option value="total">Fechamento</option></select></label><button type="button" class="ssc-op-btn" id="sscOpRefreshComments">Atualizar justificativas</button><small id="sscOpCommentStatus" role="status"></small>';pdf.insertAdjacentElement('beforebegin',controls);
  controls.querySelector('select').addEventListener('change',sscOpRefreshComments);controls.querySelector('button').addEventListener('click',sscOpRefreshComments);
  const button=document.createElement('button');button.id='sscOpEdit';button.type='button';button.className='ssc-op-btn';button.textContent='Editar justificativas';
  button.addEventListener('click',sscOpEditorOpen);
@@ -970,7 +970,7 @@ function sscSpFallback(r,indicador){
  const name=indicador||r?.indicador||'indicador',history=sscSpHistText(name);
  if(!r)return 'Para '+name+', não há resultado desta apuração no Onepage consolidado. '+history+' Não atribuir causas ou encaminhamentos sem dados validados.';
  const v=sscSpSource(r);
- const intro='Em '+competenciaLabel(SSC_SPEECH.comp)+' ('+SSC_SPEECH.versao+'), '+name+': realizado '+v.real+' diante de planejado/meta '+v.plan+'. Classificação da fonte: '+v.status+'. ';
+ const intro='Em '+competenciaLabel(SSC_SPEECH.comp)+' ('+(SSC_SPEECH.versao==='total'?'Fechamento':'Parcial')+'), '+name+': realizado '+v.real+' diante de planejado/meta '+v.plan+'. Classificação da fonte: '+v.status+'. ';
  if(v.kind==='good')return intro+'Meta atingida conforme a classificação publicada. Valorizar o resultado e a trajetória, sem cobrar justificativa corretiva. '+history;
  if(v.kind==='bad')return intro+history+' '+(r.justificativa?'Justificativa informada na origem: '+r.justificativa+'.':'Ainda não há justificativa validada para o desvio.')+' Qualquer encaminhamento deverá ser confirmado pela gestão.';
  return intro+history+' A fonte não permite afirmar que a meta foi atingida ou descumprida. '+(r.justificativa?'Comentário informado na origem: '+r.justificativa+'.':'');
@@ -1019,7 +1019,7 @@ function sscSpItems(scope){
 function sscSpDocument(items,scope){
  const count=items.length,approved=items.filter(x=>x.report?.revisado).length;
  return '<article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Discurso gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1>'+
- '<p>'+sscSpEsc(scope)+' · Apuração '+sscSpEsc(SSC_SPEECH.versao)+'</p></header>'+
+ '<p>'+sscSpEsc(scope)+' · Apuração '+sscSpEsc(SSC_SPEECH.versao==='total'?'Fechamento':'Parcial')+'</p></header>'+
  '<section><h2>Abertura da reunião</h2><p>Apresentaremos '+count+' indicadores da competência, distinguindo resultados e justificativas provenientes das fontes mensais. Há '+approved+' discursos revisados e '+(count-approved)+' pendentes de validação.</p></section>'+
  items.map((x,i)=>'<section class="ssc-sp-document-item"><small>INDICADOR '+(i+1)+' · '+(x.report?.revisado?'APROVADO':'RASCUNHO NÃO REVISADO')+'</small>'+
  '<h2>'+sscSpEsc(x.name)+'</h2><p>'+sscSpEsc(x.discurso).replaceAll('\n','<br>')+'</p>'+
@@ -1049,7 +1049,7 @@ async function renderSpeech(pagina='sup-speech'){
  const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,seq=++sscRrSpeechSeq;
  const opts=[...new Set([comp,'2026-11',...(typeof competenciasDisponiveis!=='undefined'?competenciasDisponiveis:[]),...notasMensais.map(x=>x.competencia)])].filter(Boolean).sort().reverse();
  const option=(v,label,selected)=>'<option value="'+sscSpEsc(v)+'"'+(v===selected?' selected':'')+'>'+sscSpEsc(label)+'</option>';
- root.innerHTML='<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">RR · SPEECH REGIONAL</span><h2>Resumo executivo — '+sscSpEsc(scope)+' · '+sscSpEsc(competenciaLabel(comp))+'</h2><p>Síntese regional dos resultados e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-rr-pdf disabled>Exportar PDF</button></div><div class="sp2-bar"><label>Regional<select data-rr-field="reg">'+scopes.map(v=>option(v,v,scope)).join('')+'</select></label><label>Competência<select data-rr-field="comp">'+opts.map(v=>option(v,competenciaLabel(v),comp)).join('')+'</select></label><label>Apuração<select data-rr-field="versao">'+option('parcial','Parcial',versao)+option('total','Total',versao)+'</select></label></div><div class="spx-screen" aria-live="polite">Carregando resumo regional…</div><div class="ssc-sp-print-zone" hidden></div></div>';
+ root.innerHTML='<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">RR · SPEECH REGIONAL</span><h2>Resumo executivo — '+sscSpEsc(scope)+' · '+sscSpEsc(competenciaLabel(comp))+'</h2><p>Síntese regional dos resultados e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-rr-pdf disabled>Exportar PDF</button></div><div class="sp2-bar"><label>Regional<select data-rr-field="reg">'+scopes.map(v=>option(v,v,scope)).join('')+'</select></label><label>Competência<select data-rr-field="comp">'+opts.map(v=>option(v,competenciaLabel(v),comp)).join('')+'</select></label><label>Apuração<select data-rr-field="versao">'+option('parcial','Parcial',versao)+option('total','Fechamento',versao)+'</select></label></div><div class="spx-screen" aria-live="polite">Carregando resumo regional…</div><div class="ssc-sp-print-zone" hidden></div></div>';
  root.onchange=e=>{const t=e.target,k=t.dataset.rrField;if(!['reg','comp','versao'].includes(k))return;if(k==='reg'&&!scopes.includes(t.value))return;SSC_SPEECH[k]=t.value;SSC_SPEECH.loaded='';renderSpeech(pagina);};
  root.onclick=e=>{const b=e.target.closest('[data-rr-pdf]');if(!b||b.disabled)return;document.body.classList.add('ssc-speech-print');window.addEventListener('afterprint',()=>document.body.classList.remove('ssc-speech-print'),{once:true});window.print();};
  try{
@@ -1058,7 +1058,7 @@ async function renderSpeech(pagina='sup-speech'){
   if(error)throw error;
   const body=sscSpNarrative(data,'Não há resumo executivo gerado para esta regional, competência e apuração.');
   root.querySelector('.spx-screen').innerHTML=body;
-  if(data?.discurso){root.querySelector('.ssc-sp-print-zone').innerHTML='<article class="ssc-sp-document"><header><small>RR · SPEECH REGIONAL</small><h1>'+sscSpEsc(scope)+' — '+sscSpEsc(competenciaLabel(comp))+'</h1><p>Apuração '+sscSpEsc(versao)+'</p></header>'+body+'</article>';root.querySelector('[data-rr-pdf]').disabled=false;}
+  if(data?.discurso){root.querySelector('.ssc-sp-print-zone').innerHTML='<article class="ssc-sp-document"><header><small>RR · SPEECH REGIONAL</small><h1>'+sscSpEsc(scope)+' — '+sscSpEsc(competenciaLabel(comp))+'</h1><p>Apuração '+sscSpEsc(versao==='total'?'Fechamento':'Parcial')+'</p></header>'+body+'</article>';root.querySelector('[data-rr-pdf]').disabled=false;}
  }catch(e){if(seq===sscRrSpeechSeq&&SSC_SPEECH.page===pagina)root.querySelector('.spx-screen').textContent='Não foi possível carregar o resumo: '+(e.message||e);}
 }
 
@@ -1123,10 +1123,10 @@ async function renderSpeechSup(){
  const pct=items.length?Math.round(approved/items.length*100):0;
  const resumo=SSC_SPEECH.supTab==='resumo';
  const tabs='<div class="spx-tabs" role="group" aria-label="Visão do Speech"><button type="button" data-spx-tab="resumo" aria-pressed="'+resumo+'" class="'+(resumo?'on':'')+'">Resumo</button><button type="button" data-spx-tab="indicadores" aria-pressed="'+(!resumo)+'" class="'+(!resumo?'on':'')+'">Por Indicadores</button><button type="button" data-sp2-refresh>Atualizar Speech</button></div>';
- root.innerHTML=resumo?tabs+'<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Síntese integrada por IA dos discursos e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div><div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label><label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label><div class="sp2-progress"><div><b>'+approved+'</b> de <b>'+items.length+'</b> discursos aprovados</div><span><i style="width:'+pct+'%"></i></span></div></div><div class="spx-screen">'+sscSpExecutiveBody(items)+'</div><div class="ssc-sp-print-zone" hidden><article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1><p>Apuração '+sscSpEsc(SSC_SPEECH.versao)+' · '+approved+' de '+items.length+' discursos aprovados</p></header>'+sscSpExecutiveBody(items)+'</article></div></div>':tabs+'<div class="sp2"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Um discurso por indicador, com resultado, justificativa e encaminhamento. Os textos revisados ficam salvos.</p></div>'+
+ root.innerHTML=resumo?tabs+'<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Síntese integrada por IA dos discursos e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div><div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label><label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Fechamento</option></select></label><div class="sp2-progress"><div><b>'+approved+'</b> de <b>'+items.length+'</b> discursos aprovados</div><span><i style="width:'+pct+'%"></i></span></div></div><div class="spx-screen">'+sscSpExecutiveBody(items)+'</div><div class="ssc-sp-print-zone" hidden><article class="ssc-sp-document"><header><small>SUPERINTENDÊNCIA DE SERVIÇOS COMERCIAIS · SPEECH</small><h1>Resumo executivo — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h1><p>Apuração '+sscSpEsc(SSC_SPEECH.versao==='total'?'Fechamento':'Parcial')+' · '+approved+' de '+items.length+' discursos aprovados</p></header>'+sscSpExecutiveBody(items)+'</article></div></div>':tabs+'<div class="sp2"><div class="sp2-head"><div><span class="sp2-eyebrow">SUPERINTENDÊNCIA · SPEECH</span><h2>Speech gerencial — '+sscSpEsc(competenciaLabel(SSC_SPEECH.comp))+'</h2><p>Um discurso por indicador, com resultado, justificativa e encaminhamento. Os textos revisados ficam salvos.</p></div>'+
   '<div class="sp2-head-act"><div class="sp2-seg" role="group" aria-label="Modo"><button type="button" data-sp2-mode="indicadores" class="'+(SSC_SPEECH.mode!=='consolidado'?'on':'')+'">Por indicador</button><button type="button" data-sp2-mode="consolidado" class="'+(SSC_SPEECH.mode==='consolidado'?'on':'')+'">Roteiro consolidado</button></div><button type="button" class="sp2-pdf" data-sp2-pdf>Exportar PDF</button></div></div>'+
   '<div class="sp2-bar"><label>Competência<select data-sp2-comp>'+opts.map(c=>'<option value="'+sscSpEsc(c)+'"'+(c===SSC_SPEECH.comp?' selected':'')+'>'+sscSpEsc(competenciaLabel(c))+'</option>').join('')+'</select></label>'+
-  '<label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Total</option></select></label>'+
+  '<label>Apuração<select data-sp2-version><option value="parcial"'+(SSC_SPEECH.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(SSC_SPEECH.versao==='total'?' selected':'')+'>Fechamento</option></select></label>'+
   '<div class="sp2-progress"><div><b>'+approved+'</b> de <b>'+items.length+'</b> discursos aprovados</div><span><i style="width:'+pct+'%"></i></span></div></div>'+
   (SSC_SPEECH.mode==='consolidado'?'<div class="ssc-sp-print-zone">'+sscSpDocument(items,'Superintendência')+'</div>'
    :'<div class="sp2-grid"><nav class="sp2-list" aria-label="Indicadores">'+list+'</nav>'+stage+'</div><div class="ssc-sp-print-zone" hidden>'+sscSpDocument(items,'Superintendência')+'</div>')+'</div>';
@@ -1280,7 +1280,7 @@ function renderComite(){
   SSC_BLOCOS.map(b=>{const n=r.desvios.filter(x=>x.bloco===b).length;return '<span class="h'+Math.min(3,n)+'">'+(n||'·')+'</span>'}).join('')+'</button>').join('');
  const ata=SSC_COMITE.enc.map(e=>'<div class="cm2-ata-row"><span><b>'+escapeHTML(e.regiao)+'</b> · '+escapeHTML(e.indicador)+' — '+escapeHTML(e.texto)+'</span><span>'+escapeHTML(e.responsavel||'—')+'</span><span>'+escapeHTML(e.prazo?e.prazo.split('-').reverse().slice(0,2).join('/'):'—')+'</span>'+(acessoCompleto()?'<button type="button" data-cm-enc-del="'+e.id+'" aria-label="Excluir encaminhamento">✕</button>':'<span></span>')+'</div>').join('');
  root.innerHTML='<div class="cm2">'+
-  '<header class="cm2-top"><div class="cm2-title"><span class="cm2-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</span><h1>'+escapeHTML(competenciaLabel(d.competencia))+' · '+escapeHTML(window.__SSC_COMITE_MONTH?.versao||'parcial')+'</h1>'+
+  '<header class="cm2-top"><div class="cm2-title"><span class="cm2-eyebrow">COMITÊ OPERACIONAL · REUNIÃO DE RESULTADOS</span><h1>'+escapeHTML(competenciaLabel(d.competencia))+' · '+escapeHTML(window.__SSC_COMITE_MONTH?.versao==='total'?'Fechamento':'Parcial')+'</h1>'+
    '<p><b>'+tot+'</b> indicadores com desvio nas regionais · <b>'+foraTot+'</b> fora da meta · <b>'+pendTot+'</b> sem comentário mensal vinculado</p></div>'+
    '<div class="cm2-sup"><small>SUPERINTENDÊNCIA'+(regs.some(r=>r.situacao==='PARCIAL')?' · nota incompleta':'')+'</small><b class="'+(supNota===null?'':supNota>=10?'good':'bad')+'">'+nota(supNota)+'</b><div class="cm2-sup-track"><i style="width:'+(supNota===null?0:Math.min(100,supNota/10*100))+'%"></i></div><span>'+(supGap===null?'nota indisponível':supGap>0?'faltam '+nota(supGap)+' para a Meta 10':'Meta 10 atingida')+'</span></div>'+
    '<div class="cm2-nav"><button type="button" data-cm-step="-1">← Anterior</button><button type="button" class="primary" data-cm-step="1">Próxima regional →</button><button type="button" data-cm-present title="Modo apresentação" aria-label="Modo apresentação">⛶</button></div></header>'+
