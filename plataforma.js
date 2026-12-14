@@ -1436,7 +1436,7 @@ function admRenderUsuarios(){
  '<span>'+(c.email?'<button type="button" class="adm-btn ok" data-contact-auth>Autorizar acesso</button>':'E-mail necessário')+'</span></div>').join('')||'<div class="adm-row"><span>Não há contatos exclusivos.</span></div>');
  $('admPendCard').hidden=false;
  $('admPend').innerHTML=pend.filter(matches).map(u=>'<div class="adm-pend" data-uid="'+escapeHTML(u.usuario_id)+'"><div class="adm-person">'+admPessoa(u)+'</div>'+
- '<div class="adm-req">'+(ADM.confirmed.get(u.usuario_id)?'E-mail confirmado · aguardando aprovação':'Aguardando confirmação do e-mail')+'</div>'+
+ '<div class="adm-req">'+(ADM.confirmed.get(u.usuario_id)?'E-mail confirmado · aguardando aprovação':'Aguardando confirmação do e-mail')+'</div>'+(u.solicitacao_perfil?'<div class="adm-req">Solicitado: '+escapeHTML([ADM_ROLE_TXT[u.solicitacao_perfil]||u.solicitacao_perfil,u.solicitacao_regiao,u.solicitacao_coordenacao].filter(Boolean).join(' · '))+'</div>':'')+
  '<div class="adm-btns"><button type="button" class="adm-btn ok" data-adm-adj>'+(ADM.aberto===u.usuario_id?'Fechar':'Analisar / aprovar')+'</button>'+
  '<button type="button" class="adm-btn no" data-adm-del>Excluir solicitação</button></div>'+
  (ADM.aberto===u.usuario_id?admEditor(u):'')+'</div>').join('')||'<p class="adm-status">Nenhuma solicitação pendente.</p>';
@@ -1640,14 +1640,35 @@ $('su-voltar').addEventListener('click',()=>{
 
 let sscCadastroEncontrado=null;
 const sscMsgCadastro=text=>{const el=$('su-email-identificado');if(el)el.textContent=text};
+function sscConfigurarSolicitacao(){
+ const external=sscCadastroEncontrado?.pendente===true;
+ const role=$('su-request-role'),reg=$('su-request-region'),coord=$('su-request-coord');
+ $('su-request-fields').hidden=!external;
+ $('su-pre-fields').hidden=!sscCadastroEncontrado||external;
+ role.disabled=!external;role.required=external;
+ const hasRegion=external&&['gerente','coordenador'].includes(role.value);
+ const hasCoord=external&&role.value==='coordenador';
+ $('su-request-region-wrap').hidden=!hasRegion;
+ $('su-request-coord-wrap').hidden=!hasCoord;
+ reg.disabled=!hasRegion;reg.required=hasRegion;
+ const previous=coord.value;
+ coord.innerHTML=selectOpts(reg.value?coordsDaRegional(reg.value):[],previous);
+ coord.disabled=!hasCoord;coord.required=hasCoord;
+ if(!hasRegion)reg.value='';
+ if(!hasCoord)coord.value='';
+}
 function sscLimparCadastro(){
  sscCadastroEncontrado=null;
  for(const id of ['su-nome','su-funcao','su-regional','su-coordenacao'])$(id).value='';
  $('su-nome').disabled=false;$('su-nome').removeAttribute('aria-disabled');
+ for(const id of ['su-request-role','su-request-region','su-request-coord'])$(id).value='';
+ sscConfigurarSolicitacao();
 }
 async function sscIdentificarEmail(){
- sscLimparCadastro();
  const email=$('su-email-novo').value.trim().toLowerCase();
+ if(sscCadastroEncontrado?.email===email)return sscCadastroEncontrado;
+ const previousName=$('su-nome').value.trim();
+ sscLimparCadastro();
  if(!email||!$('su-email-novo').checkValidity()){sscMsgCadastro('');return null}
  sscMsgCadastro('Verificando pré-autorização…');
  try{
@@ -1656,19 +1677,24 @@ async function sscIdentificarEmail(){
   if(email!==$('su-email-novo').value.trim().toLowerCase())return null;
   if(!data){
    sscCadastroEncontrado={email,pendente:true};
-   sscMsgCadastro('E-mail não pré-autorizado. Informe seu nome; após confirmar o endereço, a solicitação dependerá da aprovação do Criador.');
+   $('su-nome').value=previousName;
+   sscConfigurarSolicitacao();
+   sscMsgCadastro('E-mail não pré-autorizado. Informe nome e perfil solicitado. Após confirmar o endereço, aguarde a aprovação do Criador.');
    return sscCadastroEncontrado;
   }
   if(data.ja_cadastrado){sscMsgCadastro('E-mail já cadastrado. Se ainda não confirmou, use Reenviar confirmação. Caso já esteja confirmado, volte ao login.');return null}
   sscCadastroEncontrado={...data,email,pendente:false};
   $('su-nome').value=data.nome||'';$('su-nome').disabled=true;$('su-nome').setAttribute('aria-disabled','true');
   $('su-funcao').value=data.cargo||'';$('su-regional').value=data.regiao||'';$('su-coordenacao').value=data.coordenacao||'';
+  sscConfigurarSolicitacao();
   sscMsgCadastro('Pré-autorização localizada. Após confirmar o e-mail, o perfil será liberado automaticamente.');
   return sscCadastroEncontrado;
  }catch(ex){sscMsgCadastro('Não foi possível verificar o cadastro: '+ex.message);return null}
 }
 $('su-email-novo').addEventListener('input',()=>{sscLimparCadastro();sscMsgCadastro('')});
 $('su-email-novo').addEventListener('blur',sscIdentificarEmail);
+$('su-request-role').addEventListener('change',sscConfigurarSolicitacao);
+$('su-request-region').addEventListener('change',sscConfigurarSolicitacao);
 $('su-resend-confirmation').addEventListener('click',async()=>{
  const button=$('su-resend-confirmation');
  const email=$('su-email-novo').value.trim().toLowerCase();
@@ -1759,12 +1785,21 @@ $('su-solicitacao').addEventListener('submit',async e=>{
  }
  if($('su-nome').value.trim().length<2){msg.textContent='Informe seu nome para solicitar acesso.';return;}
  const external=sscCadastroEncontrado?.pendente===true;
+ const request={};
+ if(external){
+  sscConfigurarSolicitacao();
+  if(!form.reportValidity())return;
+  request.solicitacao_perfil=$('su-request-role').value;
+  request.solicitacao_regiao=$('su-request-region').disabled?null:$('su-request-region').value;
+  request.solicitacao_coordenacao=$('su-request-coord').disabled?null:$('su-request-coord').value;
+  if(!['criador','superint','gerente','coordenador'].includes(request.solicitacao_perfil))return;
+ }
  button.disabled=true;
  msg.textContent='Criando cadastro e enviando confirmação de e-mail…';
  try{
   const {data,error}=await db.auth.signUp({
    email,password:$('su-pass-novo').value,
-   options:{emailRedirectTo:location.origin+location.pathname,data:{nome:$('su-nome').value.trim()}}
+   options:{emailRedirectTo:location.origin+location.pathname,data:{nome:$('su-nome').value.trim(),...request}}
   });
   if(error)throw error;
   if(data?.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
