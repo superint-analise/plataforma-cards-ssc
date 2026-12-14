@@ -86,7 +86,7 @@ export function mountMonthlyConsolidation({db,perfil}){
  const state={regiao:regionalScopes[0]||'',comp:'2026-11',versao:'total',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
- const labels={parcial:'Parcial',total:'Total'};
+ const labels={parcial:'Parcial',total:'Fechamento'};
  const monthOptions=Array.from({length:12},(_,i)=>'2026-'+String(i+1).padStart(2,'0'));
  const monthLabel=s=>{const [y,m]=s.split('-').map(Number);const t=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ','/');return t.charAt(0).toUpperCase()+t.slice(1)};
  const numericString=v=>String(v||'').trim();
@@ -119,7 +119,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   if(error){state.error='Falha ao consultar dados mensais: '+error.message;state.loading=false;return}
   if(data?.length){state.rows=data;state.stored=true;state.source=data[0].fonte;state.loading=false;return}
   // Somente Parcial pode ser exibido diretamente do HTML publicado.
-  // Total jamais herda dados parciais ou acumulados por aproximação.
+  // Fechamento jamais herda dados parciais ou acumulados por aproximação.
   if(state.versao==='parcial'){
    const r=await db.from(repo).select('html').eq('tipo','onepage_superintendencia').eq('competencia',state.comp).eq('publicado',true).maybeSingle();
    if(generation!==state.generation)return;
@@ -131,7 +131,7 @@ export function mountMonthlyConsolidation({db,perfil}){
  const actionPanel=()=>{
   const options=monthOptions.map(c=>'<option value="'+c+'"'+(state.comp===c?' selected':'')+'>'+esc(monthLabel(c))+'</option>').join('');
   return '<div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Competência<select data-mon-comp>'+options+'</select></label>'+
-   '<label>Apuração<select data-mon-versao><option value="parcial"'+(state.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(state.versao==='total'?' selected':'')+'>Total</option></select></label></div>'+
+   '<label>Apuração<select data-mon-versao><option value="parcial"'+(state.versao==='parcial'?' selected':'')+'>Parcial</option><option value="total"'+(state.versao==='total'?' selected':'')+'>Fechamento</option></select></label></div>'+
    '<div class="ssc-mon-actions"><label class="ssc-mon-import"><span>Importar HTML do Onepage</span><input type="file" data-mon-file accept=".html,text/html"></label>'+
    '<button class="ssc-mon-primary" type="button" data-mon-consolidate="onepage">Consolidar · Onepage → Analítico</button>'+
    '<button class="ssc-mon-secondary" type="button" data-mon-consolidate="analitico">Consolidar · Analítico → Onepage</button></div></div>';
@@ -183,7 +183,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>SUPERINTENDÊNCIA · ANALÍTICO MENSAL</span><h2>'+esc(monthLabel(state.comp))+' · '+esc(labels[state.versao])+'</h2><p>Valores próprios do período. Avanço = Realizado ÷ Planejado (maior é melhor) ou Planejado ÷ Realizado (menor é melhor), × 100. Verde dentro da meta; laranja fora da meta. '+badge+'</p></div>'+
    actionPanel()+'</div>'+(state.error?'<div class="ssc-mon-message" role="status">'+esc(state.error)+'</div>':'<div class="ssc-mon-message" role="status"></div>')+
    (state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">'+(state.stored?'Registros consolidados de '+esc(monthLabel(state.comp))+' ('+esc(labels[state.versao])+').':'Leitura do HTML original. Confirme pelo botão Consolidar mês.')+'</p>'
-    :'<div class="card ssc-mon-empty">Nenhum registro de '+esc(monthLabel(state.comp))+' na apuração '+esc(labels[state.versao])+'. Importe o HTML ou envie a base pelo Python. A apuração Total não é preenchida com dados parciais.</div>')+'</div>';
+    :'<div class="card ssc-mon-empty">Nenhum registro de '+esc(monthLabel(state.comp))+' na apuração '+esc(labels[state.versao])+'. Importe o HTML ou envie a base pelo Python. A apuração Fechamento não é preenchida com dados parciais.</div>')+'</div>';
   if(root.dataset.monBind)return;
   root.dataset.monBind='yes';
   root.addEventListener('change',async event=>{
@@ -331,7 +331,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   const pdf=document.getElementById('sscOpPdf');
   if(!pdf||document.getElementById('sscOpConsolidar'))return;
   const group=document.createElement('span');group.className='ssc-mon-op-actions';
-  group.innerHTML='<select id="sscOpConsolidarVersao" aria-label="Selecionar mês parcial ou total"><option value="parcial">Parcial</option><option value="total">Total</option></select>'+
+  group.innerHTML='<select id="sscOpConsolidarVersao" aria-label="Selecionar apuração parcial ou fechamento"><option value="parcial">Parcial</option><option value="total">Fechamento</option></select>'+
    '<button type="button" class="ssc-op-btn primary" id="sscOpConsolidar">Consolidar mês · Onepage → Analítico</button>'+
    '<button type="button" class="ssc-op-btn" id="sscOpImportarAnalitico">Consolidar mês · Analítico → Onepage</button>';
   pdf.insertAdjacentElement('beforebegin',group);
@@ -386,7 +386,7 @@ async function renderRegional(root){
  const versao=state.versao;
  const opt=(v,t,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
  const years=[...new Set([comp,...monthOptions,...Array.from({length:12},(_,i)=>String(new Date().getFullYear())+'-'+String(i+1).padStart(2,'0'))])].sort().reverse();
- root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Indicadores mensais organizados por Gerência e Coordenação, no mesmo padrão do Acumulado. Justificativas registradas permanecem visíveis na tabela.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Total',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
+ root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Indicadores mensais organizados por Gerência e Coordenação, no mesmo padrão do Acumulado. Justificativas registradas permanecem visíveis na tabela.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Fechamento',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
  root.onchange=e=>{const k=e.target.dataset.rrMonth;if(!['regiao','comp','versao'].includes(k))return;if(k==='regiao'&&!regionalScopes.includes(e.target.value))return;state[k]=e.target.value;renderRegional(root);};
  root.onclick=e=>{const b=e.target.closest('[data-mon-detail]');if(b)openDetail(b.dataset.monDetail,root);};
  state.rows=[];state.stored=false;
