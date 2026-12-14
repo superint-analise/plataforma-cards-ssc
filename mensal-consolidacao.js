@@ -1,6 +1,24 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
 import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261214-botoes-v5';
+export async function preferredMonthlyVersion(db,comp,{regiao=null,consolidado=false,speechScope=null}={}){
+ if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp))return 'total';
+ const tables=consolidado?['ssc_mensal_consolidado']:['ssc_mensal_regional','ssc_mensal_coordenacao'];
+ if(speechScope)tables.push('ssc_speech');
+ const exists=async (table,versao)=>{
+  let q=db.from(table).select('versao').eq('competencia',comp).eq('versao',versao);
+  if(table==='ssc_speech')q=q.eq('escopo',speechScope);
+  else if(regiao&&table!=='ssc_mensal_consolidado')q=q.eq('regiao',regiao);
+  const {data,error}=await q.limit(1);
+  if(error)throw error;
+  return !!data?.length;
+ };
+ for(const versao of ['total','parcial']){
+  const checks=await Promise.all(tables.map(t=>exists(t,versao)));
+  if(checks.some(Boolean))return versao;
+ }
+ return 'total';
+}
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
@@ -283,13 +301,19 @@ export function mountMonthlyConsolidation({db,perfil}){
 
 // RR has its own regional table. The consolidated Superintendência data remains
 // available exclusively to the Onepage synchronization functions above.
-let regionalSeq=0;
+let regionalSeq=0,regionalVersionContext='';
 async function renderRegional(root){
  if(typeof root==='string')root=document.querySelector(root);
  if(!root)return;
  if(!regionalScopes.length){root.textContent='Nenhuma regional autorizada para este perfil.';return;}
  if(!regionalScopes.includes(state.regiao))state.regiao=regionalScopes[0];
- const reg=state.regiao,comp=state.comp,versao=state.versao,seq=++regionalSeq;
+ const reg=state.regiao,comp=state.comp,seq=++regionalSeq,context=reg+'|'+comp;
+ if(regionalVersionContext!==context){
+  root.textContent='Consultando apurações disponíveis…';
+  try{const preferred=await preferredMonthlyVersion(db,comp,{regiao:reg});if(seq!==regionalSeq)return;state.versao=preferred;regionalVersionContext=context;}
+  catch(e){if(seq===regionalSeq)root.textContent='Não foi possível consultar as apurações: '+(e.message||e);return;}
+ }
+ const versao=state.versao;
  const opt=(v,t,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
  const years=[...new Set([comp,...monthOptions,...Array.from({length:12},(_,i)=>String(new Date().getFullYear())+'-'+String(i+1).padStart(2,'0'))])].sort().reverse();
  root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Indicadores mensais organizados por Gerência e Coordenação, no mesmo padrão do Acumulado. Justificativas registradas permanecem visíveis na tabela.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Total',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
@@ -316,7 +340,7 @@ async function renderRegional(root){
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
  }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
 }
- window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,monthlyIndicatorKey,addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
-  onNewContext:()=>{state.loading=false}};
+ window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,monthlyIndicatorKey,preferredVersion:(comp,opts)=>preferredMonthlyVersion(db,comp,opts),addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
+  onNewContext:()=>{state.loading=false;regionalVersionContext=''}};
  return window.__SSC_MONTHLY;
 }
