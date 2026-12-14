@@ -34,28 +34,22 @@ export function monthlyRegionalSummary(row,coords,justs,classify){
 export function monthlyOnepageSuggestions(regional,coords,justs,classify){
  const result=new Map(),groups=new Map();
  const sentence=t=>String(t||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/[.!?]+$/,'');
- const join=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
  for(const r of regional){
-  const k=monthlyIndicatorKey(r.indicador);
-  if(!groups.has(k))groups.set(k,[]);
-  groups.get(k).push({r,...monthlyRegionalSummary(r,coords,justs,classify)});
- }
- for(const [k,items] of groups){
-  const bad=items.filter(x=>x.regionalStatus==='bad'),good=items.filter(x=>x.regionalStatus==='good'),dev=items.filter(x=>x.deviations.length);
-  if(!bad.length&&!dev.length)continue;
-  const clauses=[];
-  if(bad.length)clauses.push(bad.length===items.length?'O indicador ficou abaixo da meta em todas as regionais avaliadas.':'O resultado ficou fora da meta '+(bad.length===1?'na regional '+bad[0].r.regiao:'nas regionais '+join(bad.map(x=>x.r.regiao)))+'.');
-  if(good.length&&dev.some(x=>x.regionalStatus==='good'))clauses.push('Embora '+join(dev.filter(x=>x.regionalStatus==='good').map(x=>x.r.regiao))+' '+(dev.filter(x=>x.regionalStatus==='good').length===1?'tenha atingido':'tenham atingido')+' a meta regional, houve desvios em suas coordenações.');
-  for(const x of items){
-   if(x.regionalStatus==='bad'&&x.manual)clauses.push('Em '+x.r.regiao+', a gerência informou: “'+sentence(x.manual)+'”.');
-   const explained=x.deviations.filter(d=>d.justificativa),missing=x.deviations.filter(d=>!d.justificativa);
-   for(const d of explained)clauses.push('Na coordenação '+d.coordenacao+' de '+x.r.regiao+', foi registrado o seguinte motivo: “'+sentence(d.justificativa)+'”.');
-   if(missing.length)clauses.push('Em '+x.r.regiao+', '+join(missing.map(d=>d.coordenacao))+' '+(missing.length===1?'ainda não registrou':'ainda não registraram')+' justificativa para o desvio.');
+  if(classify(r).kind!=='bad')continue;
+  const k=monthlyIndicatorKey(r.indicador),summary=monthlyRegionalSummary(r,coords,justs,classify);
+  const parts=[];
+  if(summary.manual)parts.push(sentence(summary.manual)+'.');
+  for(const d of summary.deviations.filter(d=>d.justificativa)){
+   const name=k==='PLANO FISICO CORE'?'':d.coordenacao+': ';
+   const t=sentence(d.justificativa);
+   if(!t||sentence(summary.manual)===t)continue;
+   parts.push(name+t+'.');
   }
-  const missing=bad.filter(x=>!x.manual&&!x.deviations.some(d=>d.justificativa));
-  if(missing.length)clauses.push('Não há causas regionais validadas para '+join(missing.map(x=>x.r.regiao))+'.');
-  result.set(k,clauses.join(' '));
+  if(!parts.length)continue;
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push('Em '+r.regiao+', '+parts.join(' '));
  }
+ for(const [k,items] of groups)result.set(k,items.join(' '));
  return result;
 }
 
