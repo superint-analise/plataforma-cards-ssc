@@ -1217,7 +1217,7 @@ async function abrirComite(){
   SSC_COMITE.attention.clear();SSC_COMITE.open.clear();renderComite();
  }catch(e){if(seq===SSC_COMITE.request)root.innerHTML='<div class="ssc-op-empty">Não foi possível consultar os dados mensais: '+escapeHTML(e.message)+'</div>';}
 }
-const SSC_BLOCOS=['Segurança','Perdas','Cliente','Qualidade','Produtividade','Orçamento','Leitura','Cobrança'];
+const SSC_BLOCOS=['Segurança','Qualidade','Leitura','Orçamento','Cliente','Plano Operacional','Encerramento de projetos'];
 function renderComite(){
  if(!acessoComite())return;
  const root=$('sscComiteRoot');if(!root)return;
@@ -1317,7 +1317,7 @@ function renderComite(){
 }
 window.__SSC_ON_JUST_CHANGE=()=>{
  const a=document.querySelector('.view-section.active')?.id;
- if(a==='view-comite')renderComite();
+ if(a==='view-comite')abrirComite();
  if(a==='view-superintendencia')renderSuperintendencia();
 };
 
