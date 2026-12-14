@@ -32,22 +32,30 @@ export function monthlyRegionalSummary(row,coords,justs,classify){
 }
 
 export function monthlyOnepageSuggestions(regional,coords,justs,classify){
- const result=new Map();
- const compact=t=>{const s=String(t||'').replace(/\s+/g,' ').trim();return s.length<=300?s:s.slice(0,297).replace(/\s+\S*$/,'')+'…';};
- const byIndicator=new Map();
+ const result=new Map(),groups=new Map();
+ const sentence=t=>String(t||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/[.!?]+$/,'');
+ const join=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' e '+items.at(-1);
  for(const r of regional){
-  const summary=monthlyRegionalSummary(r,coords,justs,classify);
-  const parts=[];
-  if(summary.manual&&summary.regionalStatus==='bad')parts.push(compact(summary.manual));
-  if(summary.deviations.length){
-   const items=summary.deviations.map(d=>d.coordenacao+(d.indicador!==r.indicador?' ('+d.indicador+')':'')+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa?compact(d.justificativa):'justificativa pendente.'));
-   parts.push((summary.regionalStatus==='good'?'Meta regional atingida, mas houve desvios: ':'Desvios: ')+items.join('; '));
-  }
-  if(!parts.length)continue;
-  const k=monthlyIndicatorKey(r.indicador);if(!byIndicator.has(k))byIndicator.set(k,[]);
-  byIndicator.get(k).push({regiao:r.regiao,bad:summary.regionalStatus==='bad',text:parts.join(' | ')});
+  const k=monthlyIndicatorKey(r.indicador);
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push({r,...monthlyRegionalSummary(r,coords,justs,classify)});
  }
- for(const [k,items] of byIndicator)result.set(k,items.sort((a,b)=>Number(b.bad)-Number(a.bad)||a.regiao.localeCompare(b.regiao,'pt-BR')).map(x=>x.regiao+': '+x.text).join('\n'));
+ for(const [k,items] of groups){
+  const bad=items.filter(x=>x.regionalStatus==='bad'),good=items.filter(x=>x.regionalStatus==='good'),dev=items.filter(x=>x.deviations.length);
+  if(!bad.length&&!dev.length)continue;
+  const clauses=[];
+  if(bad.length)clauses.push(bad.length===items.length?'O indicador ficou abaixo da meta em todas as regionais avaliadas.':'O resultado ficou fora da meta '+(bad.length===1?'na regional '+bad[0].r.regiao:'nas regionais '+join(bad.map(x=>x.r.regiao)))+'.');
+  if(good.length&&dev.some(x=>x.regionalStatus==='good'))clauses.push('Embora '+join(dev.filter(x=>x.regionalStatus==='good').map(x=>x.r.regiao))+' '+(dev.filter(x=>x.regionalStatus==='good').length===1?'tenha atingido':'tenham atingido')+' a meta regional, houve desvios em suas coordenações.');
+  for(const x of items){
+   if(x.regionalStatus==='bad'&&x.manual)clauses.push('Em '+x.r.regiao+', a gerência informou: “'+sentence(x.manual)+'”.');
+   const explained=x.deviations.filter(d=>d.justificativa),missing=x.deviations.filter(d=>!d.justificativa);
+   for(const d of explained)clauses.push('Na coordenação '+d.coordenacao+' de '+x.r.regiao+', foi registrado o seguinte motivo: “'+sentence(d.justificativa)+'”.');
+   if(missing.length)clauses.push('Em '+x.r.regiao+', '+join(missing.map(d=>d.coordenacao))+' '+(missing.length===1?'ainda não registrou':'ainda não registraram')+' justificativa para o desvio.');
+  }
+  const missing=bad.filter(x=>!x.manual&&!x.deviations.some(d=>d.justificativa));
+  if(missing.length)clauses.push('Não há causas regionais validadas para '+join(missing.map(x=>x.r.regiao))+'.');
+  result.set(k,clauses.join(' '));
+ }
  return result;
 }
 
