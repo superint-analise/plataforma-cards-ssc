@@ -51,6 +51,32 @@ export function monthlyOnepageSuggestions(regional,coords,justs,classify){
  return result;
 }
 
+export function monthlyAiSources(regional,coords,justs,classify,indicator,regiao=null){
+ const k=monthlyIndicatorKey(indicator);
+ return regional.filter(r=>monthlyIndicatorKey(r.indicador)===k&&(!regiao||r.regiao===regiao)).sort((a,b)=>a.regiao.localeCompare(b.regiao,'pt-BR')||a.indicador.localeCompare(b.indicador,'pt-BR')).map(r=>{
+  const summary=monthlyRegionalSummary(r,coords,justs,classify),v=r.valores||{},st=classify(r);
+  const plan=v['Plan.']??v.Meta??v['Orçado']??v.Planejado??null,real=v.Real??v.Realizado??null;
+  return {regional:r.regiao,indicador:r.indicador,planejado:plan,realizado:real,situacao:st.kind,avanco:st.advance,justificativaRegional:summary.regionalStatus==='bad'?summary.manual:'',desvios:summary.deviations.sort((a,b)=>a.coordenacao.localeCompare(b.coordenacao,'pt-BR')||a.indicador.localeCompare(b.indicador,'pt-BR'))};
+ });
+}
+
+export function monthlyAiHasFacts(sources){return sources.some(r=>r.justificativaRegional||r.desvios.some(d=>d.justificativa))}
+
+export function monthlyAiKey(indicator){return '__IA_MENSAL__:'+monthlyIndicatorKey(indicator)}
+
+export async function monthlyAiFingerprint(comp,versao,scope,sources){
+ const bytes=new TextEncoder().encode(JSON.stringify({schema:1,comp,versao,scope,sources}));
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+export async function monthlyAiCached(rows,comp,versao,scope,indicator,sources){
+ if(!monthlyAiHasFacts(sources))return null;
+ const row=rows.find(r=>r.competencia===comp&&r.versao===versao&&r.regiao===scope&&r.coordenacao===''&&r.indicador===monthlyAiKey(indicator)&&r.origem==='ia_mensal');
+ if(!row||!row.texto||row.resultados?.assinatura!==await monthlyAiFingerprint(comp,versao,scope,sources))return null;
+ return row;
+}
+
 export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional}){
  const key=r=>JSON.stringify([r.indicador,r.coordenacao]);
  const display=(r,x)=>{
