@@ -714,7 +714,7 @@ async function sscOpApplyComments(doc,comp,versao){
   el.dataset.sscOpKey=key;
   return {index,key,title,original,suggested,text:current,origem:reviewed?'manual':suggested?'analitico':'arquivo'};
  });
- if(status)status.textContent='Comentários: '+(versao==='total'?'Total':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com consolidação mensal · sem IA generativa. Números e gráficos: HTML publicado.';
+ if(status)status.textContent='Comentários: '+(versao==='total'?'Total':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com comentários mensais · sínteses do assistente quando disponíveis. Números e gráficos: HTML publicado.';
  sscOpResize(doc);
 }
 async function sscOpRefreshComments(){
