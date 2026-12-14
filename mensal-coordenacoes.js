@@ -32,22 +32,24 @@ export function monthlyRegionalSummary(row,coords,justs,classify){
 }
 
 export function monthlyOnepageSuggestions(regional,coords,justs,classify){
- const result=new Map();
- const compact=t=>{const s=String(t||'').replace(/\s+/g,' ').trim();return s.length<=300?s:s.slice(0,297).replace(/\s+\S*$/,'')+'…';};
- const byIndicator=new Map();
+ const result=new Map(),groups=new Map();
+ const sentence=t=>String(t||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/[.!?]+$/,'');
  for(const r of regional){
-  const summary=monthlyRegionalSummary(r,coords,justs,classify);
+  if(classify(r).kind!=='bad')continue;
+  const k=monthlyIndicatorKey(r.indicador),summary=monthlyRegionalSummary(r,coords,justs,classify);
   const parts=[];
-  if(summary.manual&&summary.regionalStatus==='bad')parts.push(compact(summary.manual));
-  if(summary.deviations.length){
-   const items=summary.deviations.map(d=>d.coordenacao+(d.indicador!==r.indicador?' ('+d.indicador+')':'')+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa?compact(d.justificativa):'justificativa pendente.'));
-   parts.push((summary.regionalStatus==='good'?'Meta regional atingida, mas houve desvios: ':'Desvios: ')+items.join('; '));
+  if(summary.manual)parts.push(sentence(summary.manual)+'.');
+  for(const d of summary.deviations.filter(d=>d.justificativa)){
+   const name=k==='PLANO FISICO CORE'?'':d.coordenacao+': ';
+   const t=sentence(d.justificativa);
+   if(!t||sentence(summary.manual)===t)continue;
+   parts.push(name+t+'.');
   }
   if(!parts.length)continue;
-  const k=monthlyIndicatorKey(r.indicador);if(!byIndicator.has(k))byIndicator.set(k,[]);
-  byIndicator.get(k).push({regiao:r.regiao,bad:summary.regionalStatus==='bad',text:parts.join(' | ')});
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push('Em '+r.regiao+', '+parts.join(' '));
  }
- for(const [k,items] of byIndicator)result.set(k,items.sort((a,b)=>Number(b.bad)-Number(a.bad)||a.regiao.localeCompare(b.regiao,'pt-BR')).map(x=>x.regiao+': '+x.text).join('\n'));
+ for(const [k,items] of groups)result.set(k,items.join(' '));
  return result;
 }
 

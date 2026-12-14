@@ -1,6 +1,6 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
-import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261214-botoes-v5';
+import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261214-comite-v6';
 export async function preferredMonthlyVersion(db,comp,{regiao=null,consolidado=false,speechScope=null}={}){
  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp))return 'total';
  const tables=consolidado?['ssc_mensal_consolidado']:['ssc_mensal_regional','ssc_mensal_coordenacao'];
@@ -18,6 +18,64 @@ export async function preferredMonthlyVersion(db,comp,{regiao=null,consolidado=f
   if(checks.some(Boolean))return versao;
  }
  return 'total';
+}
+export function buildMonthlyCommittee(comp,versao,regional,coord,justs,prevRegional,prevCoord,resumos,classify){
+ const regions=['Baixada','Centro Sul','Leste','Oeste','Vale'];
+ const number=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
+ const key=r=>JSON.stringify([r.regiao,r.coordenacao||'Gerência',r.indicador]);
+ const jmap=new Map(justs.filter(r=>r.competencia===comp&&r.versao===versao).map(r=>[key(r),String(r.justificativa||'').trim()]));
+ const now=[...regional,...coord].filter(r=>r.competencia===comp&&r.versao===versao),past=[...prevRegional,...prevCoord],old=new Map(past.map(r=>[key(r),r]));
+ const nkey=r=>monthlyIndicatorKey(r.indicador);
+ const block=r=>{const k=nkey(r);return /^(IRL|LPV|IPV)$/.test(k)?'Segurança':/IQG|IPP/.test(k)?'Qualidade':/ERRO DE LEITURA|NAO LIDOS|ADERENCIA|DISJUNTOR/.test(k)?'Leitura':/CAPEX|OPEX|PMSO/.test(k)?'Orçamento':/ATENDIMENTO|RECLAMA/.test(k)?'Cliente':/PLANO FISICO|IEN|ARRECADACAO/.test(k)?'Plano Operacional':/AIS|UNITIZ/.test(k)?'Encerramento de projetos':'Outros'};
+ const val=(r,k)=>r.valores?.[k];
+ const planned=r=>val(r,'Plan.')??val(r,'Meta')??val(r,'Planejado')??val(r,'Orçado');
+ const actual=r=>val(r,'Real')??val(r,'Realizado');
+ const display=(r,x)=>{
+  if(x===null||x===undefined||x===''||x==='—')return '—';
+  const s=String(x),pct=s.trim().endsWith('%'),n=typeof x==='number'?x:pct?Number(s.trim().slice(0,-1).replaceAll('.','').replace(',','.')):NaN;
+  if(!Number.isFinite(n))return s;
+  const count=!pct&&/^(LPV|IPV|ERRO DE LEITURA|CORTE NO DISJUNTOR)$/.test(nkey(r)),d=count?0:2;
+  return n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+(pct?'%':'');
+ };
+ const numericAdvance=r=>{
+  if(!r||classify(r).kind==='neutral')return null;
+  if(nkey(r)==='IRL')return number(val(r,'Realizado origem')??actual(r));
+  const raw=number(val(r,'Avanco origem'));
+  if(raw!==null)return raw;
+  const a=String(classify(r).advance||''),n=a.endsWith('%')?number(a.slice(0,-1).replaceAll('.','').replace(',','.')):null;return n===null?null:n/100;
+ };
+ const info=r=>{
+  const status=classify(r),prior=old.get(key(r)),irl=nkey(r)==='IRL',av=numericAdvance(r),before=numericAdvance(prior);
+  const lower=irl||/OPEX|PMSO/.test(nkey(r)),limit=irl?.25:/CAPEX/.test(nkey(r))?.9:1;
+  const fora=status.kind==='bad',queda=av!==null&&before!==null&&(lower?av>before+1e-9:av<before-1e-9);
+  const risco=status.kind==='good'&&queda&&(lower?av>=limit*.95:av<=limit*1.05);
+  const justificativa=r.coordenacao?jmap.get(key(r))||'':r.justificativa_origem==='demonstrativa'?'':String(r.justificativa||'').trim();
+  return {coordenacao:r.coordenacao||'Gerência',indicador:r.indicador,meta:irl?'≤ 0,25':display(r,planned(r)),realizado:display(r,actual(r)),avanco:irl?display(r,actual(r)):status.advance,avancoNum:av,avancoAnt:before,anterior:prior?(irl?display(prior,actual(prior)):classify(prior).advance):'—',fora,queda,risco,flag:fora||risco,pendente:status.kind==='neutral',justificativa,score:number(val(r,'Score'))};
+ };
+ const scopeNote=list=>{
+  const notes=[...new Set(list.map(r=>number(val(r,'Nota escopo'))).filter(x=>x!==null))];
+  return {nota:notes.length===1?notes[0]:null,situacao:list.some(r=>val(r,'Situacao nota')==='PARCIAL')?'PARCIAL':list.some(r=>val(r,'Situacao nota')==='COMPLETA')?'COMPLETA':'',pendencias:[...new Set(list.map(r=>val(r,'Pendencias nota')).filter(Boolean))].join('; ')};
+ };
+ const out=regions.map(regiao=>{
+  const rows=now.filter(r=>r.regiao===regiao),rg=rows.filter(r=>!r.coordenacao),cr=rows.filter(r=>r.coordenacao);
+  const note=scopeNote(rg),pastNote=scopeNote(past.filter(r=>r.regiao===regiao&&!r.coordenacao));
+  const notasCoords=[...new Set(cr.map(r=>r.coordenacao))].map(c=>({coord:c,...scopeNote(cr.filter(r=>r.coordenacao===c))}));
+  const groups=new Map();
+  for(const r of rows){const k=nkey(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+  const desvios=[],atencao=[];
+  for(const list of groups.values()){
+   const gr=list.find(r=>!r.coordenacao),ger=gr?info(gr):null,cs=list.filter(r=>r.coordenacao).map(info).filter(c=>c.flag);
+   if(!ger?.flag&&!cs.length)continue;
+   const head=ger||cs[0],fora=Boolean(ger?.fora||cs.some(c=>c.fora)),pend=[...(ger?.fora?[ger]:[]),...cs.filter(c=>c.fora)].filter(x=>!x.justificativa).length;
+   const item={regiao,indicador:gr?.indicador||list[0].indicador,bloco:block(gr||list[0]),nivel:ger?'Gerência':'Coordenação',meta:head.meta,realizado:head.realizado,avanco:head.avanco,avancoNum:head.avancoNum,avancoAnt:head.avancoAnt,anterior:head.anterior,fora,queda:head.queda,gerenciaNaMeta:Boolean(ger&&!ger.fora&&!ger.pendente&&cs.some(c=>c.fora)),gerFora:ger?.fora??fora,justificativa:ger?.justificativa||'',justGeral:'',coords:cs,pendentes:pend,justificado:pend===0};
+   (fora?desvios:atencao).push(item);
+  }
+  return {regiao,...note,notaAnt:pastNote.nota,notasCoords,indicadores:rows.map(info),desvios,atencao,pendentesDados:rows.filter(r=>classify(r).kind==='neutral').length};
+ }).filter(r=>r.indicadores.length);
+ const source=new Map();
+ for(const r of [...now,...justs.filter(j=>j.competencia===comp&&j.versao===versao)]){const k=nkey(r);source.set(k,Math.max(source.get(k)||0,Date.parse(r.atualizado_em)||0));}
+ const summaries=resumos.filter(r=>r.regiao==='Superintendência'&&r.origem==='analise_assistente'&&r.texto&&source.has(nkey(r))&&Date.parse(r.atualizado_em)>=(source.get(nkey(r))||0)).map(r=>({nome:r.indicador,pts:null,status:'neutral',justificativa:r.texto}));
+ return {competencia:comp,versao,referencia:'mensal',semDados:!now.length,semAnterior:!past.length,regionais:out,summaries};
 }
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
@@ -225,6 +283,15 @@ export function mountMonthlyConsolidation({db,perfil}){
    renderView(root);
   }catch(e){state.error='Erro na consolidação: '+e.message;renderView(root);}
  }
+ async function getCommittee(comp,versao){
+  if(!permitted)throw Error('Acesso restrito ao Comitê.');
+  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Apuração inválida.');
+  const [y,m]=comp.split('-').map(Number),prev=m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');
+  const rows=(table,month)=>db.from(table).select('*').eq('competencia',month).eq('versao',versao).limit(1000);
+  const results=await Promise.all([rows(regionalTable,comp),rows('ssc_mensal_coordenacao',comp),rows('ssc_mensal_justificativas',comp),rows(regionalTable,prev),rows('ssc_mensal_coordenacao',prev),db.from('ssc_resumos_gerenciais').select('regiao,indicador,texto,origem,atualizado_em').eq('competencia',comp).eq('versao',versao).eq('regiao','Superintendência').eq('coordenacao','')]);
+  for(const r of results)if(r.error)throw r.error;
+  return buildMonthlyCommittee(comp,versao,...results.map(r=>r.data||[]),r=>monthlyResult(r,sit,norm));
+ }
  async function getOnepageSuggestions(comp,versao){
   if(!permitted)throw Error('Acesso restrito ao Onepage.');
   if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Competência ou apuração inválida.');
@@ -344,7 +411,7 @@ async function renderRegional(root){
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
  }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
 }
- window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,monthlyIndicatorKey,preferredVersion:(comp,opts)=>preferredMonthlyVersion(db,comp,opts),addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
+ window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,getCommittee,monthlyIndicatorKey,preferredVersion:(comp,opts)=>preferredMonthlyVersion(db,comp,opts),addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
   onNewContext:()=>{state.loading=false;regionalVersionContext=''}};
  return window.__SSC_MONTHLY;
 }
