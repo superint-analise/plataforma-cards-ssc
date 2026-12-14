@@ -1,8 +1,17 @@
 // Detalhamento mensal por coordenação. Sem credenciais privilegiadas.
 export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional}){
  const key=r=>JSON.stringify([r.indicador,r.coordenacao]);
- const numberText=(x,d=2)=>typeof x==='number'?x.toLocaleString('pt-BR',{maximumFractionDigits:d}):String(x??'—');
- const display=(r,x)=>{if(typeof x==='string'&&/^-?\d+(?:,\d+)?%$/.test(x))return Number(x.slice(0,-1).replace(',','.')).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';return numberText(x,/IRL/.test(norm(r.indicador))?4:/IEN/.test(norm(r.indicador))?3:2);};
+ const display=(r,x)=>{
+  if(x===null||x===undefined||x===''||x==='—')return '—';
+  const name=norm(r.indicador),unit=r.valores?.Unidade||'';
+  const percent=typeof x==='string'&&x.trim().endsWith('%');
+  const raw=typeof x==='number'?x:/^-?\d+(?:\.\d{3})*(?:,\d+)?%?$/.test(String(x).trim())?Number(String(x).trim().replaceAll('.','').replace(',','.').replace('%','')):NaN;
+  if(!Number.isFinite(raw))return String(x);
+  const count=/^(LPV|IPV|ERRO DE LEITURA|CORTE NO DISJUNTOR)$/.test(name)&&!percent&&unit!=='%';
+  const physical=/^PLANO FISICO/.test(name)&&!percent&&unit!=='%';
+  const d=count||(physical&&Number.isInteger(raw))?0:2;
+  return raw.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+(percent?'%':'');
+ };
  const isPending=r=>r.valores?.Pendente===true||r.valores?.['Situacao fonte']==='PENDENTE';
  const result=r=>{if(isPending(r))return {kind:'neutral',label:'Pendente',advance:'—',rule:'Aguardando preenchimento'};if(r.fonte==='python'&&norm(r.indicador)==='IRL'){const a=r.valores?.['Realizado origem'];if(typeof a!=='number')return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Realizado indisponível'};const good=a<=.25;return {kind:good?'good':'bad',label:good?'Dentro da meta':'Fora da meta',advance:r.valores?.['Classe IRL']||'—',rule:'IRL ≤ 0,25'};}return sit(r);};
  const plan=r=>r.fonte==='python'&&norm(r.indicador)==='IRL'&&!isPending(r)?'≤ 0,25 (ref.)':display(r,planned(r.valores||{}));
