@@ -92,13 +92,13 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-justificativa-v4');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-botoes-v5');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
   // Calendário SSC: código e tabela próprios, sem interferir na lógica dos Cards.
   try{
-    const {mountCalendar}=await import('./calendario/calendario.js?v=20261211-pessoas-v1');
+    const {mountCalendar}=await import('./calendario/calendario.js?v=20261214-agenda-v5');
     await mountCalendar({db,perfil,navegar});
   }catch(calendarError){console.error('Falha isolada ao iniciar Calendário SSC:',calendarError)}
   try{
@@ -662,86 +662,103 @@ function sscRelHTML(id,{eyebrow,titulo,texto,extra=''}){
   '<div class="ssc-op-actions">'+extra+'<button type="button" class="ssc-op-btn primary" id="'+id+'Pdf" disabled>Exportar PDF</button></div></div><div id="'+id+'Box"></div>';
 }
 
-const SSC_OP_EDITOR={competencia:null,items:[],loaded:false};
-function sscOpCommentNodes(doc){
+const SSC_OP_EDITOR={competencia:null,versao:null,doc:null,items:[],request:0};
+const SSC_OP_SLOT_NAMES={LPV:'LPV',IPV:'IPV',IPP:'IPP - Performance das Equipes',IQG:'IQG – Índice de Qualidade Geral',CAPEX:'CAPEX (R$ MM)',OPEX:'OPEX (R$ MM)',PRAZO:'% Atendimento no prazo (serv. regulados)',ARREC:'Arrecadação (R$ MM)',ERRO_LEITURA:'Erro de leitura',NAO_LIDOS:'Clientes não lidos',ADERENCIA:'Aderência de entrega de fatura',CORTE:'Corte no disjuntor',PF_PERDAS:'Plano físico – Perdas',PF_CORE:'Plano físico – Core',IEN:'IEN (GWh)','BLOCO:AIS':'AIS% REALIZADO R$',IRL:'IRL'};
+async function sscPreferredVersion(comp,opts={}){
+ const api=window.__SSC_MONTHLY;
+ if(!api?.preferredVersion)throw Error('Módulo de apuração indisponível.');
+ return api.preferredVersion(comp,opts);
+}
+function sscOpCommentNodes(doc,versao){
+ const slots=[...(doc?.querySelectorAll('[data-slot]')||[])].filter(el=>Object.hasOwn(SSC_OP_SLOT_NAMES,el.dataset.slot));
+ if(slots.length)return slots.map((slot,index)=>{
+  const code=slot.dataset.slot,title=SSC_OP_SLOT_NAMES[code];
+  let el=slot.querySelector('[data-ssc-monthly-comment]');
+  if(!el){
+   el=doc.createElement('div');el.dataset.sscMonthlyComment='1';
+   el.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:500 11px/1.4 Inter,Arial,sans-serif;background:#FFF4E4;color:#493722;border:1px solid #F3DDBE;border-radius:6px;padding:8px;margin-top:7px;text-align:left;';
+   slot.appendChild(el);
+  }
+  return {el,index,title,key:'mensal:'+versao+':'+code,original:''};
+ });
  return [...(doc?.querySelectorAll('.just')||[])].map((el,index)=>{
   const panel=el.closest('.painel,.reg-card,.sec')||el.parentElement;
   const title=panel?.querySelector('.painel-cab .chip,.sec-cab h3,.reg-head h3')?.textContent?.trim()||'Comentário '+(index+1);
-  const slot=panel?.querySelector('[data-slot]')?.getAttribute('data-slot');
-  const key=(slot||title).trim().slice(0,150)+'__'+index;
-  return {el,index,key,title};
+  if(el.dataset.sscOriginal===undefined)el.dataset.sscOriginal=el.textContent?.trim()||'';
+  return {el,index,title,key:'mensal:'+versao+':'+title.slice(0,125)+'__'+index,original:el.dataset.sscOriginal};
  });
 }
-function sscOpAnaliticoSuggestion(title){
- const api=window.__SSC_JUST_API;
- if(!api?.rows||!api?.latestAny)return null;
- const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
- const searched=norm(title);
- if(!searched)return null;
- const rows=(api.rows()||[]).filter(r=>{
-  const ind=norm(r['Indicador']);
-  return ind===searched || (searched.length>=6&&ind.length>=6&&(ind.startsWith(searched+' ')||searched.startsWith(ind+' ')));
- });
- const comments=[];
- for(const r of rows){
-  const j=api.latestAny(r['Região'],r['Coordenação'],r['Indicador']);
-  if(j?.justificativa?.trim()){
-   const value=String(j.justificativa).trim(),line=r['Região']+' / '+r['Coordenação']+': '+value;
-   if(!comments.includes(line))comments.push(line);
-  }
- }
- return comments.length?comments.join('\n'):null;
+function sscOpResize(doc){
+ const fr=$('sscOpBox')?.querySelector('iframe');if(!fr||fr.contentDocument!==doc)return;
+ const root=doc.documentElement;fr.style.height=Math.max(620,Math.ceil(root.scrollHeight)+12)+'px';
 }
-async function sscOpApplyComments(doc,comp){
- const nodes=sscOpCommentNodes(doc);
- SSC_OP_EDITOR.competencia=comp;
- if(!nodes.length){SSC_OP_EDITOR.items=[];return;}
- const {data,error}=await db.from('ssc_onepage_justificativas').select('chave,texto,origem').eq('competencia',comp);
- if(error){console.error('Justificativas do Onepage:',error);return;}
- const saved=new Map((data||[]).map(x=>[x.chave,x]));
- SSC_OP_EDITOR.items=nodes.map(({el,index,key,title})=>{
-  const original=el.textContent?.trim()||'';
-  const suggested=sscOpAnaliticoSuggestion(title);
+async function sscOpApplyComments(doc,comp,versao){
+ const seq=++SSC_OP_EDITOR.request;
+ SSC_OP_EDITOR.items=[];SSC_OP_EDITOR.doc=doc;SSC_OP_EDITOR.competencia=comp;SSC_OP_EDITOR.versao=versao;
+ const status=$('sscOpCommentStatus');
+ if(status)status.textContent='Carregando comentários '+versao+'…';
+ const api=window.__SSC_MONTHLY;
+ if(!api?.getOnepageSuggestions)throw Error('Módulo mensal indisponível.');
+ const [suggestions,savedResult]=await Promise.all([api.getOnepageSuggestions(comp,versao),db.from('ssc_onepage_justificativas').select('chave,texto,origem').eq('competencia',comp)]);
+ if(seq!==SSC_OP_EDITOR.request||$('sscOpBox')?.querySelector('iframe')?.contentDocument!==doc)return;
+ if(savedResult.error)throw savedResult.error;
+ const saved=new Map((savedResult.data||[]).map(x=>[x.chave,x]));
+ const nodes=sscOpCommentNodes(doc,versao);
+ SSC_OP_EDITOR.items=nodes.map(({el,index,key,title,original})=>{
+  const suggested=suggestions.get(api.monthlyIndicatorKey(title))||'';
   const manual=saved.get(key);
-  const current=manual?manual.texto:(suggested||original);
+  const reviewed=manual?.origem==='manual';
+  const current=reviewed?String(manual.texto||''):(suggested||original);
   el.textContent=current;
-  el.setAttribute('data-ssc-op-key',key);
-  return {index,key,title,original,suggested,text:current,origem:manual?.origem||(suggested?'analitico':'arquivo')};
+  if(el.dataset.sscMonthlyComment==='1')el.hidden=!current;
+  el.dataset.sscOpKey=key;
+  return {index,key,title,original,suggested,text:current,origem:reviewed?'manual':suggested?'analitico':'arquivo'};
  });
+ if(status)status.textContent='Comentários: '+(versao==='total'?'Total':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com comentários mensais · sínteses do assistente quando disponíveis. Números e gráficos: HTML publicado.';
+ sscOpResize(doc);
+}
+async function sscOpRefreshComments(){
+ const frame=$('sscOpBox')?.querySelector('iframe'),comp=$('sscOpStatus')?.dataset.competencia,versao=$('sscOpCommentVersion')?.value;
+ if(!frame?.contentDocument||!comp||!versao)return;
+ document.getElementById('sscOpEditDialog')?.remove();
+ try{await sscOpApplyComments(frame.contentDocument,comp,versao);}
+ catch(err){if($('sscOpCommentStatus'))$('sscOpCommentStatus').textContent='Falha ao consultar comentários: '+(err.message||err);console.error(err);}
 }
 function sscOpEditorOpen(){
  const iframe=$('sscOpBox')?.querySelector('iframe'),doc=iframe?.contentDocument;
- if(!doc||!SSC_OP_EDITOR.items.length){alert('Abra o Onepage antes de editar.');return;}
+ if(!doc||SSC_OP_EDITOR.doc!==doc||!SSC_OP_EDITOR.items.length){alert('Abra o Onepage antes de editar.');return;}
  document.getElementById('sscOpEditDialog')?.remove();
  const overlay=document.createElement('div');overlay.id='sscOpEditDialog';
  overlay.className='ssc-op-editor-overlay';
- const rows=SSC_OP_EDITOR.items.map((item,i)=>{
-  return '<article class="ssc-op-edit-row"><div class="ssc-op-edit-row-head"><b>'+escapeHTML(item.title)+'</b><span>'+escapeHTML(item.origem==='manual'?'Editado':item.suggested?'Analítico':'Arquivo original')+'</span></div>'+
-   '<textarea data-op-edit-index="'+i+'" maxlength="6000" rows="3" aria-label="Justificativa de '+escapeHTML(item.title)+'">'+escapeHTML(item.text)+'</textarea>'+
-   '<div class="ssc-op-edit-row-actions">'+(item.suggested?'<button type="button" data-op-use-analitico="'+i+'">Usar justificativa do Analítico</button>':'<small>Sem comentário correspondente disponível no Analítico; edição manual permitida.</small>')+'</div></article>';
+ const context={doc,comp:SSC_OP_EDITOR.competencia,versao:SSC_OP_EDITOR.versao,items:SSC_OP_EDITOR.items.map(x=>({...x}))};
+ const rows=context.items.map((item,i)=>{
+  return '<article class="ssc-op-edit-row"><div class="ssc-op-edit-row-head"><b>'+escapeHTML(item.title)+'</b><span>'+escapeHTML(item.origem==='manual'?'Editado':item.suggested?'Consolidação mensal':'Arquivo original')+'</span></div>'+
+   '<textarea data-op-edit-index="'+i+'" maxlength="12000" rows="4" aria-label="Justificativa de '+escapeHTML(item.title)+'">'+escapeHTML(item.text)+'</textarea>'+
+   '<div class="ssc-op-edit-row-actions">'+(item.suggested?'<button type="button" data-op-use-analitico="'+i+'">Usar justificativa do Analítico</button>':'<small>Sem comentário mensal correspondente; edição manual permitida.</small>')+'</div></article>';
  }).join('');
  overlay.innerHTML='<div class="ssc-op-editor-panel" role="dialog" aria-modal="true" aria-label="Editar justificativas do Onepage">'+
-  '<div class="ssc-op-editor-head"><div><h2>Editar justificativas do Onepage</h2><p>Competência '+escapeHTML(sscRelCompLabel(SSC_OP_EDITOR.competencia))+'. Alterações aparecem no HTML e no PDF, sem modificar a página Analítico.</p></div><button type="button" data-op-close>Fechar</button></div>'+
+  '<div class="ssc-op-editor-head"><div><h2>Editar justificativas do Onepage</h2><p>Competência '+escapeHTML(sscRelCompLabel(context.comp))+' · '+escapeHTML(context.versao==='total'?'Total':'Parcial')+'. Alterações aparecem no HTML e no PDF, sem modificar a página Analítico.</p></div><button type="button" data-op-close>Fechar</button></div>'+
   '<div class="ssc-op-editor-content">'+rows+'</div><div class="ssc-op-editor-foot"><span id="sscOpEditorMessage" role="status"></span><button type="button" class="ssc-op-btn primary" data-op-save>Salvar justificativas</button></div></div>';
  document.body.appendChild(overlay);
  overlay.addEventListener('click',async event=>{
   if(event.target.closest('[data-op-close]')){overlay.remove();return;}
   const src=event.target.closest('[data-op-use-analitico]');
-  if(src){const ix=Number(src.dataset.opUseAnalitico),v=SSC_OP_EDITOR.items[ix]?.suggested;if(v!==null&&v!==undefined)overlay.querySelector('[data-op-edit-index="'+ix+'"]').value=v;return;}
+  if(src){const ix=Number(src.dataset.opUseAnalitico),v=context.items[ix]?.suggested;if(v!==null&&v!==undefined)overlay.querySelector('[data-op-edit-index="'+ix+'"]').value=v;return;}
   const save=event.target.closest('[data-op-save]');if(!save)return;
   save.disabled=true;const status=overlay.querySelector('#sscOpEditorMessage');status.textContent='Salvando no Supabase…';
-  const items=SSC_OP_EDITOR.items.map((item,i)=>({...item,text:overlay.querySelector('[data-op-edit-index="'+i+'"]').value.trim()}));
-  const payload=items.map(item=>({competencia:SSC_OP_EDITOR.competencia,chave:item.key,texto:item.text,origem:item.suggested&&item.text===item.suggested?'analitico':'manual',editado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}));
+  if(SSC_OP_EDITOR.doc!==context.doc||SSC_OP_EDITOR.competencia!==context.comp||SSC_OP_EDITOR.versao!==context.versao){overlay.remove();return;}
+  const items=context.items.map((item,i)=>({...item,text:overlay.querySelector('[data-op-edit-index="'+i+'"]').value.trim()}));
+  const payload=items.filter((item,i)=>item.text!==context.items[i].text).map(item=>({competencia:context.comp,chave:item.key,texto:item.text,origem:item.suggested&&item.text===item.suggested?'analitico':'manual',editado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()}));
+  if(!payload.length){overlay.remove();return;}
   const {error}=await db.from('ssc_onepage_justificativas').upsert(payload,{onConflict:'competencia,chave'});
   if(error){save.disabled=false;status.textContent='Falha ao salvar: '+error.message;return;}
-  const live=sscOpCommentNodes(doc);
-  for(const [i,item] of items.entries()){if(live[i])live[i].el.textContent=item.text;}
-  SSC_OP_EDITOR.items=items.map(item=>({...item,origem:item.suggested&&item.text===item.suggested?'analitico':'manual'}));
-  overlay.remove();
+  overlay.remove();await sscOpRefreshComments();
  });
 }
 function sscOpEditorButton(){
  const pdf=$('sscOpPdf');if(!pdf||$('sscOpEdit'))return;
+ const controls=document.createElement('span');controls.className='ssc-mon-op-actions';controls.innerHTML='<label>Apuração dos comentários <select id="sscOpCommentVersion"><option value="parcial">Parcial</option><option value="total">Total</option></select></label><button type="button" class="ssc-op-btn" id="sscOpRefreshComments">Atualizar justificativas</button><small id="sscOpCommentStatus" role="status"></small>';pdf.insertAdjacentElement('beforebegin',controls);
+ controls.querySelector('select').addEventListener('change',sscOpRefreshComments);controls.querySelector('button').addEventListener('click',sscOpRefreshComments);
  const button=document.createElement('button');button.id='sscOpEdit';button.type='button';button.className='ssc-op-btn';button.textContent='Editar justificativas';
  button.addEventListener('click',sscOpEditorOpen);
  pdf.insertAdjacentElement('beforebegin',button);
@@ -777,17 +794,26 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
   if(zoom<1)doc.body.style.zoom=zoom;
   fr.style.height=Math.max(620,Math.ceil(el.scrollHeight)+12)+'px';
  }catch(ex){console.warn('Ajuste visual do relatório:',ex)}},{once:true});
- fr.srcdoc=report.html;fr.__sscHtml=report.html;
+ fr.__sscHtml=report.html;
  if(tipo==='onepage_superintendencia'){
   sscOpEditorButton();
   window.__SSC_MONTHLY?.addOnepageButton?.();
-  fr.addEventListener('load',async()=>{try{
-   await sscOpApplyComments(fr.contentDocument,report.competencia);
-   await window.__SSC_MONTHLY?.applyToOnepage?.(fr.contentDocument,report.competencia,'parcial');
-  }catch(err){console.error('Aplicação do Onepage mensal:',err)}},{once:true});
+  const cv=$('sscOpCommentVersion'),consolidar=$('sscOpConsolidarVersao');
+  if(cv)cv.disabled=true;
+  fr.addEventListener('load',async()=>{
+   try{
+    if(box.__sscRelRequest!==request)return;
+    const preferred=await sscPreferredVersion(report.competencia);
+    if(box.__sscRelRequest!==request)return;
+    if(cv){cv.value=preferred;cv.disabled=false;}
+    if(consolidar)consolidar.value=preferred;
+    await sscOpRefreshComments();
+   }catch(err){if(box.__sscRelRequest===request){if(cv)cv.disabled=false;const st=$('sscOpCommentStatus');if(st)st.textContent='Falha ao verificar apurações: '+(err.message||err);}}
+  },{once:true});
  }
  pdf.disabled=false;
  status.dataset.competencia=report.competencia;
+ fr.srcdoc=report.html;
  status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
  return true;
 }
@@ -899,7 +925,7 @@ function montarSpanRR(){
 }
 
 // ---------- Speech gerencial por variável: Onepage + Supabase ----------
-const SSC_SPEECH={supTab:'resumo',cur:'',page:'sup-speech',comp:'2026-11',versao:'parcial',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
+const SSC_SPEECH={supTab:'resumo',cur:'',page:'sup-speech',comp:'2026-11',versao:'total',versionContext:'',reg:'Baixada',edit:'',mode:'indicadores',rows:[],reports:[],history:[],loaded:'',loading:null,error:''};
 const sscSpKey=()=>SSC_SPEECH.comp+'|'+SSC_SPEECH.versao+'|'+SSC_SPEECH.page+'|'+SSC_SPEECH.reg;
 function sscSpEsc(s){return escapeHTML(String(s??''));}
 function sscSpNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
@@ -1000,7 +1026,16 @@ function sscSpDocument(items,scope){
  (x.report?.encaminhamento?'<p><strong>Encaminhamento:</strong> '+sscSpEsc(x.report.encaminhamento)+'</p>':'')+'</section>').join('')+
  '<section><h2>Encerramento</h2><p>Resultados acima da meta não exigem justificativa corretiva. O histórico acumulado é apenas uma referência de trajetória e só é apresentado quando há correspondência segura. Encaminhamentos são ações gerenciais opcionais.</p></section></article>';
 }
-let sscRrSpeechSeq=0;
+let sscRrSpeechSeq=0,sscSpeechPreferenceSeq=0;
+async function sscSpeechPrefer(scope){
+ const comp=SSC_SPEECH.comp,context=scope+'|'+comp;
+ if(SSC_SPEECH.versionContext===context)return true;
+ const seq=++sscSpeechPreferenceSeq;
+ const version=await sscPreferredVersion(comp,{regiao:scope==='Superintendência'?null:scope,speechScope:scope});
+ if(seq!==sscSpeechPreferenceSeq||SSC_SPEECH.comp!==comp)return false;
+ SSC_SPEECH.versao=version;SSC_SPEECH.versionContext=context;SSC_SPEECH.loaded='';
+ return true;
+}
 async function renderSpeech(pagina='sup-speech'){
  if(pagina!=='rr-speech')return renderSpeechSup();
  const root=$('sscRrSpeechRoot');if(!root)return;
@@ -1008,7 +1043,10 @@ async function renderSpeech(pagina='sup-speech'){
  if(!scopes.length){root.textContent='Nenhuma regional disponível para este perfil.';return;}
  if(SSC_SPEECH.page!==pagina){SSC_SPEECH.page=pagina;SSC_SPEECH.loaded='';SSC_SPEECH.edit='';}
  if(!scopes.includes(SSC_SPEECH.reg))SSC_SPEECH.reg=scopes[0];
- const scope=SSC_SPEECH.reg,comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,seq=++sscRrSpeechSeq;
+ const scope=SSC_SPEECH.reg;
+ try{if(!await sscSpeechPrefer(scope))return;}catch(e){root.textContent='Não foi possível consultar apurações: '+(e.message||e);return;}
+ if(SSC_SPEECH.page!==pagina||SSC_SPEECH.reg!==scope)return;
+ const comp=SSC_SPEECH.comp,versao=SSC_SPEECH.versao,seq=++sscRrSpeechSeq;
  const opts=[...new Set([comp,'2026-11',...(typeof competenciasDisponiveis!=='undefined'?competenciasDisponiveis:[]),...notasMensais.map(x=>x.competencia)])].filter(Boolean).sort().reverse();
  const option=(v,label,selected)=>'<option value="'+sscSpEsc(v)+'"'+(v===selected?' selected':'')+'>'+sscSpEsc(label)+'</option>';
  root.innerHTML='<div class="sp2 spx"><div class="sp2-head"><div><span class="sp2-eyebrow">RR · SPEECH REGIONAL</span><h2>Resumo executivo — '+sscSpEsc(scope)+' · '+sscSpEsc(competenciaLabel(comp))+'</h2><p>Síntese regional dos resultados e justificativas da competência.</p></div><button type="button" class="sp2-pdf" data-rr-pdf disabled>Exportar PDF</button></div><div class="sp2-bar"><label>Regional<select data-rr-field="reg">'+scopes.map(v=>option(v,v,scope)).join('')+'</select></label><label>Competência<select data-rr-field="comp">'+opts.map(v=>option(v,competenciaLabel(v),comp)).join('')+'</select></label><label>Apuração<select data-rr-field="versao">'+option('parcial','Parcial',versao)+option('total','Total',versao)+'</select></label></div><div class="spx-screen" aria-live="polite">Carregando resumo regional…</div><div class="ssc-sp-print-zone" hidden></div></div>';
@@ -1052,6 +1090,8 @@ async function renderSpeechSup(){
  const root=$('sscSpeechRoot');if(!root)return;
  if(!acessoCompleto()){root.innerHTML='';return;}
  if(SSC_SPEECH.page!=='sup-speech'){SSC_SPEECH.page='sup-speech';SSC_SPEECH.loaded='';SSC_SPEECH.edit='';SSC_SPEECH.mode='indicadores';SSC_SPEECH.supTab='resumo';}
+ try{if(!await sscSpeechPrefer('Superintendência'))return;}catch(e){root.textContent='Não foi possível consultar apurações: '+(e.message||e);return;}
+ if(SSC_SPEECH.page!=='sup-speech')return;
  const key=sscSpKey();
  if(SSC_SPEECH.loaded!==key){
   root.innerHTML='<div class="sp2-loading">Carregando discursos e informações mensais…</div>';
@@ -1168,7 +1208,8 @@ async function abrirComite(){
  root.innerHTML='<div class="ssc-op-empty">Consultando apuração mensal e justificativas…</div>';
  try{
   const monthly=window.__SSC_MONTHLY?.state;
-  const comp=monthly?.comp||competencia,versao=monthly?.versao||'parcial',prev=competenciaAnterior(comp);
+  const comp=monthly?.comp||competencia,versao=await sscPreferredVersion(comp),prev=competenciaAnterior(comp);
+  if(seq!==SSC_COMITE.request||!acessoComite())return;
   const [just,fields,consolidado,reports]=await Promise.all([
    getAll('superintendencia_justificativas','periodo,semana_inicio,regiao,coordenacao,indicador,justificativa,visao,apagado,atualizado_em',q=>q.in('periodo',[comp,competenciaLabel(comp)]).eq('visao','mensal').eq('apagado',false)),
    getAll('indicadores_mensais','competencia,dados',q=>q.in('competencia',[comp,prev])),
