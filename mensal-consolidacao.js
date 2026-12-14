@@ -1,12 +1,13 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
+import {createMonthlyBreakdown} from './mensal-coordenacoes.js?v=20261214-v2';
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
  const regionalTable='ssc_mensal_regional',allRegions=['Baixada','Centro Sul','Leste','Oeste','Vale'];
  const regionalScopes=perfil?.aprovado?(['criador','superint'].includes(perfil.perfil)?allRegions:allRegions.filter(x=>x===perfil.regiao)):[];
  const canEditRegional=reg=>perfil?.aprovado&&(['criador','superint'].includes(perfil.perfil)||(perfil.perfil==='gerente'&&perfil.regiao===reg));
- const state={regiao:regionalScopes[0]||'',comp:'2026-11',versao:'parcial',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
+ const state={regiao:regionalScopes[0]||'',comp:'2026-11',versao:'total',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
  const labels={parcial:'Parcial',total:'Total'};
@@ -280,15 +281,27 @@ async function renderRegional(root){
  const reg=state.regiao,comp=state.comp,versao=state.versao,seq=++regionalSeq;
  const opt=(v,t,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
  const years=[...new Set([comp,...monthOptions,...Array.from({length:12},(_,i)=>String(new Date().getFullYear())+'-'+String(i+1).padStart(2,'0'))])].sort().reverse();
- root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Resultados exclusivos da regional na apuração selecionada. Valores publicados no Onepage; justificativas fictícias identificadas separadamente.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Total',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
+ root.innerHTML='<div class="ssc-mon-wrap"><div class="ssc-mon-bar"><div class="ssc-mon-title"><span>RR · ANALÍTICO MENSAL</span><h2>'+esc(reg)+' · '+esc(monthLabel(comp))+'</h2><p>Valores do mês por regional e coordenação. Expanda cada indicador para identificar os desvios e registrar justificativas.</p></div><div class="ssc-mon-controls"><div class="ssc-mon-filters"><label>Regional<select data-rr-month="regiao">'+regionalScopes.map(x=>opt(x,x,reg)).join('')+'</select></label><label>Competência<select data-rr-month="comp">'+years.map(x=>opt(x,monthLabel(x),comp)).join('')+'</select></label><label>Apuração<select data-rr-month="versao">'+opt('parcial','Parcial',versao)+opt('total','Total',versao)+'</select></label></div></div></div><div class="ssc-mon-message" role="status"></div><div class="ssc-reg-month-body">Consultando indicadores regionais…</div></div>';
  root.onchange=e=>{const k=e.target.dataset.rrMonth;if(!['regiao','comp','versao'].includes(k))return;if(k==='regiao'&&!regionalScopes.includes(e.target.value))return;state[k]=e.target.value;renderRegional(root);};
  root.onclick=e=>{const b=e.target.closest('[data-mon-detail]');if(b)openDetail(b.dataset.monDetail,root);};
  state.rows=[];state.stored=false;
  try{
-  const {data,error}=await db.from(regionalTable).select('competencia,versao,regiao,indicador,ordem,valores,justificativa,justificativa_origem,fonte').eq('competencia',comp).eq('versao',versao).eq('regiao',reg).order('ordem');
-  if(seq!==regionalSeq)return;if(error)throw error;
-  state.rows=data||[];state.stored=true;
+  const scope=q=>q.eq('competencia',comp).eq('versao',versao).eq('regiao',reg);
+  const [regional,coordenacoes,justificativas]=await Promise.all([
+   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,ordem,valores,justificativa,justificativa_origem,fonte')).order('ordem'),
+   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,ordem,valores,fonte')).order('ordem'),
+   scope(db.from('ssc_mensal_justificativas').select('*'))
+  ]);
+  if(seq!==regionalSeq)return;
+  for(const r of [regional,coordenacoes,justificativas])if(r.error)throw r.error;
+  state.rows=regional.data||[];state.stored=true;
+  const coordRows=coordenacoes.data||[],justRows=justificativas.data||[];
   const box=root.querySelector('.ssc-reg-month-body'),demo=state.rows.filter(x=>x.justificativa_origem==='demonstrativa').length;
+  if(coordRows.length||state.rows.some(r=>r.fonte==='python')){
+   box.innerHTML=(demo?'<p class="ssc-demo-banner">'+demo+' justificativas regionais fictícias; não são fatos validados.</p>':'')+'<div data-mc-root></div>';
+   createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional:i=>openDetail(i,root)}).mount(box.querySelector('[data-mc-root]'),state.rows,coordRows,justRows);
+   return;
+  }
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
  }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
 }
