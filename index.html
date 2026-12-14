@@ -3059,6 +3059,9 @@ body.ssc-chart-modal-open{overflow:hidden}
 
 /* Campos preenchidos a partir do diretório autorizado: somente leitura visual e funcional. */
 #su-solicitacao .su-locked-fields{display:grid;gap:5px}
+#su-solicitacao #su-pre-fields:not([hidden]),#su-solicitacao #su-request-fields:not([hidden]),#su-solicitacao #su-request-region-wrap:not([hidden]),#su-solicitacao #su-request-coord-wrap:not([hidden]){display:grid;gap:5px}
+#su-solicitacao [hidden]{display:none!important}
+#su-solicitacao select{width:100%;box-sizing:border-box;border:1px solid #CBD2D8;border-radius:8px;padding:10px;font:inherit;color:#173A36;background:#fff}
 #su-solicitacao .su-locked-fields input:disabled{background:#E6E9EC!important;color:#59646D!important;border:1px solid #CBD2D8!important;box-shadow:none!important;cursor:not-allowed!important;opacity:1!important;pointer-events:none;user-select:none;-webkit-user-select:none}
 #su-solicitacao .su-locked-fields label{color:#75818A;font-weight:650}
 
@@ -7993,16 +7996,22 @@ window.__CARREGAR_DADOS_SEGUROS = (rows, role) => {
     <button type="submit">Salvar nova senha</button>
   </form>
   <button type="button" id="su-recuperar" aria-label="Recuperar senha">Recuperar senha</button>
-  <button type="button" id="su-cadastrar">Cadastrar acesso</button>
+  <button type="button" id="su-cadastrar">Solicitar acesso</button>
   <form id="su-solicitacao" hidden>
-    <h3>Cadastro de acesso</h3>
+    <h3>Cadastrar ou solicitar acesso</h3>
     <p style="font-size:12px;line-height:1.5">Informe seu e-mail e confirme o endereço pelo link enviado. Pré-autorizados recebem acesso após a confirmação. Demais pessoas aguardam aprovação do Criador. Se o link estiver inválido, solicite o reenvio.</p>
     <label for="su-email-novo">E-mail</label><input id="su-email-novo" type="email" autocomplete="email" required>
     <p id="su-email-identificado" aria-live="polite" style="font-size:12px"></p>
     <div class="su-locked-fields"><label for="su-nome">Nome</label><input id="su-nome" autocomplete="name" maxlength="120" required>
-    <label for="su-funcao">Cargo</label><input id="su-funcao" required disabled tabindex="-1" aria-disabled="true">
+    <div id="su-pre-fields" hidden><label for="su-funcao">Cargo</label><input id="su-funcao" disabled tabindex="-1" aria-disabled="true">
     <label for="su-regional">Regional</label><input id="su-regional" disabled tabindex="-1" aria-disabled="true">
-    <label for="su-coordenacao">Coordenação</label><input id="su-coordenacao" disabled tabindex="-1" aria-disabled="true">
+    <label for="su-coordenacao">Coordenação</label><input id="su-coordenacao" disabled tabindex="-1" aria-disabled="true"></div>
+    </div>
+    <div id="su-request-fields" hidden>
+      <label for="su-request-role">Perfil solicitado</label><select id="su-request-role" disabled><option value="">Selecione</option><option value="superint">Superintendência</option><option value="gerente">Gerente</option><option value="coordenador">Coordenador</option><option value="criador">Criador</option></select>
+      <div id="su-request-region-wrap" hidden><label for="su-request-region">Regional solicitada</label><select id="su-request-region" disabled><option value="">Selecione</option><option>Baixada</option><option>Centro Sul</option><option>Leste</option><option>Oeste</option><option>Vale</option></select></div>
+      <div id="su-request-coord-wrap" hidden><label for="su-request-coord">Coordenação solicitada</label><select id="su-request-coord" disabled><option value="">Selecione</option></select></div>
+      <p style="font-size:12px;line-height:1.5">O perfil informado é apenas uma solicitação. O Criador definirá as permissões após a confirmação do e-mail.</p>
     </div>
     <label for="su-pass-novo">Criar senha (mínimo 8 caracteres)</label><input id="su-pass-novo" type="password" minlength="8" autocomplete="new-password" required>
     <button type="submit">Cadastrar e enviar confirmação</button>
@@ -8101,6 +8110,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261214-mensal-blocos-v3"></script>
+<script type="module" src="./plataforma.js?v=20261214-solicitar-acesso-v1"></script>
 </body>
 </html>
