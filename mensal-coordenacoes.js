@@ -30,11 +30,10 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
  const commentCell=r=>{
   const j=r.coordenacao?jmap.get(key(r)):r;
   const text=String(j?.justificativa||'').trim();
-  const info=r.coordenacao&&j?[['Ação corretiva',j.acao_corretiva],['Responsável',j.responsavel],['Prazo',j.prazo]].filter(([,v])=>String(v||'').trim()):[];
-  const has=!!text||info.length>0;
+  const has=!!text;
   const origin=!r.coordenacao&&r.justificativa_origem==='demonstrativa'?'<span class="ssc-demo-just">Fictícia · demonstração</span>':'';
   const status=result(r).kind;
-  const visible=(text?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere">'+esc(text)+'</div>':'')+info.map(([l,v])=>'<div class="ssc-mon-just-preview" style="overflow-wrap:anywhere"><strong>'+esc(l)+':</strong> '+esc(v)+'</div>').join('');
+  const visible=text?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere">'+esc(text)+'</div>':'';
   const i=references.push(r)-1;
   const button=canEdit(r)?'<button type="button" class="ssc-mon-open" style="margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
   return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+button+'</td>';
@@ -61,13 +60,13 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
  function open(c,old,after){
   const s=result(c),dialog=document.createElement('dialog');
   dialog.className='ssc-mon-detail-dialog';
-  dialog.innerHTML='<form class="ssc-mon-detail-body"><div class="ssc-mon-detail-head"><div><small>'+esc(c.regiao)+' · '+esc(c.coordenacao)+' · '+esc(c.competencia)+' · '+esc(c.versao)+'</small><h2>'+esc(c.indicador)+'</h2></div><button type="button" data-close aria-label="Fechar">✕</button></div><p>Planejado: '+esc(plan(c))+' · Realizado: '+esc(real(c))+' · '+esc(s.advance)+' · '+esc(s.label)+'</p><label>Motivo do desvio<textarea name="justificativa" rows="4" maxlength="12000">'+esc(old?.justificativa||'')+'</textarea></label><label>Ação corretiva<textarea name="acao_corretiva" rows="3" maxlength="12000">'+esc(old?.acao_corretiva||'')+'</textarea></label><label>Responsável<input name="responsavel" maxlength="200" value="'+esc(old?.responsavel||'')+'"></label><label>Prazo<input name="prazo" type="date" value="'+esc(old?.prazo||'')+'"></label><p role="status"></p><div class="ssc-mon-detail-foot"><button type="button" data-close>Cancelar</button><button type="submit">Salvar justificativa</button></div></form>';
+  dialog.innerHTML='<form class="ssc-mon-detail-body"><div class="ssc-mon-detail-head"><div><small>'+esc(c.regiao)+' · '+esc(c.coordenacao)+' · '+esc(c.competencia)+' · '+esc(c.versao)+'</small><h2>'+esc(c.indicador)+'</h2></div><button type="button" data-close aria-label="Fechar">✕</button></div><p>Planejado: '+esc(plan(c))+' · Realizado: '+esc(real(c))+' · '+esc(s.advance)+' · '+esc(s.label)+'</p><label>Justificativa<textarea name="justificativa" rows="8" maxlength="12000">'+esc(old?.justificativa||'')+'</textarea></label><p role="status"></p><div class="ssc-mon-detail-foot"><button type="button" data-close>Cancelar</button><button type="submit">Salvar justificativa</button></div></form>';
   document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());
   const form=dialog.querySelector('form'),msg=dialog.querySelector('[role=status]'),btn=form.querySelector('[type=submit]');
   const allowed=perfil?.aprovado&&(['criador','superint'].includes(perfil.perfil)||perfil.regiao===c.regiao&&(perfil.perfil==='gerente'||perfil.perfil==='coordenador'&&(perfil.coordenacao===c.coordenacao||(perfil.coordenacoes||[]).includes(c.coordenacao))));
   if(!allowed){btn.hidden=true;form.querySelectorAll('textarea,input').forEach(el=>el.disabled=true);}
   let saving=false;dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
-  form.onsubmit=async e=>{e.preventDefault();if(!allowed||saving)return;const data=new FormData(form);const patch={justificativa:String(data.get('justificativa')||'').trim(),acao_corretiva:String(data.get('acao_corretiva')||'').trim(),responsavel:String(data.get('responsavel')||'').trim(),prazo:data.get('prazo')||null,atualizado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()};
+  form.onsubmit=async e=>{e.preventDefault();if(!allowed||saving)return;const data=new FormData(form);const patch={justificativa:String(data.get('justificativa')||'').trim(),atualizado_por:perfil.usuario_id,atualizado_em:new Date().toISOString()};
    const scope={competencia:c.competencia,versao:c.versao,regiao:c.regiao,coordenacao:c.coordenacao,indicador:c.indicador};saving=true;btn.disabled=true;dialog.querySelectorAll('[data-close]').forEach(b=>b.disabled=true);msg.textContent='Salvando…';
    try{let q;if(old){q=db.from('ssc_mensal_justificativas').update(patch);for(const [k,v] of Object.entries(scope))q=q.eq(k,v);q=q.eq('atualizado_em',old.atualizado_em);}else q=db.from('ssc_mensal_justificativas').insert({...scope,...patch});const {data:saved,error}=await q.select('*').maybeSingle();if(error)throw error;if(!saved)throw Error('Registro alterado por outro usuário. Atualize a página.');dialog.close();after(saved);}
    catch(error){msg.textContent='Falha ao salvar: '+(error.message||error);saving=false;btn.disabled=false;dialog.querySelectorAll('[data-close]').forEach(b=>b.disabled=false);}
