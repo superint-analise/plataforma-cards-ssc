@@ -26,7 +26,7 @@ export function buildMonthlyCommittee(comp,versao,regional,coord,justs,prevRegio
  const jmap=new Map(justs.filter(r=>r.competencia===comp&&r.versao===versao).map(r=>[key(r),String(r.justificativa||'').trim()]));
  const now=[...regional,...coord].filter(r=>r.competencia===comp&&r.versao===versao),past=[...prevRegional,...prevCoord],old=new Map(past.map(r=>[key(r),r]));
  const nkey=r=>monthlyIndicatorKey(r.indicador);
- const block=r=>{const k=nkey(r);return /^(IRL|LPV|IPV)$/.test(k)?'Segurança':/IQG/.test(k)?'Qualidade':/IPP|PLANO FISICO CORE/.test(k)?'Produtividade':/PLANO FISICO PERDAS|IEN/.test(k)?'Perdas':/CAPEX|OPEX|AIS/.test(k)?'Orçamento':/ATENDIMENTO|RECLAMAC/.test(k)?'Cliente':/ARRECADACAO|CORTE/.test(k)?'Cobrança':/LEITURA|NAO LIDOS|ADERENCIA/.test(k)?'Leitura':'Outros'};
+ const block=r=>{const k=nkey(r);return /^(IRL|LPV|IPV)$/.test(k)?'Segurança':/IQG|IPP/.test(k)?'Qualidade':/ERRO DE LEITURA|NAO LIDOS|ADERENCIA|DISJUNTOR/.test(k)?'Leitura':/CAPEX|OPEX|PMSO/.test(k)?'Orçamento':/ATENDIMENTO|RECLAMA/.test(k)?'Cliente':/PLANO FISICO|IEN|ARRECADACAO/.test(k)?'Plano Operacional':/AIS|UNITIZ/.test(k)?'Encerramento de projetos':'Outros'};
  const val=(r,k)=>r.valores?.[k];
  const planned=r=>val(r,'Plan.')??val(r,'Meta')??val(r,'Planejado')??val(r,'Orçado');
  const actual=r=>val(r,'Real')??val(r,'Realizado');
@@ -73,33 +73,9 @@ export function buildMonthlyCommittee(comp,versao,regional,coord,justs,prevRegio
   return {regiao,...note,notaAnt:pastNote.nota,notasCoords,indicadores:rows.map(info),desvios,atencao,pendentesDados:rows.filter(r=>classify(r).kind==='neutral').length};
  }).filter(r=>r.indicadores.length);
  const source=new Map();
- for(const r of [...now,...justs]){const k=nkey(r);source.set(k,Math.max(source.get(k)||0,Date.parse(r.atualizado_em)||0));}
+ for(const r of [...now,...justs.filter(j=>j.competencia===comp&&j.versao===versao)]){const k=nkey(r);source.set(k,Math.max(source.get(k)||0,Date.parse(r.atualizado_em)||0));}
  const summaries=resumos.filter(r=>r.regiao==='Superintendência'&&r.origem==='analise_assistente'&&r.texto&&source.has(nkey(r))&&Date.parse(r.atualizado_em)>=(source.get(nkey(r))||0)).map(r=>({nome:r.indicador,pts:null,status:'neutral',justificativa:r.texto}));
  return {competencia:comp,versao,referencia:'mensal',semDados:!now.length,semAnterior:!past.length,regionais:out,summaries};
-}
-export function monthlySpeechPreview(comp,versao,scope,regional,coord,justs,classify){
- const groups=new Map(),all=[...regional,...coord];
- for(const r of all){const k=monthlyIndicatorKey(r.indicador);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
- const latest=Math.max(0,...[...all,...justs].map(x=>Date.parse(x.atualizado_em)||0));
- const suggested=monthlyOnepageSuggestions(regional,coord,justs,classify);
- const texts=[];
- for(const [k,list] of groups){
-  const gr=list.filter(r=>!r.coordenacao),children=list.filter(r=>r.coordenacao);
-  const good=gr.filter(r=>classify(r).kind==='good'),bad=gr.filter(r=>classify(r).kind==='bad'),pending=gr.filter(r=>classify(r).kind==='neutral');
-  const names=rs=>[...new Set(rs.map(r=>r.regiao))].join(', ');
-  const sentences=[];
-  if(good.length)sentences.push('A meta foi atingida '+(scope==='Superintendência'?'em '+names(good):'na gerência')+'.');
-  if(bad.length)sentences.push('O resultado ficou fora da meta '+(scope==='Superintendência'?'em '+names(bad):'na gerência')+'.');
-  if(pending.length)sentences.push('Há resultados indisponíveis '+(scope==='Superintendência'?'em '+names(pending):'na gerência')+'.');
-  if(!gr.length&&children.length)sentences.push('O indicador possui resultados por coordenação, sem valor regional consolidado.');
-  const comment=suggested.get(k);
-  if(comment)sentences.push(comment);
-  else if(children.some(r=>classify(r).kind==='bad'))sentences.push('Há desvios nas coordenações; as justificativas precisam ser verificadas no Analítico Mensal.');
-  if(sentences.length)texts.push({indicador:(gr[0]||list[0]).indicador,discurso:sentences.join(' '),origem:'consolidacao_automatica',revisado:false,atualizado_em:new Date(latest).toISOString(),ordem:texts.length+1});
- }
- const regionalBad=regional.filter(r=>classify(r).kind==='bad'),regionalGood=regional.filter(r=>classify(r).kind==='good'),pending=all.filter(r=>classify(r).kind==='neutral');
- const executive=all.length?['A apuração '+versao+' de '+comp.slice(5)+'/'+comp.slice(0,4)+' apresenta '+regionalGood.length+' resultados regionais dentro da meta e '+regionalBad.length+' fora da meta. '+(pending.length?pending.length+' resultados de gerências e coordenações ainda estão sem classificação ou pendentes.':''),...texts.filter(x=>suggested.has(monthlyIndicatorKey(x.indicador))).map(x=>x.indicador+'. '+x.discurso)].join('\n\n'):'';
- return {latest,texts,executive};
 }
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
@@ -307,14 +283,6 @@ export function mountMonthlyConsolidation({db,perfil}){
    renderView(root);
   }catch(e){state.error='Erro na consolidação: '+e.message;renderView(root);}
  }
- async function getSpeechPreview(comp,versao,scope){
-  if(!perfil?.aprovado||(!permitted&&!regionalScopes.includes(scope)))throw Error('Acesso restrito ao resumo.');
-  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Apuração inválida.');
-  const rows=t=>{let q=db.from(t).select('*').eq('competencia',comp).eq('versao',versao);if(scope!=='Superintendência')q=q.eq('regiao',scope);return q.limit(1000);};
-  const result=await Promise.all([rows(regionalTable),rows('ssc_mensal_coordenacao'),rows('ssc_mensal_justificativas')]);
-  for(const r of result)if(r.error)throw r.error;
-  return monthlySpeechPreview(comp,versao,scope,...result.map(r=>r.data||[]),r=>monthlyResult(r,sit,norm));
- }
  async function getCommittee(comp,versao){
   if(!permitted)throw Error('Acesso restrito ao Comitê.');
   if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Apuração inválida.');
@@ -443,7 +411,7 @@ async function renderRegional(root){
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
  }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
 }
- window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,getCommittee,getSpeechPreview,monthlyIndicatorKey,preferredVersion:(comp,opts)=>preferredMonthlyVersion(db,comp,opts),addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
+ window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,getCommittee,monthlyIndicatorKey,preferredVersion:(comp,opts)=>preferredMonthlyVersion(db,comp,opts),addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
   onNewContext:()=>{state.loading=false;regionalVersionContext=''}};
  return window.__SSC_MONTHLY;
 }
