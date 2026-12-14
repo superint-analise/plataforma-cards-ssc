@@ -92,7 +92,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-blocos-v3');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-justificativa-v4');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
