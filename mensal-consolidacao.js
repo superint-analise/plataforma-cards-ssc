@@ -229,13 +229,16 @@ export function mountMonthlyConsolidation({db,perfil}){
   if(!permitted)throw Error('Acesso restrito ao Onepage.');
   if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Competência ou apuração inválida.');
   const scope=q=>q.eq('competencia',comp).eq('versao',versao);
-  const [regional,coord,just]=await Promise.all([
-   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,valores,justificativa,justificativa_origem,fonte')),
-   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,valores,fonte')),
-   scope(db.from('ssc_mensal_justificativas').select('competencia,versao,regiao,coordenacao,indicador,justificativa'))
+  const [regional,coord,just,resumos]=await Promise.all([
+   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,valores,justificativa,justificativa_origem,fonte,atualizado_em')),
+   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,valores,fonte,atualizado_em')),
+   scope(db.from('ssc_mensal_justificativas').select('competencia,versao,regiao,coordenacao,indicador,justificativa,atualizado_em')),
+   scope(db.from('ssc_resumos_gerenciais').select('regiao,indicador,texto,origem,atualizado_em').eq('coordenacao','').eq('regiao','Superintendência'))
   ]);
-  for(const r of [regional,coord,just])if(r.error)throw r.error;
-  return monthlyOnepageSuggestions(regional.data||[],coord.data||[],just.data||[],r=>monthlyResult(r,sit,norm));
+  for(const r of [regional,coord,just,resumos])if(r.error)throw r.error;
+  const suggestions=monthlyOnepageSuggestions(regional.data||[],coord.data||[],just.data||[],r=>monthlyResult(r,sit,norm));
+  for(const row of resumos.data||[]){const k=monthlyIndicatorKey(row.indicador);const source=[...(regional.data||[]),...(coord.data||[]),...(just.data||[])].filter(r=>monthlyIndicatorKey(r.indicador)===k);const latest=Math.max(0,...source.map(r=>Date.parse(r.atualizado_em)||0));if(source.length&&row.origem==='analise_assistente'&&row.texto&&Date.parse(row.atualizado_em)>=latest)suggestions.set(k,row.texto);}
+  return suggestions;
  }
  async function applyToOnepage(doc,comp,versao){
   const {data,error}=await db.from(table).select('indicador,valores,justificativa,fonte').eq('competencia',comp).eq('versao',versao);
@@ -322,19 +325,20 @@ async function renderRegional(root){
  state.rows=[];state.stored=false;
  try{
   const scope=q=>q.eq('competencia',comp).eq('versao',versao).eq('regiao',reg);
-  const [regional,coordenacoes,justificativas]=await Promise.all([
-   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,ordem,valores,justificativa,justificativa_origem,fonte')).order('ordem'),
-   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,ordem,valores,fonte')).order('ordem'),
-   scope(db.from('ssc_mensal_justificativas').select('*'))
+  const [regional,coordenacoes,justificativas,resumos]=await Promise.all([
+   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,ordem,valores,justificativa,justificativa_origem,fonte,atualizado_em')).order('ordem'),
+   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,ordem,valores,fonte,atualizado_em')).order('ordem'),
+   scope(db.from('ssc_mensal_justificativas').select('*')),
+   scope(db.from('ssc_resumos_gerenciais').select('regiao,indicador,texto,origem,atualizado_em').eq('coordenacao',''))
   ]);
   if(seq!==regionalSeq)return;
-  for(const r of [regional,coordenacoes,justificativas])if(r.error)throw r.error;
+  for(const r of [regional,coordenacoes,justificativas,resumos])if(r.error)throw r.error;
   state.rows=regional.data||[];state.stored=true;
   const coordRows=coordenacoes.data||[],justRows=justificativas.data||[];
   const box=root.querySelector('.ssc-reg-month-body'),demo=state.rows.filter(x=>x.justificativa_origem==='demonstrativa').length;
   if(coordRows.length||state.rows.length){
    box.innerHTML=(demo?'<p class="ssc-demo-banner">'+demo+' justificativas regionais fictícias; não são fatos validados.</p>':'')+'<div data-mc-root></div>';
-   createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional:i=>openDetail(i,root,true)}).mount(box.querySelector('[data-mc-root]'),state.rows,coordRows,justRows);
+   createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional:i=>openDetail(i,root,true)}).mount(box.querySelector('[data-mc-root]'),state.rows,coordRows,justRows,resumos.data||[]);
    return;
   }
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
