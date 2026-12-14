@@ -1,6 +1,6 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
-import {createMonthlyBreakdown} from './mensal-coordenacoes.js?v=20261214-justificativa-v4';
+import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261214-botoes-v5';
 export function mountMonthlyConsolidation({db,perfil}){
  const permitted=perfil?.aprovado&&(window.__SSC_DEMO_ACCESS===true||['criador','superint'].includes(perfil?.perfil));
  const table='ssc_mensal_consolidado',repo='ssc_relatorios_html';
@@ -207,6 +207,18 @@ export function mountMonthlyConsolidation({db,perfil}){
    renderView(root);
   }catch(e){state.error='Erro na consolidação: '+e.message;renderView(root);}
  }
+ async function getOnepageSuggestions(comp,versao){
+  if(!permitted)throw Error('Acesso restrito ao Onepage.');
+  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp)||!['parcial','total'].includes(versao))throw Error('Competência ou apuração inválida.');
+  const scope=q=>q.eq('competencia',comp).eq('versao',versao);
+  const [regional,coord,just]=await Promise.all([
+   scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,valores,justificativa,justificativa_origem,fonte')),
+   scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,valores,fonte')),
+   scope(db.from('ssc_mensal_justificativas').select('competencia,versao,regiao,coordenacao,indicador,justificativa'))
+  ]);
+  for(const r of [regional,coord,just])if(r.error)throw r.error;
+  return monthlyOnepageSuggestions(regional.data||[],coord.data||[],just.data||[],r=>monthlyResult(r,sit,norm));
+ }
  async function applyToOnepage(doc,comp,versao){
   const {data,error}=await db.from(table).select('indicador,valores,justificativa,fonte').eq('competencia',comp).eq('versao',versao);
   if(error||!data?.length)return {count:0,error:error?.message||''};
@@ -214,18 +226,17 @@ export function mountMonthlyConsolidation({db,perfil}){
   let changed=0;
   for(const panel of doc.querySelectorAll('.painel')){
    const title=panel.querySelector('.painel-cab .chip')?.textContent?.trim();
-   const row=lookup.get(norm(title));if(!row){panel.remove();continue;}
+   const row=lookup.get(norm(title));if(!row)continue;
    const values=row.valores||{};
    // Substituir, não acumular: apagar campos que não existem mais na nova origem.
    for(const item of panel.querySelectorAll('.numeros > div')){
     const key=item.querySelector('small')?.textContent?.trim(),b=item.querySelector('b');
     if(key&&b)b.textContent=Object.hasOwn(values,key)?String(values[key]??''):'—';
    }
-   const just=panel.querySelector('.just');
-   if(just)just.textContent=String(row.justificativa??'');
+   // Comentários mensais são aplicados separadamente, sem sobrescrever revisões.
    changed++;
   }
-  // Não deixar cards de indicadores excluídos após substituição.
+  // Preservar painéis sem correspondência na base.
   return {count:changed};
  }
  function addOnepageButton(){
@@ -305,7 +316,7 @@ async function renderRegional(root){
   box.innerHTML=(demo?'<p class="ssc-demo-banner">AMBIENTE DE DEMONSTRAÇÃO · '+demo+' justificativas fictícias. Não representam fatos validados. Os resultados são os do Onepage.</p>':'')+(state.rows.length?tableHTML(state.rows)+'<p class="ssc-mon-foot">CAPEX e OPEX: quando o Onepage traz execução percentual, o planejado exibido é o referencial (90%/100%). O valor monetário realizado aparece abaixo do percentual; o orçamento regional não foi estimado. Nenhum dado da Superintendência ou do Acumulado é usado como substituto.</p>':'<div class="card ssc-mon-empty">Nenhuma apuração regional publicada para este período e versão. Não serão replicados valores da Superintendência.</div>');
  }catch(e){if(seq===regionalSeq)root.querySelector('.ssc-reg-month-body').textContent='Não foi possível carregar a regional: '+e.message;}
 }
- window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
+ window.__SSC_MONTHLY={render:renderRegional,load,applyToOnepage,getOnepageSuggestions,monthlyIndicatorKey,addOnepageButton,state,parseHTML,selectRegion:r=>{if(regionalScopes.includes(r))state.regiao=r;},
   onNewContext:()=>{state.loading=false}};
  return window.__SSC_MONTHLY;
 }
