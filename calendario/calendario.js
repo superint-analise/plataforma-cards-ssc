@@ -1,3 +1,21 @@
+function rioHolidays(y){
+ const map=new Map([['01-01','Confraternização Universal'],['01-20','São Sebastião (Rio)'],['04-21','Tiradentes'],['04-23','São Jorge'],['05-01','Dia do Trabalho'],['09-07','Independência'],['10-12','Nossa Senhora Aparecida'],['11-02','Finados'],['11-15','Proclamação da República'],['11-20','Consciência Negra'],['12-25','Natal']].map(([k,v])=>[y+'-'+k,v]));
+ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+ const easter=new Date(Date.UTC(y,Math.floor(n/31)-1,n%31+1,12));
+ for(const [delta,name] of [[-47,'Carnaval (terça-feira)'],[-2,'Paixão de Cristo'],[60,'Corpus Christi']]){
+  const dt=new Date(easter);dt.setUTCDate(dt.getUTCDate()+delta);map.set(dt.toISOString().slice(0,10),name);
+ }
+ return map;
+}
+
+function adjustBusinessDay(day,direction,holiday){
+ const d=new Date(day+'T12:00:00Z');if(!Number.isFinite(+d))return null;
+ if(direction==='cancelar')return null;
+ if(direction==='manter')return day;
+ const delta=direction==='anterior'?-1:1;
+ do{d.setUTCDate(d.getUTCDate()+delta);}while([0,6].includes(d.getUTCDay())||holiday(d.toISOString().slice(0,10)));
+ return d.toISOString().slice(0,10);
+}
 
 export async function mountCalendar({db,perfil,navegar}){
  if(document.getElementById('view-calendario'))return;
@@ -12,6 +30,7 @@ export async function mountCalendar({db,perfil,navegar}){
  const advance=(m,n)=>{const d=date(m+'-01');return month(new Date(d.getFullYear(),d.getMonth()+n,1))};
  const current=month(new Date()),next=advance(current,1),today=iso(new Date());
  const allowed=m=>m===current||m===next;
+ const holidayCache=new Map();const holiday=day=>{const y=Number(day.slice(0,4));if(!holidayCache.has(y))holidayCache.set(y,rioHolidays(y));return holidayCache.get(y).get(day)||'';};
  const fmt=s=>s?date(s).toLocaleDateString('pt-BR'):'A definir';
  const monthText=m=>date(m+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
  const monday=s=>{const d=date(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
@@ -186,7 +205,7 @@ export async function mountCalendar({db,perfil,navegar}){
  const STATUS_ORDER=[['late','Com atraso'],['unscheduled','A programar'],['scheduled','Programado'],['ongoing','Em andamento'],['donelate','Concluído com atraso'],['done','Concluído']];
  // Responsável = pessoas que recebem a tarefa. Registros antigos: usa o texto de info_owner.
  const owners=r=>{
-  const byMail=(r.participant_emails||[]).map(e=>registeredParticipants.find(p=>p.email===String(e).toLowerCase())?.nome).filter(Boolean);
+  const byMail=(r.participant_emails||[]).map(e=>registeredParticipants.find(p=>p.email===String(e).toLowerCase())?.nome||String(e)).filter(Boolean);
   if(byMail.length)return byMail;
   return String(r.info_owner||'').split(/\s*[,;]\s*/).map(x=>x.trim()).filter(Boolean);
  };
@@ -247,16 +266,17 @@ export async function mountCalendar({db,perfil,navegar}){
   const all=filtered();
   const head='<div class="cal-day-head">'+['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].map(t=>'<span>'+t+'</span>').join('')+'</div>';
   const days=Array.from({length:cells},(_,i)=>{const x=offset(d,i-off),ds=iso(x),ev=all.filter(r=>r.publish_due===ds);
+   const holidayName=holiday(ds);
    const pills=STATUS_ORDER.map(([k])=>[k,ev.filter(r=>status(r)[0]===k).length]).filter(p=>p[1]).map(([k,c])=>'<span class="cal-pill '+k+'">'+c+'</span>').join('');
    return '<button class="cal-day '+(ds.slice(0,7)!==state.month?'dim ':'')+(ds===today?'today ':'')+(ds===state.day?'chosen':'')+'" data-cal-day="'+ds+'"><span class="cal-day-top"><span class="cal-day-num">'+x.getDate()+'</span><span class="cal-pills">'+pills+'</span></span>'+
-    ev.slice(0,3).map(r=>'<span class="cal-event cal-chip '+status(r)[0]+(r.atividade_superint?' superint':'')+'" title="'+esc((r.atividade_superint?'Superint · ':'Geral · ')+status(r)[1]+' · '+r.name+' · '+ownerText(r))+'">'+(r.done?'✓ ':'')+esc(r.name)+(r.recurring?' ↻':'')+(r.atividade_superint?' ◆':'')+'</span>').join('')+(ev.length>3?'<small>+'+(ev.length-3)+' entregas</small>':'')+'</button>'
+    (holidayName?'<span style="display:block;font-size:10px;font-weight:700;color:#B45309;line-height:1.2" title="Feriado: '+esc(holidayName)+'">'+esc(holidayName)+'</span>':'')+ev.slice(0,3).map(r=>'<span class="cal-event cal-chip '+status(r)[0]+(r.atividade_superint?' superint':'')+'" title="'+esc((r.atividade_superint?'Superint · ':'Geral · ')+status(r)[1]+' · '+r.name+' · '+ownerText(r))+'">'+(r.done?'✓ ':'')+esc(r.name)+(r.recurring?' ↻':'')+(r.atividade_superint?' ◆':'')+'</span>').join('')+(ev.length>3?'<small>+'+(ev.length-3)+' entregas</small>':'')+'</button>'
   }).join('');
   const selected=all.filter(r=>r.publish_due===state.day);
   const grupos=STATUS_ORDER.map(([k,l])=>[k,l,selected.filter(r=>status(r)[0]===k)]).filter(g=>g[2].length);
   const legend='<div class="cal-legend">'+STATUS_ORDER.map(([k,l])=>'<span><i class="cal-pill '+k+'"></i>'+l+'</span>').join('')+'</div>';
   const semData=all.filter(r=>!r.publish_due&&!r.done);
   return '<div class="cal-month-layout"><div class="cal-panel"><div class="cal-panel-title"><div><h3>Mapa mensal de entregas</h3><p>Selecione uma data para ver os reports, agrupados por situação.</p></div>'+legend+'</div><div style="overflow-x:auto"><div style="min-width:590px">'+head+'<div class="cal-grid">'+days+'</div></div></div></div>'+
-   '<aside class="cal-panel cal-side"><h3>'+fmt(state.day)+'</h3><p style="font-size:11px">'+selected.length+' report(s) para o dia</p>'+
+   '<aside class="cal-panel cal-side"><h3>'+fmt(state.day)+'</h3>'+(holiday(state.day)?'<p style="color:#B45309;font-weight:700">Feriado · '+esc(holiday(state.day))+'</p>':'')+'<p style="font-size:11px">'+selected.length+' report(s) para o dia</p>'+
    (grupos.length?grupos.map(([k,l,rs])=>'<div class="cal-side-group"><h4><span class="cal-pill '+k+'">'+rs.length+'</span>'+esc(l)+'</h4>'+rs.map(r=>'<div class="cal-item"><div class="cal-item-h"><strong>'+esc(r.name)+'</strong>'+audienceBadge(r)+'</div><div class="cal-item-f">'+avatars(r)+'<small>'+esc(ownerText(r))+'</small></div><div class="cal-item-a">'+quickDone(r)+edit(r)+'</div></div>').join('')+'</div>').join(''):'<div class="cal-empty">Sem entregas nesta data.</div>')+
    (semData.length?'<div class="cal-side-group"><h4><span class="cal-pill unscheduled">'+semData.length+'</span>Sem data no mês</h4>'+semData.slice(0,6).map(r=>'<div class="cal-item"><strong>'+esc(r.name)+'</strong><small>'+esc(ownerText(r))+'</small><div class="cal-item-a">'+edit(r)+'</div></div>').join('')+'</div>':'')+
    (admin?'<button class="cal-btn primary" data-ca="newday">+ Agendar neste dia</button>':'')+'</aside></div>';
@@ -330,7 +350,7 @@ export async function mountCalendar({db,perfil,navegar}){
    select('info_type','Tipo de informação',['Parcial','Fechamento mensal','Fechamento acumulado'],r.info_type)+
    field('period_start','Referência início','date',r.period_start)+field('period_end','Referência fim','date',r.period_end)+
    field('publish_due','Data do report *','date',r.publish_due,'required')+
-   '<fieldset class="cal-field wide cal-assignees"><legend>Responsáveis (recebem a tarefa)</legend><small>Quem for marcado aqui é o responsável e recebe o aviso. Não é necessário ter login. Cadastre novas pessoas em Pessoas / Contatos.'+(r.info_owner&&!(r.participant_emails||[]).length?' Responsável registrado antes: <b>'+esc(r.info_owner)+'</b> (mantido se ninguém for marcado).':'')+'</small><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · '+esc(p.tipo)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhuma pessoa disponível. Cadastre alguém em Pessoas / Contatos.</p>')+'</div></fieldset>'+
+   '<fieldset class="cal-field wide cal-assignees"><legend>Responsáveis (recebem a tarefa)</legend><small>Quem for marcado aqui é o responsável e recebe o aviso. Não é necessário ter login. Busque por nome ou e-mail e adicione destinatários avulsos, sem criar acesso à plataforma.'+(r.info_owner&&!(r.participant_emails||[]).length?' Responsável registrado antes: <b>'+esc(r.info_owner)+'</b> (mantido se ninguém for marcado).':'')+'</small><input type="search" id="calRecipientSearch" placeholder="Buscar nome ou e-mail" aria-label="Buscar destinatários" style="width:100%;margin:6px 0"><div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="email" id="calExtraEmail" placeholder="Adicionar e-mail avulso" aria-label="E-mail avulso" style="flex:1;min-width:0"><button type="button" class="cal-btn" id="calAddEmail">Adicionar</button></div><div class="cal-assignees-list">'+(registeredParticipants.length?registeredParticipants.map(p=>'<label class="cal-assignee-option"><input type="checkbox" name="participant_emails" value="'+esc(p.email)+'" '+((r.participant_emails||[]).some(e=>String(e).toLowerCase()===p.email)?'checked':'')+'><span><strong>'+esc(p.nome)+'</strong><small>'+esc(p.email)+' · '+esc(p.tipo)+'</small></span></label>').join(''):'<p class="cal-empty-assignees">Nenhuma pessoa disponível. Cadastre alguém em Pessoas / Contatos.</p>')+'</div></fieldset>'+
    '<div class="cal-field wide cal-audience-field"><label class="cal-superint-check"><input type="checkbox" name="atividade_superint" '+(r.atividade_superint?'checked':'')+'><span><strong>Atividade Superint</strong><small>Quando marcada, só Criador e Superintendência podem consultar esta atividade. Desmarcada, a atividade é Geral.</small></span></label></div>'+
    check('recurring','Recorrente',r.recurring)+check('done','Concluído',r.done)+
    '<div class="cal-field wide cal-recurrence-options" id="calRecurrenceOptions" hidden><label>Repetir nos dias da semana</label><div class="cal-repeat-days">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((n,i)=>'<label><input type="checkbox" name="repeat_weekdays" value="'+(i+1)+'" '+((r.repeat_weekdays||[]).includes(i+1)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="calF_repeat_until">Repetir até (opcional)</label><input id="calF_repeat_until" name="repeat_until" type="date" value="'+esc(r.repeat_until||'')+'"><small>Sem data final: a recorrência continua nos novos meses e semanas.</small></div>'+
@@ -339,6 +359,7 @@ export async function mountCalendar({db,perfil,navegar}){
    '<div id="calFormMessage" role="alert" hidden style="padding:10px 14px;color:#B83C38;font-weight:700"></div>'+
    '<footer>'+(record?'<button type="button" class="cal-btn danger" data-ca="delete">Excluir report</button>':'<span></span>')+'<div class="cal-bar"><button type="button" class="cal-btn" data-ca="close">Cancelar</button><button type="submit" class="cal-btn primary">Salvar</button></div></footer></form></div>';
   document.body.style.overflow='hidden';$('calForm').addEventListener('submit',saveForm);
+  bindRecipients(r);
   {
    const form=$('calForm');
    const syncRepeat=()=>{
@@ -363,6 +384,22 @@ export async function mountCalendar({db,perfil,navegar}){
   }
  }
 
+ function bindRecipients(r){
+  const form=$('calForm'),list=form.querySelector('.cal-assignees-list'),search=$('calRecipientSearch'),extra=$('calExtraEmail');
+  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const add=email=>{
+   email=String(email).toLowerCase().trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){note('Informe um e-mail válido.',true);return false;}
+   const existing=[...list.querySelectorAll('[name="participant_emails"]')].find(el=>el.value===email);
+   if(existing){existing.checked=true;return true;}
+   const label=document.createElement('label');label.className='cal-assignee-option';label.innerHTML='<input type="checkbox" name="participant_emails" checked value="'+esc(email)+'"><span><strong>'+esc(email)+'</strong><small>E-mail avulso · contato da Agenda</small></span>';list.querySelector('.cal-empty-assignees')?.remove();list.append(label);return true;
+  };
+  const filter=()=>{const q=normalize(search.value);for(const el of list.querySelectorAll('.cal-assignee-option'))el.style.display=!q||normalize(el.textContent).includes(q)?'':'none';};
+  for(const email of r.participant_emails||[])if(!registeredParticipants.some(p=>p.email===String(email).toLowerCase().trim()))add(email);
+  search.addEventListener('input',filter);
+  const addNow=()=>{if(add(extra.value)){extra.value='';search.value='';filter();note('');}};
+  $('calAddEmail').addEventListener('click',addNow);
+  extra.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addNow();}});
+ }
  function peopleDirectory(){
   const list=$('calPeopleList');if(!list)return;
   list.innerHTML='<h4>Contatos do Calendário ('+agendaContacts.length+')</h4>'+
@@ -434,8 +471,6 @@ export async function mountCalendar({db,perfil,navegar}){
   if(!allowed(m)&&!state.edit)return note('Escolha uma data do mês atual ou do próximo mês.',true);
   if(v.period_start&&v.period_end&&v.period_end<v.period_start)return note('O período final não pode preceder o início.',true);
   const emails=[...new Set(f.getAll('participant_emails').map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
-  const permitted=new Set(registeredParticipants.map(p=>p.email));
-  if(emails.some(x=>!permitted.has(x)))return note('Escolha um usuário autorizado, pré-autorizado ou contato ativo da Agenda.',true);
   if(emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return note('Confira os e-mails dos participantes.',true);
   const recurring=f.has('recurring'),freq=v.frequency;
   if(recurring&&!['Diário','Semanal','Quinzenal','Mensal'].includes(freq))return note('Escolha periodicidade diária, semanal, quinzenal ou mensal para a recorrência.',true);
@@ -455,6 +490,11 @@ export async function mountCalendar({db,perfil,navegar}){
   if(!data.name)return note('Informe o nome do evento.',true);
   btn.disabled=true;note('');
   try{
+   for(const email of emails.filter(e=>!registeredParticipants.some(p=>p.email===e))){
+    if(agendaContacts.some(c=>String(c.email).trim().toLowerCase()===email&&!c.ativo))throw Error('Contato inativo: '+email+'. Reative em Pessoas / Contatos.');
+    const {error}=await db.from('ssc_agenda_contatos').insert({nome:email,email,ativo:true});if(error)throw error;
+   }
+   if(emails.some(e=>!registeredParticipants.some(p=>p.email===e)))await loadParticipants();
    const req=state.edit?db.from('ssc_agenda_reports').update(data).eq('id',state.edit):db.from('ssc_agenda_reports').insert(data);
    const {data:saved,error}=await req.select('id,report_month,name,atividade_superint,done');
    if(error)throw error;
