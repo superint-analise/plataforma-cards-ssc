@@ -51,32 +51,6 @@ export function monthlyOnepageSuggestions(regional,coords,justs,classify){
  return result;
 }
 
-export function monthlyAiSources(regional,coords,justs,classify,indicator,regiao=null){
- const k=monthlyIndicatorKey(indicator);
- return regional.filter(r=>monthlyIndicatorKey(r.indicador)===k&&(!regiao||r.regiao===regiao)).sort((a,b)=>a.regiao.localeCompare(b.regiao,'pt-BR')||a.indicador.localeCompare(b.indicador,'pt-BR')).map(r=>{
-  const summary=monthlyRegionalSummary(r,coords,justs,classify),v=r.valores||{},st=classify(r);
-  const plan=v['Plan.']??v.Meta??v['Orçado']??v.Planejado??null,real=v.Real??v.Realizado??null;
-  return {regional:r.regiao,indicador:r.indicador,planejado:plan,realizado:real,situacao:st.kind,avanco:st.advance,justificativaRegional:summary.regionalStatus==='bad'?summary.manual:'',desvios:summary.deviations.sort((a,b)=>a.coordenacao.localeCompare(b.coordenacao,'pt-BR')||a.indicador.localeCompare(b.indicador,'pt-BR'))};
- });
-}
-
-export function monthlyAiHasFacts(sources){return sources.some(r=>r.justificativaRegional||r.desvios.some(d=>d.justificativa))}
-
-export function monthlyAiKey(indicator){return '__IA_MENSAL__:'+monthlyIndicatorKey(indicator)}
-
-export async function monthlyAiFingerprint(comp,versao,scope,sources){
- const bytes=new TextEncoder().encode(JSON.stringify({schema:1,comp,versao,scope,sources}));
- const hash=await crypto.subtle.digest('SHA-256',bytes);
- return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
-}
-
-export async function monthlyAiCached(rows,comp,versao,scope,indicator,sources){
- if(!monthlyAiHasFacts(sources))return null;
- const row=rows.find(r=>r.competencia===comp&&r.versao===versao&&r.regiao===scope&&r.coordenacao===''&&r.indicador===monthlyAiKey(indicator)&&r.origem==='ia_mensal');
- if(!row||!row.texto||row.resultados?.assinatura!==await monthlyAiFingerprint(comp,versao,scope,sources))return null;
- return row;
-}
-
 export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,realized,openRegional}){
  const key=r=>JSON.stringify([r.indicador,r.coordenacao]);
  const display=(r,x)=>{
@@ -95,7 +69,7 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
  const plan=r=>r.fonte==='python'&&norm(r.indicador)==='IRL'&&!isPending(r)?'≤ 0,25 (ref.)':display(r,planned(r.valores||{}));
  const real=r=>display(r,realized(r.valores||{}));
  const values=r=>{const s=result(r);return '<td class="planned-cell">'+esc(plan(r))+'</td><td>'+esc(real(r))+'</td><td><span class="advance-badge '+(s.kind==='good'?'advance-ok':s.kind==='bad'?'advance-bad':'')+'">'+esc(s.advance)+'</span></td><td><span class="ssc-mon-sit '+s.kind+'">'+esc(s.label)+'</span></td>';};
- function mount(root,regional,coords,justs){
+ function mount(root,regional,coords,justs,resumos=[]){
  const jmap=new Map(justs.map(j=>[key(j),j]));
  const order=['Gerência','Varejo','Projetos Especiais e Grandes Clientes','Leitura','Construção'];
  const groups=new Map();
@@ -115,8 +89,11 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   const i=references.push(r)-1;
   const button=canEdit(r)&&status==='bad'?'<button type="button" class="'+(has?'ssc-mon-open':'ssc-just-btn')+'" style="display:block;margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
   const summary=!r.coordenacao?monthlyRegionalSummary(r,coords,justs,result):null;
+  const savedSummary=!r.coordenacao?resumos.find(x=>x.regiao===r.regiao&&x.indicador===r.indicador&&x.origem==='analise_assistente'&&x.texto):null;
+  const lastSource=Math.max(0,...[r,...coords.filter(c=>monthlyIndicatorKey(c.indicador)===monthlyIndicatorKey(r.indicador)),...justs.filter(j=>monthlyIndicatorKey(j.indicador)===monthlyIndicatorKey(r.indicador))].map(x=>Date.parse(x.atualizado_em||'')||0));
+  const reviewedSummary=savedSummary&&Date.parse(savedSummary.atualizado_em)>=lastSource?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere;margin-top:8px"><strong>Síntese gerencial</strong><div>'+esc(savedSummary.texto)+'</div></div>':'';
   const child=summary?.childText?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere;margin-top:8px"><strong>Consolidação das coordenações</strong><div style="white-space:pre-wrap!important">'+esc(summary.childText)+'</div></div>':'';
-  return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+child+button+'</td>';
+  return '<td class="ssc-mon-just-td">'+origin+visible+(!has?'<span class="ssc-mon-nojust">'+(status==='good'?'Meta atingida':isPending(r)?'Aguardando preenchimento':status==='bad'?'Sem justificativa registrada':'Sem justificativa')+'</span>':'')+reviewedSummary+child+button+'</td>';
  };
  const html=names.map(name=>{
   const rows=[...groups.get(name)].sort((a,b)=>(a.ordem??0)-(b.ordem??0)||a.indicador.localeCompare(b.indicador,'pt-BR'));
@@ -132,9 +109,9 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   return '<section class="card all-tables-card ssc-mon-card" data-mc-group="'+esc(name)+'"><div class="v41-thead"><div class="v41-thead-t"><strong>'+esc(name==='Projetos Especiais e Grandes Clientes'?'Grandes Clientes':name)+'</strong><small>'+esc(rows[0]?.regiao||'')+' · '+rows.length+' indicadores</small></div><div class="v41-thead-r"><span class="v41-pill ok">'+ok+' dentro da meta</span>'+(bad.length?'<span class="v41-pill bad">'+bad.length+' fora da meta · '+justified+'/'+bad.length+' justificados</span>':'')+(pending?'<span class="ssc-mon-sit neutral">'+pending+' pendentes</span>':'')+'</div></div><div class="data-table-block"><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Avanço</th><th>Situação</th><th>Justificativas</th></tr></thead><tbody>'+body+'</tbody></table></div></div></section>';
  }).join('');
  root.innerHTML='<div class="ssc-tables-group"><div class="region-boundary start">REGIONAL — '+esc(regional[0]?.regiao||coords[0]?.regiao||'')+'</div>'+html+'</div>';
- root.onclick=e=>{const btn=e.target.closest('[data-mc-just]');if(!btn)return;const r=references[Number(btn.dataset.mcJust)];if(!r||!canEdit(r))return;
+ root.onclick=e=>{const btn=e.target.closest('[data-mc-just]');if(!btn)return;const r=references[Number(btn.dataset.mcJust)];if(!r||!canEdit(r)||result(r).kind!=='bad')return;
   if(!r.coordenacao){openRegional(r.indicador);return;}
-  open(r,jmap.get(key(r)),saved=>{if(!root.isConnected)return;jmap.set(key(r),saved);mount(root,regional,coords,[...jmap.values()]);});
+  open(r,jmap.get(key(r)),saved=>{if(!root.isConnected)return;jmap.set(key(r),saved);mount(root,regional,coords,[...jmap.values()],resumos);});
  };
 }
  function open(c,old,after){
