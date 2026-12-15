@@ -483,7 +483,7 @@ async function renderSuperintendencia(){
  ];
  // Cor do cartão: dentro (verde) ou fora (laranja) da meta.
  const kpiState=[score===null?'':score>=15?'good':'bad',prevScore===null?'':prevScore>=15?'good':'bad',score===null?'':score>=15?'good':'bad',rows.length?(risk?'bad':'good'):'',knownPoints?(maxPoints.length===rows.length?'good':knownPoints===rows.length?'bad':''):''];
- const kpiHTML='<style>#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:1100px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}#view-superintendencia .ssc-sup-table-card td.ssc-sup-value.partial,#view-superintendencia .ssc-sup-table-card td.ssc-sup-points.partial{background:#BCE9CB!important;color:#185B37!important;font-weight:800}#view-superintendencia .ssc-sup-table-card td.partial .ssc-sup-eff{color:#185B37!important}body.v50-dark #view-superintendencia .ssc-sup-table-card td.partial{background:#397D59!important;color:#E6FFEC!important}body.v50-dark #view-superintendencia .ssc-sup-table-card td.partial .ssc-sup-eff{color:#E6FFEC!important}</style><div class="ssc-sup-kpis">'+kpis.map((k,i)=>
+ const kpiHTML='<style>#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:1100px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}#view-superintendencia .ssc-sup-table-card td.ssc-sup-points.partial{background:rgba(0,155,145,.055)!important;color:#006F62!important;font-weight:800}body.v50-dark #view-superintendencia .ssc-sup-table-card td.ssc-sup-points.partial{background:rgba(0,155,145,.075)!important;color:#A9FFEC!important}</style><div class="ssc-sup-kpis">'+kpis.map((k,i)=>
    '<div class="ssc-sup-kpi '+kpiState[i]+'"><small>'+escapeHTML(k[0])+'</small><strong>'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
@@ -540,10 +540,10 @@ async function renderSuperintendencia(){
  const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
    extraHead:'<th title="Nota oficial do indicador, entre 0 e 15">Pontuação oficial</th>'+'<th>Justificativas</th>',
    extraCells:(r,i)=>pointsCell(rows[i])+'<td>'+justCell(rows[i],i)+'</td>',
-   eficienciaClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
+   eficienciaClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    eficienciaHTML:(r,i)=>'<span class="ssc-sup-eff" title="'+(rows[i].classif.fonte==='oficial'?'Classificação oficial':'Classificação calculada com Planejado e Realizado')+'">'+(officialStatus(rows[i])==='good'?'Dentro da meta':officialStatus(rows[i])==='bad'?'Fora da meta':'Não disponível')+'</span>',
-   indicatorClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
-   realizadoClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
+   indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   realizadoClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
    afterRow:(r,i)=>rows[i].bad.length?details(rows[i],i):''
   }):'';
  const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador, Realizado e Eficiência seguem a mesma regra de meta. Nos meses sem cor oficial, a situação é calculada a partir de Planejado e Realizado; justificativas abrem somente com desvios regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
