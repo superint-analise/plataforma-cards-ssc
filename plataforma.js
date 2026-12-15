@@ -472,15 +472,18 @@ async function renderSuperintendencia(){
  // Eficiência: dentro da meta somente quando TODOS os indicadores estão dentro da meta.
  const goodCount=rows.filter(x=>x.classif.status==='good').length;
  const risk=rows.length-goodCount;
+ const maxPoints=withPoint.filter(x=>x.officialPoint===15);
+ const knownPoints=withPoint.filter(x=>x.officialPoint!==null).length;
  const kpis=[
   ['Nota oficial',score===null?'—':two(score),score===null?'Aguardando resultado oficial':score>=15?'Meta 15 atingida':'Abaixo da Meta 15'],
   ['Mês anterior',prevScore===null?'—':two(prevScore),previous?competenciaLabel(previous.competencia)+(delta===null?'':' · '+(delta>0?'+':'')+two(delta)):'Sem histórico'],
   ['Desempenho',score===null?'—':two(score/15*100)+'%',score===null?'Sem nota oficial':score>=15?'Dentro da meta':'Fora da meta'],
-  ['Eficiência',rows.length?goodCount+' / '+rows.length:'—',rows.length?(risk?'Dentro da meta só com todos os indicadores na meta':'Todos os indicadores dentro da meta'):'Sem indicadores']
+  ['Eficiência',rows.length?goodCount+' / '+rows.length:'—',rows.length?(risk?'Dentro da meta só com todos os indicadores na meta':'Todos os indicadores dentro da meta'):'Sem indicadores'],
+  ['Pontuação Máxima',knownPoints?maxPoints.length+' / '+rows.length:'—',knownPoints?(maxPoints.length?maxPoints.map(x=>x.o.indicador).join(' · '):'Nenhum indicador com nota 15'):'Sem pontuação oficial']
  ];
  // Cor do cartão: dentro (verde) ou fora (laranja) da meta.
- const kpiState=[score===null?'':score>=15?'good':'bad',prevScore===null?'':prevScore>=15?'good':'bad',score===null?'':score>=15?'good':'bad',rows.length?(risk?'bad':'good'):''];
- const kpiHTML='<div class="ssc-sup-kpis">'+kpis.map((k,i)=>
+ const kpiState=[score===null?'':score>=15?'good':'bad',prevScore===null?'':prevScore>=15?'good':'bad',score===null?'':score>=15?'good':'bad',rows.length?(risk?'bad':'good'):'',knownPoints?(maxPoints.length===rows.length?'good':knownPoints===rows.length?'bad':''):''];
+ const kpiHTML='<style>#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:1100px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){#view-superintendencia .ssc-sup-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}#view-superintendencia .ssc-sup-table-card td.ssc-sup-value.partial,#view-superintendencia .ssc-sup-table-card td.ssc-sup-points.partial{background:#BCE9CB!important;color:#185B37!important;font-weight:800}#view-superintendencia .ssc-sup-table-card td.partial .ssc-sup-eff{color:#185B37!important}body.v50-dark #view-superintendencia .ssc-sup-table-card td.partial{background:#397D59!important;color:#E6FFEC!important}body.v50-dark #view-superintendencia .ssc-sup-table-card td.partial .ssc-sup-eff{color:#E6FFEC!important}</style><div class="ssc-sup-kpis">'+kpis.map((k,i)=>
    '<div class="ssc-sup-kpi '+kpiState[i]+'"><small>'+escapeHTML(k[0])+'</small><strong>'+escapeHTML(k[1])+'</strong><span>'+escapeHTML(k[2])+'</span></div>').join('')+'</div>';
  const details=(item,index)=>{
   const {o,d,mapping,bad}=item;
@@ -496,7 +499,7 @@ async function renderSuperintendencia(){
      '<td><span class="ssc-sup-pill '+(pfOk?'good':'bad')+'">'+(pf===null?'—':two(pf*100)+'%')+'</span></td>'+
      '<td><span class="ssc-sup-pill bad">'+(x.deltaPct>=0?'▲ +':'▼ ')+two(x.deltaPct)+'%</span></td>'+
      '<td><span class="ssc-sup-pill bad soft">'+(x.delta>=0?'+':'')+two(x.delta)+'</span></td></tr>'}).join('')+'</tbody></table>';
-  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="'+(comp==='2026-10'?13:12)+'"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
+  return '<tr id="sscSupDetail'+index+'" class="ssc-sup-detail-row" hidden><td colspan="'+13+'"><div class="ssc-sup-detail-panel"><p><b>'+escapeHTML(o.indicador)+'</b> · '+escapeHTML(intro)+'</p>'+body+
    '<div class="ssc-sup-just-open"><h3>Justificativas dos desvios</h3>'+sscSupJustificativas(o,{...mapping,bad},comp)+'</div><small>Desvio % = (Realizado − Planejado) / |Planejado|. O sinal não indica, isoladamente, se a meta foi atingida. Não equivale a pontos perdidos na nota oficial.</small></div></td></tr>';
  };
  // Mesmo layout da tabela de "Indicadores do Mês" (função table() da página), + Diagnóstico e Justificativas.
@@ -525,22 +528,22 @@ async function renderSuperintendencia(){
    "Avanço":currentAvanco,"Mês Anterior":previousValue};
  });
  const pointsCell=item=>{
-  if(comp!=='2026-10')return '';
   const raw=item.d['Ponto Desemp. Acumulado'],value=raw===null||raw===undefined||raw===''?null:num(raw);
-  return '<td class="ssc-sup-points '+(value===null?'':value>=15?'good':'bad')+'" title="Pontuação oficial da variável, mantida conforme Supabase">'+(value===null?'—':two(value))+'</td>';
+  return '<td class="ssc-sup-points '+(value===null?'':visualStatus(item))+'" title="Pontuação oficial da variável, mantida conforme Supabase">'+(value===null?'—':two(value))+'</td>';
  };
  const justCell=(item,i)=>{
   if(!item.bad.length)return '<span class="ssc-sup-just-status good">Sem desvios</span>';
   return '<button type="button" class="ssc-sup-just-trigger bad" data-sup-toggle="'+i+'" aria-expanded="false" aria-controls="sscSupDetail'+i+'">'+item.bad.length+' '+(item.bad.length===1?'desvio':'desvios')+' <span aria-hidden="true">⌄</span></button>';
  };
  const officialStatus=item=>item.classif.status;
+ const visualStatus=item=>{const status=officialStatus(item),raw=item.d['Ponto Desemp. Acumulado'];const point=raw===null||raw===undefined||raw===''?null:num(raw);return status==='good'&&point!==null&&point<15?'partial':status;};
  const tableHTML=window.__SSC_TABLE?window.__SSC_TABLE(supRows,'Nota oficial',score,{
-   extraHead:(comp==='2026-10'?'<th title="Nota oficial do indicador, entre 0 e 15">Pontuação oficial</th>':'')+'<th>Justificativas</th>',
+   extraHead:'<th title="Nota oficial do indicador, entre 0 e 15">Pontuação oficial</th>'+'<th>Justificativas</th>',
    extraCells:(r,i)=>pointsCell(rows[i])+'<td>'+justCell(rows[i],i)+'</td>',
-   eficienciaClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   eficienciaClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
    eficienciaHTML:(r,i)=>'<span class="ssc-sup-eff" title="'+(rows[i].classif.fonte==='oficial'?'Classificação oficial':'Classificação calculada com Planejado e Realizado')+'">'+(officialStatus(rows[i])==='good'?'Dentro da meta':officialStatus(rows[i])==='bad'?'Fora da meta':'Não disponível')+'</span>',
-   indicatorClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
-   realizadoClass:(r,i)=>'ssc-sup-value '+officialStatus(rows[i]),
+   indicatorClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
+   realizadoClass:(r,i)=>'ssc-sup-value '+visualStatus(rows[i]),
    afterRow:(r,i)=>rows[i].bad.length?details(rows[i],i):''
   }):'';
  const table='<section class="card ssc-sup-table-card"><div class="ssc-sup-section-head"><div><span class="ssc-sup-eyebrow">INDICADORES DO MÊS</span><h2>Indicadores da Superintendência</h2><p>Indicador, Realizado e Eficiência seguem a mesma regra de meta. Nos meses sem cor oficial, a situação é calculada a partir de Planejado e Realizado; justificativas abrem somente com desvios regionais.</p></div><span class="ssc-sup-count">'+rows.length+' indicadores</span></div>'+
@@ -554,7 +557,7 @@ async function renderSuperintendencia(){
   const coords=item.bad.slice(0,3).map((v,i)=>'<li><b>'+(i+1)+'. '+escapeHTML(v.reg)+' · '+escapeHTML(sscShort(v.coord))+'</b><span>'+escapeHTML(v.indicador)+'</span><em>'+(v.deltaPct>=0?'+':'')+two(v.deltaPct)+'%</em></li>').join('');
   return '<details class="ssc-sup-gap"><summary><span class="nm">'+escapeHTML(item.o.indicador)+'</span>'+
    '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,item.officialPoint/15*100))+'%"></i></span>'+
-   '<span class="pts">'+two(item.officialPoint)+'<small>/15</small></span><span class="gap">−'+two(item.gap)+'</span></summary>'+
+   '<span class="pts">'+two(item.officialPoint)+'</span><span class="gap">−'+two(item.gap)+'</span></summary>'+
    '<div class="ssc-sup-gap-body"><p>Origem operacional: <b>'+escapeHTML(item.mapping.link?.label||'não vinculada')+'</b></p>'+
    (coords?'<ol>'+coords+'</ol>':'<p class="muted">'+(item.mapping.link?'Nenhuma coordenação fora da meta nos dados vinculados.':'Sem variável regional mapeada para este indicador.')+'</p>')+
    (item.bad.length?'<button type="button" data-sup-focus="'+idx+'" class="ssc-sup-gap-open">Abrir desvios na tabela</button>':'')+'</div></details>';
