@@ -105,6 +105,7 @@ async function iniciar(){
     const {mountSecondaryCalendar}=await import('./calendario/calendario-secundario.js?v=20261211-pessoas-v1');
     await mountSecondaryCalendar({db,perfil,navegar});
   }catch(error){console.error('Falha isolada no Calendário Secundário:',error)}
+  montarOnepageRR();
 }
 async function trocarCompetencia(comp){
   competencia=comp;
@@ -597,16 +598,36 @@ async function renderSuperintendencia(){
   window.__SSC_RENDER_SUPER_TREND(chart,notes.map(x=>({competencia:x.competencia,score:num(x.score)})));
 }
 
+function montarOnepageRR(){
+ if(!perfil?.aprovado||!['criador','superint','gerente','coordenador'].includes(perfil.perfil))return;
+ const nav=document.querySelector('.side-nav'),main=document.querySelector('.main');
+ if(!nav||!main)return;
+ if(!$('view-rr-onepage')){
+  addSection('rr-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOpRr',{eyebrow:'GESTÃO DE PERFORMANCE · ONEPAGE',titulo:'Informe Executivo',texto:'Onepage publicado da Superintendência.'})+'</div>');
+ }
+ sscRelPdf('sscOpRr');
+ const children=$('sscRRSidebarChildren')||nav.querySelector('.ssc-rr-sidebar-group .cal-sidebar-children');
+ if(!children)return;
+ let item=nav.querySelector('.nav-item[data-view="rr-onepage"]');
+ if(!item){
+  item=document.createElement('div');item.dataset.view='rr-onepage';
+  item.addEventListener('click',()=>navegar('rr-onepage'));
+ }
+ item.classList.add('nav-item','cal-sidebar-child','ssc-rr-child');
+ item.title='Onepage';
+ item.setAttribute('aria-label','Onepage');
+ item.innerHTML='<span class="cal-child-dot" aria-hidden="true"></span><span class="ssc-nav-label">Onepage</span>';
+ const first=children.querySelector('[data-view="general"]');
+ if(first)children.insertBefore(item,first.nextSibling);else children.prepend(item);
+}
 function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
- if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
+ if(!nav)return;
+ montarOnepageRR();
+ if(nav.querySelector('.ssc-rr-sidebar-group'))return;
  if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
- if(!$('view-rr-onepage')&&perfil?.aprovado&&['criador','superint','gerente','coordenador'].includes(perfil.perfil)){
-  addSection('rr-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOpRr',{eyebrow:'GESTÃO DE PERFORMANCE · ONEPAGE',titulo:'Informe Executivo',texto:'Onepage publicado da Superintendência.'})+'</div>');
-  sscRelPdf('sscOpRr');
- }
  if(!$('view-rr-pleitos-orcamento'))addSection('rr-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('RR'));
- const keys=[['general','Visão Executiva'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-onepage','Onepage'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
+ const keys=[['general','Visão Executiva'],['rr-onepage','Onepage'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -622,11 +643,12 @@ function montarMenuRRComite(){
  });
  const rrFixo=['gerente','coordenador'].includes(perfil?.perfil);
  const expand=on=>{const yes=rrFixo||Boolean(on);group.classList.toggle('expanded',yes);children.hidden=!yes;parent.setAttribute('aria-expanded',String(yes))};
- parent.addEventListener('click',()=>expand(!group.classList.contains('expanded')));
+ parent.addEventListener('click',()=>{montarOnepageRR();expand(!group.classList.contains('expanded'));});
  group.append(parent,children);
  if(rrFixo){expand(true);parent.setAttribute('aria-disabled','true');parent.querySelector('.cal-sidebar-chevron')?.remove();}
  const sup=nav.querySelector('.ssc-sup-sidebar-group');
  nav.insertBefore(group,sup?sup.nextSibling:nav.firstChild);
+ montarOnepageRR();
  window.__SSC_RR_SIDEBAR_SYNC=view=>{group.classList.toggle('cal-current',keys.some(x=>x[0]===view));if(rrFixo||keys.some(x=>x[0]===view))expand(true)};
  if(!acessoComite())return;
  const committee=document.createElement('div');committee.className='cal-sidebar-group ssc-committee-sidebar-group';
