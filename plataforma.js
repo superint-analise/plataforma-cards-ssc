@@ -817,11 +817,50 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
  status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
  return true;
 }
+async function sscOpPrint(frame){
+ const source=frame?.contentDocument,main=source?.getElementById('onepage');
+ if(!main)throw Error('O conteúdo do Onepage ainda não está disponível.');
+ await source.fonts?.ready;
+ const clone=source.documentElement.cloneNode(true);
+ clone.querySelectorAll('script,#pg-print-css,#sscLongPagePrint,meta[http-equiv="refresh"]').forEach(el=>el.remove());
+ clone.querySelector('body').style.removeProperty('zoom');
+ const base=clone.querySelector('head');
+ const style=source.createElement('style');style.id='sscLongPagePrint';
+ style.textContent='html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important;zoom:1!important}#onepage{margin:0!important;max-width:none!important;overflow:visible!important}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}';
+ base.appendChild(style);
+ const printFrame=document.createElement('iframe');
+ printFrame.title='Onepage — impressão';printFrame.setAttribute('sandbox','allow-same-origin allow-modals');
+ printFrame.style.cssText='position:fixed;left:-100000px;top:0;border:0;pointer-events:none;width:'+Math.max(1,main.offsetWidth)+'px;height:800px;';
+ const cleanup=()=>printFrame.remove();
+ try{
+  const loaded=new Promise((resolve,reject)=>{printFrame.addEventListener('load',resolve,{once:true});printFrame.addEventListener('error',reject,{once:true});});
+  printFrame.srcdoc='<!doctype html>'+clone.outerHTML;
+  document.body.appendChild(printFrame);await loaded;
+  const doc=printFrame.contentDocument,win=printFrame.contentWindow;
+  await doc.fonts?.ready;
+  const sheet=doc.getElementById('onepage');
+  const rect=sheet.getBoundingClientRect();
+  const width=Math.ceil(Math.max(rect.width,sheet.scrollWidth))+8;
+  const height=Math.ceil(Math.max(rect.height,sheet.scrollHeight))+8;
+  if(!Number.isFinite(width)||!Number.isFinite(height)||width<9||height<9)throw Error('Não foi possível medir o relatório.');
+  const printStyle=doc.getElementById('sscLongPagePrint');
+  printStyle.textContent+='@page{size:'+width+'px '+height+'px;margin:0!important}@media print{html,body{width:'+width+'px!important;min-width:0!important;height:auto!important;overflow:visible!important;background:none!important}#onepage{break-inside:avoid!important;page-break-inside:avoid!important}}';
+  printFrame.style.width=width+'px';printFrame.style.height=height+'px';
+  win.addEventListener('afterprint',cleanup,{once:true});
+  win.focus();win.print();
+ }catch(err){cleanup();throw err;}
+}
 function sscRelPdf(id){
  const button=$(id+'Pdf');if(!button||button.dataset.bound)return;button.dataset.bound='1';
  button.addEventListener('click',async()=>{
   const frame=$(id+'Box')?.querySelector('iframe'),doc=frame?.contentDocument;if(!doc)return;
-  if(id==='sscOp' && doc.fonts?.ready)await doc.fonts.ready;
+  if(id==='sscOp'){
+   if($('sscOpCommentVersion')?.disabled||$('sscOpCommentStatus')?.textContent?.startsWith('Carregando comentários')){alert('Aguarde a atualização dos comentários antes de exportar.');return;}
+   button.disabled=true;
+   try{await sscOpPrint(frame)}catch(err){console.error(err);alert('Falha ao exportar o Onepage: '+(err.message||err));}
+   finally{button.disabled=false}
+   return;
+  }
   let old=doc.getElementById('sscLongPagePrint');old?.remove();
   if(id==='sscSpanSup'){
    // PDF de UMA página, extensa, idêntica à tela: congela o layout atual.
