@@ -152,6 +152,7 @@ function navegar(view){
   if(view==='sup-speech'){SSC_SPEECH.supTab='resumo';SSC_SPEECH.edit='';renderSpeech(view);}
   if(view==='rr-speech')renderSpeech(view);
   if(view==='sup-onepage')renderOnepageSup();
+  if(view==='rr-onepage')renderOnepageRR();
   if(view==='tables'){window.__SSC_RENDER_TABLES?.();}
   if(view==='sup-span')renderSpanSup();
   if(view==='rr-span')renderSpanRR();
@@ -600,8 +601,12 @@ function montarMenuRRComite(){
  const nav=document.querySelector('.side-nav');
  if(!nav||nav.querySelector('.ssc-rr-sidebar-group'))return;
  if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
+ if(!$('view-rr-onepage')&&perfil?.aprovado&&['criador','superint','gerente','coordenador'].includes(perfil.perfil)){
+  addSection('rr-onepage','Onepage','<div class="ssc-sup-page">'+sscRelHTML('sscOpRr',{eyebrow:'GESTÃO DE PERFORMANCE · ONEPAGE',titulo:'Informe Executivo',texto:'Onepage publicado da Superintendência.'})+'</div>');
+  sscRelPdf('sscOpRr');
+ }
  if(!$('view-rr-pleitos-orcamento'))addSection('rr-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('RR'));
- const keys=[['general','Visão Executiva'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
+ const keys=[['general','Visão Executiva'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-onepage','Onepage'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
@@ -688,8 +693,8 @@ function sscOpCommentNodes(doc,versao){
   return {el,index,title,key:'mensal:'+versao+':'+title.slice(0,125)+'__'+index,original:el.dataset.sscOriginal};
  });
 }
-function sscOpResize(doc){
- const fr=$('sscOpBox')?.querySelector('iframe');if(!fr||fr.contentDocument!==doc)return;
+function sscOpResize(doc,id='sscOp'){
+ const fr=$(id+'Box')?.querySelector('iframe');if(!fr||fr.contentDocument!==doc)return;
  const root=doc.documentElement;fr.style.height=Math.max(620,Math.ceil(root.scrollHeight)+12)+'px';
 }
 async function sscOpApplyComments(doc,comp,versao){
@@ -716,6 +721,27 @@ async function sscOpApplyComments(doc,comp,versao){
  });
  if(status)status.textContent='Comentários: '+(versao==='total'?'Fechamento':'Parcial')+' · '+SSC_OP_EDITOR.items.filter(i=>i.suggested).length+' indicadores com comentários mensais · sínteses do assistente quando disponíveis. Números e gráficos: HTML publicado.';
  sscOpResize(doc);
+ if(perfil?.aprovado&&['criador','superint'].includes(perfil.perfil)){
+  const payload={competencia:comp,versao,sugestoes:Object.fromEntries(suggestions),manuais:Object.fromEntries(SSC_OP_EDITOR.items.filter(x=>x.origem==='manual').map(x=>[x.key,x.text])),atualizado_em:new Date().toISOString()};
+  const result=await db.from('ssc_onepage_comentarios_publicados').upsert(payload,{onConflict:'competencia,versao'});
+  if(result.error){console.error(result.error);if(seq===SSC_OP_EDITOR.request&&status)status.textContent+=' · Falha ao sincronizar a versão de leitura.';}
+ }
+}
+async function sscOpLoadReadOnly(frame,comp){
+ const doc=frame.contentDocument;
+ const result=await db.from('ssc_onepage_comentarios_publicados').select('versao,sugestoes,manuais').eq('competencia',comp).order('versao',{ascending:false}).limit(2);
+ if(result.error)throw result.error;
+ if($('sscOpRrBox')?.querySelector('iframe')!==frame||frame.contentDocument!==doc)return;
+ const report=result.data?.find(r=>r.versao==='total')||result.data?.find(r=>r.versao==='parcial');
+ if(!report){$('sscOpRrStatus').textContent+=' · Comentários mensais ainda não publicados.';return;}
+ const norm=window.__SSC_MONTHLY?.monthlyIndicatorKey||((v)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/^IQG INDICE DE QUALIDADE GERAL SLA$/,'IQG INDICE DE QUALIDADE GERAL'));
+ for(const {el,title,key,original} of sscOpCommentNodes(doc,report.versao)){
+  const current=Object.hasOwn(report.manuais||{},key)?String(report.manuais[key]||''):String(report.sugestoes?.[norm(title)]||original);
+  el.textContent=current;
+  if(el.dataset.sscMonthlyComment==='1')el.hidden=!current;
+ }
+ $('sscOpRrStatus').textContent+=' · '+(report.versao==='total'?'Fechamento':'Parcial');
+ sscOpResize(doc,'sscOpRr');
 }
 async function sscOpRefreshComments(){
  const frame=$('sscOpBox')?.querySelector('iframe'),comp=$('sscOpStatus')?.dataset.competencia,versao=$('sscOpCommentVersion')?.value;
@@ -795,7 +821,7 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
   fr.style.height=Math.max(620,Math.ceil(el.scrollHeight)+12)+'px';
  }catch(ex){console.warn('Ajuste visual do relatório:',ex)}},{once:true});
  fr.__sscHtml=report.html;
- if(tipo==='onepage_superintendencia'){
+ if(tipo==='onepage_superintendencia'&&id==='sscOp'){
   sscOpEditorButton();
   window.__SSC_MONTHLY?.addOnepageButton?.();
   const cv=$('sscOpCommentVersion'),consolidar=$('sscOpConsolidarVersao');
@@ -811,7 +837,13 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
    }catch(err){if(box.__sscRelRequest===request){if(cv)cv.disabled=false;const st=$('sscOpCommentStatus');if(st)st.textContent='Falha ao verificar apurações: '+(err.message||err);}}
   },{once:true});
  }
- pdf.disabled=false;
+ if(tipo==='onepage_superintendencia'&&id==='sscOpRr'){
+  fr.addEventListener('load',async()=>{
+   try{await sscOpLoadReadOnly(fr,report.competencia);}
+   catch(err){console.error(err);if(box.__sscRelRequest===request)status.textContent+=' · Falha ao carregar comentários.';return;}
+   if(box.__sscRelRequest===request)pdf.disabled=false;
+  },{once:true});
+ }else pdf.disabled=false;
  status.dataset.competencia=report.competencia;
  fr.srcdoc=report.html;
  status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
@@ -854,8 +886,8 @@ function sscRelPdf(id){
  const button=$(id+'Pdf');if(!button||button.dataset.bound)return;button.dataset.bound='1';
  button.addEventListener('click',async()=>{
   const frame=$(id+'Box')?.querySelector('iframe'),doc=frame?.contentDocument;if(!doc)return;
-  if(id==='sscOp'){
-   if($('sscOpCommentVersion')?.disabled||$('sscOpCommentStatus')?.textContent?.startsWith('Carregando comentários')){alert('Aguarde a atualização dos comentários antes de exportar.');return;}
+  if(id==='sscOp'||id==='sscOpRr'){
+   if(id==='sscOp'&&($('sscOpCommentVersion')?.disabled||$('sscOpCommentStatus')?.textContent?.startsWith('Carregando comentários'))){alert('Aguarde a atualização dos comentários antes de exportar.');return;}
    button.disabled=true;
    try{await sscOpPrint(frame)}catch(err){console.error(err);alert('Falha ao exportar o Onepage: '+(err.message||err));}
    finally{button.disabled=false}
@@ -911,6 +943,7 @@ function sscRelPdf(id){
  });
 }
 function renderOnepageSup(){sscRelLoad('sscOp','onepage_superintendencia','Onepage')}
+function renderOnepageRR(){if(perfil?.aprovado&&['criador','superint','gerente','coordenador'].includes(perfil.perfil))sscRelLoad('sscOpRr','onepage_superintendencia','Onepage')}
 function renderSpanSup(){sscRelLoad('sscSpanSup','span_superintendencia','Span of Control')}
 function renderSpanRR(){
  const allowed=acessoCompleto()?SSC_REGIONAIS:[perfil?.regiao].filter(r=>SSC_REGIONAIS.includes(r));
