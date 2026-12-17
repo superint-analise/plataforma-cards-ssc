@@ -630,7 +630,7 @@ function montarMenuRRComite(){
  if(nav.querySelector('.ssc-rr-sidebar-group'))return;
  if(!$('view-rr-speech'))addSection('rr-speech','Speech','<div class="ssc-sup-page" id="sscRrSpeechRoot"></div>');
  if(!$('view-rr-pleitos-orcamento'))addSection('rr-pleitos-orcamento','Pleitos Contratuais e Orçamento',sscPleitosOrcamentoHTML('RR'));
- const keys=[['general','Visão Executiva'],['rr-onepage','Onepage'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Aderências às Metas'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
+ const keys=[['general','Visão Executiva'],['rr-onepage','Onepage'],['tables','Análise de Indicadores'],['evolution','Evolução Histórica'],['comparison','Paralelo'],['conference','Memória de Cálculo'],['rr-span','Span of Control'],['rr-speech','Speech'],['rr-pleitos-orcamento','Pleitos Contratuais e Orçamento']];
  const group=document.createElement('div');group.className='cal-sidebar-group ssc-rr-sidebar-group';
  const parent=document.createElement('button');parent.type='button';
  parent.className='nav-item cal-sidebar-parent ssc-rr-sidebar-parent';
