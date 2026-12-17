@@ -4042,7 +4042,7 @@ body dialog.ssc-mon-detail-dialog .ssc-mon-detail-body [data-message]{color:#171
           <path d="M22 20V7"></path>
         </svg>
       </span>
-      Comparação
+      Paralelo
     </div>
 
     <div class="nav-item" data-view="conference">
@@ -4195,10 +4195,10 @@ body dialog.ssc-mon-detail-dialog .ssc-mon-detail-body [data-message]{color:#171
 
   <section id="view-comparison" class="view-section executive-comparison-view">
   <div class="page-head executive-comparison-head">
-    <div class="page-title"><h1>Aderências às Metas</h1>
+    <div class="page-title"><h1>Paralelo</h1>
       <p>Análise executiva por dimensão, meta e desempenho de cada regional.</p>
     </div>
-    <div class="ssc-comp-period-filter"><label for="sscCompMonthSelect">Mês da comparação</label><select id="sscCompMonthSelect" aria-label="Mês da comparação"></select><small class="comparison-period-pill">Período em análise</small></div>
+    <div class="ssc-comp-period-filter"><label for="sscCompScope">Tipo de comparação</label><select id="sscCompScope" aria-label="Tipo de comparação" onchange="execCloseJustModal();execPaintComparison()"><option value="Gerência">Gerência</option><option value="Varejo">Varejo (Coordenação)</option><option value="Projetos Especiais e Grandes Clientes">Grandes Clientes (Coordenação)</option><option value="Leitura">Leitura (Coordenação)</option></select></div><div class="ssc-comp-period-filter"><label for="sscCompMonthSelect">Mês da comparação</label><select id="sscCompMonthSelect" aria-label="Mês da comparação"></select><small class="comparison-period-pill">Período em análise</small></div>
   </div>
   <div class="ssc-comp-view-modes" aria-label="Formato dos gráficos da comparação"><span>Gráficos:</span><button type="button" class="selected" data-ssc-chart-mode="zero" aria-pressed="true" onclick="sscSetComparisonChartMode('zero')">Desde 0%</button><button type="button" data-ssc-chart-mode="center" aria-pressed="false" onclick="sscSetComparisonChartMode('center')">Centralizado na meta</button></div>
   <div id="sscComparisonVisual" hidden>
@@ -6203,7 +6203,8 @@ function execCanonicalIndicator(ind){
   return String(ind??"").trim();
 }
 let EXEC_COMPARISON_DATA=null;
-const execComparisonRows=()=>EXEC_COMPARISON_DATA===null?DATA:EXEC_COMPARISON_DATA;
+const execComparisonScope=()=>document.getElementById("sscCompScope")?.value||"Gerência";
+const execComparisonRows=()=>(EXEC_COMPARISON_DATA===null?DATA:EXEC_COMPARISON_DATA).filter(r=>REGION_ORDER.includes(r["Região"])&&execNorm(r["Coordenação"])===execNorm(execComparisonScope()));
 function execIndicatorsForBlock(block){
   const rows=execComparisonRows().filter(r=>execBlockName(r)===block);
   // Exclusão da Comparação: dois indicadores específicos da Superintendência.
@@ -6215,9 +6216,9 @@ function execRowsForIndicator(block,ind){
   return REGION_ORDER.map(region=>{
     const all=execComparisonRows().filter(r=>execBlockName(r)===block&&r["Região"]===region&&execCanonicalIndicator(r["Indicador"])===ind);
     if(!all.length)return null;
-    // A Gerência já consolida as coordenações: usar só ela quando existir (evita dupla contagem).
+    // O nível selecionado é obrigatório; nunca usar outra coordenação como substituição.
     const mgr=all.filter(r=>r["Coordenação"]==="Gerência");
-    const base=mgr.length?mgr:all;
+    const base=all;
     const ps=base.map(r=>number(r["Planejado"])).filter(Number.isFinite);
     const rs=base.map(r=>number(r["Realizado"])).filter(Number.isFinite);
     if(!ps.length||!rs.length)return null;
@@ -6491,11 +6492,14 @@ function execIRLIndicator(block,ind,rows){
 }
 function execIndicator(block,ind){
   const rows=execRowsForIndicator(block,ind);
-  if(execIsIRL(ind))return execIRLIndicator(block,ind,rows);
+  const missing=REGION_ORDER.filter(reg=>!rows.some(r=>r.region===reg));
+  const note=missing.length?`<div class="v41-dev-foot" style="padding:6px 10px">Sem dados: ${missing.join(", ")}</div>`:"";
+  if(execIsIRL(ind))return execIRLIndicator(block,ind,rows).replace(/<\/div>\s*$/,note+"</div>");
   return `<div class="exec-indicator v41-ind">
     <div class="v41-ind-title">${ind}</div>
     ${execGeneralBox(rows,ind)}
     ${execVerticalChart(rows,ind,false)}
+    ${note}
   </div>`;
 }
 function execBlockJustHTML(block){
@@ -6531,7 +6535,8 @@ function execPaintComparison(){
   if(!comparisonSections)return;
   execSummary();
   const order=["Segurança","Perdas","Cliente","Qualidade","Produtividade","Orçamento","Leitura","Cobrança"];
-  comparisonSections.innerHTML=`<div class="exec-block-grid">${order.map(execRenderBlock).join("")}</div>`;
+  const blocks=order.map(execRenderBlock).join("");
+  comparisonSections.innerHTML=blocks?`<div class="exec-block-grid">${blocks}</div>`:`<div class="card exec-empty">Sem dados disponíveis para o tipo de comparação e período selecionados, conforme as permissões do perfil.</div>`;
 }
 async function renderComparisonAll(){
   EXEC_COMPARISON_DATA=null;
@@ -8101,6 +8106,6 @@ body.v50-dark #view-tables .ssc-demo-just{color:#F5AA41}
 #view-tables .ssc-demo-banner{padding:10px 12px;margin:8px 0;border-left:3px solid #F5AA41;background:rgba(245,170,65,.10);font-size:12px;color:inherit}
 #view-tables .ssc-mon-money{display:block;font-size:11px;margin-top:4px;opacity:.85}
 </style>
-<script type="module" src="./plataforma.js?v=20261215-pontuacao-maxima-v11"></script>
+<script type="module" src="./plataforma.js?v=20261217-paralelo-v12"></script>
 </body>
 </html>
