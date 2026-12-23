@@ -92,7 +92,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261223-irl-ais-v1');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261223-redacao-v2');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -700,11 +700,17 @@ async function sscPreferredVersion(comp,opts={}){
  return api.preferredVersion(comp,opts);
 }
 function sscOpCommentNodes(doc,versao){
- // O IRL aparece no placar, não em um painel com slot no HTML original.
- const placar=doc?.querySelector('.placar-bloco');
- if(placar&&!doc.querySelector('[data-slot="IRL"]')){
-  const slot=doc.createElement('div');slot.className='slot';slot.dataset.slot='IRL';slot.dataset.nome='IRL';
-  placar.insertAdjacentElement('afterend',slot);
+ // IRL: reutiliza o espaço de justificativa no fim do bloco Segurança.
+ const blocoSeg=doc?.querySelector('[data-slot="BLOCO:Segurança"]');
+ const legenda=doc?.querySelector('.seg-linha')?.closest('.sec')?.querySelector('.legenda-irl');
+ let irl=doc?.querySelector('[data-slot="IRL"]');
+ if(!irl&&blocoSeg){
+  blocoSeg.dataset.slot='IRL';blocoSeg.dataset.nome='IRL';
+ }else if(legenda&&!irl){
+  irl=doc.createElement('div');irl.className='slot slot-bloco';irl.dataset.slot='IRL';irl.dataset.nome='IRL';
+  legenda.insertAdjacentElement('afterend',irl);
+ }else if(legenda&&irl&&!legenda.parentElement.contains(irl)){
+  legenda.insertAdjacentElement('afterend',irl);
  }
  const slots=[...(doc?.querySelectorAll('[data-slot]')||[])].filter(el=>Object.hasOwn(SSC_OP_SLOT_NAMES,el.dataset.slot));
  if(slots.length)return slots.map((slot,index)=>{

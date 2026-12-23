@@ -31,23 +31,83 @@ export function monthlyRegionalSummary(row,coords,justs,classify){
  return {manual,regionalStatus,deviations,childText:[intro,...detail].filter(Boolean).join('\n')};
 }
 
-export function monthlyOnepageSuggestions(regional,coords,justs,classify){
+// Redação gerencial local para novos comentários quando ainda não existe uma síntese revisada.
+const regionalIntro={'Baixada':'Na Baixada','Centro Sul':'No Centro Sul','Leste':'Na Leste','Oeste':'Na Oeste','Vale':'No Vale'};
+const preservedProper=/^(?:[A-ZÁÉÍÓÚÇ]{2,}(?:\b|$)|Baixada\b|Centro Sul\b|Leste\b|Oeste\b|Vale\b|Core\b|Migração\b|Radar\b|Centro\b|Sul\b|Superintendência\b|Planejamento\b|Brasil\b|Light\b)/;
+function lowerCommon(s){return preservedProper.test(s)?s:s.charAt(0).toLocaleLowerCase('pt-BR')+s.slice(1);}
+function managerialClause(raw){
+ let s=String(raw||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/\s+([,.;])/g,'$1').replace(/,\s*e\s+/gi,' e ');
+ if(!s)return '';
+ // Não reproduzir saudações, nomes de regional redundantes ou a primeira pessoa do relato original.
+ s=s.replace(/^(?:Na|No|Em)\s+(?:regional\s+)?(?:Baixada|Centro Sul|Leste|Oeste|Vale)\s*[,;:\-]\s*/i,'')
+ .replace(/\bA regional (?:Baixada|Centro Sul|Leste|Oeste|Vale)\b/gi,'A regional')
+ .replace(/\bestamos seguindo com\b/gi,'estão em andamento')
+ .replace(/\bestamos trabalhando\b/gi,'a regional trabalha')
+ .replace(/\bestamos com\b/gi,'a regional informa')
+ .replace(/\bestamos\b/gi,'a regional está')
+ .replace(/\bseguimos\b/gi,'a regional segue')
+ .replace(/\btivemos\b/gi,'houve')
+ .replace(/\btemos\b/gi,'há')
+ .replace(/\bidentificamos\b/gi,'a regional identificou')
+ .replace(/\bpriorizamos\b/gi,'a regional priorizou')
+ .replace(/\brealizamos\b/gi,'a regional realizou')
+ .replace(/\bfizemos\b/gi,'a regional realizou')
+ .replace(/\bconseguimos\b/gi,'a regional conseguiu')
+ .replace(/\bpretendemos\b/gi,'a regional pretende')
+ .replace(/\bnossas equipes\b/gi,'as equipes da regional')
+ .replace(/\bnosso resultado\b/gi,'o resultado da regional')
+ .replace(/\bnossa regional\b/gi,'a regional')
+ .replace(/\bnossas metas\b/gi,'as metas da regional')
+ .replace(/\bnossos processos\b/gi,'os processos da regional')
+ .replace(/\bnós\s+(?=a regional\b)/gi,'')
+ .replace(/\bnós\b/gi,'a regional')
+ .replace(/\bAgenda de Reuniões\b/gi,'agenda de reuniões')
+ .replace(/^agenda de reuniões\b/i,'o relato aponta a agenda de reuniões')
+ .replace(/^(Mobilização|Realocação|Redução|Suspensão|Interrupção|Paralisação|Priorização)\b/i,(_,w)=>'o relato destaca a '+w.toLocaleLowerCase('pt-BR'))
+ .replace(/^(Baixa|Falta de|Perda de|Demandas emergenciais)\b/i,(_,w)=>'o relato aponta '+w.toLocaleLowerCase('pt-BR'))
+ .replace(/^Indicador em ajuste\b/i,'a apuração permanece em ajuste')
+ .replace(/\bfoi necessária a realização de\b/gi,'foi necessário realizar')
+ .replace(/\bfoi necessário realizar alguns ajustes na meta\b/gi,'a programação da meta exigiu ajustes')
+ .replace(/\bO resultado apresentado corresponde a uma apuração parcial, considerando que o ciclo mensal ainda está em andamento\b/gi,'a apuração mensal ainda está em andamento')
+ .replace(/\bO indicador ainda se encontra em período de apuração\b/gi,'a apuração permanece em andamento')
+ .replace(/\bDurante o acompanhamento, foi identificada a necessidade de\b/gi,'foi identificada a necessidade de')
+ .replace(/\bO não atingimento da meta de\b/gi,'O desvio na meta de')
+ .replace(/\bocorreu em função de\b/gi,'decorreu de')
+ .replace(/\bO resultado foi influenciado pela\b/gi,'O resultado refletiu a')
+ .replace(/\bA produção do período foi impactada pela\b/gi,'A produção foi afetada pela')
+ .replace(/\bcom reflexo na produção e no desempenho do indicador\b/gi,'afetando a produção')
+ .replace(/\bEssa condição refletiu diretamente no volume de execução e, consequentemente, no resultado do indicador\b/gi,'O volume executado foi reduzido')
+ .replace(/\bcom foco no cumprimento dos processos e no fortalecimento das boas práticas operacionais\b/gi,'para melhoria dos processos operacionais')
+ .replace(/\bvisando minimizar impactos nos resultados\b/gi,'para reduzir impactos')
+ .replace(/:\s*-\s*/g,': ').replace(/,\s*-\s*/g,', ')
+ .replace(/,\s+([A-ZÁÀÂÃÉÊÍÓÔÕÚÇ][a-záàâãéêíóôõúç]*\b)/g,(_,w)=>', '+lowerCommon(w))
+ .replace(/^\s*(Reforçar|Realizar|Ajustar|Monitorar|Acompanhar|Intensificar|Priorizar|Executar|Garantir|Reduzir|Melhorar|Avaliar|Reavaliar|Regularizar|Concluir|Manter|Revisar|Implementar|Cobrar|Orientar)\b/i,(_,w)=>'a ação indicada é '+w.toLocaleLowerCase('pt-BR'));
+ // Separação de frases sem cortar decimais ou milhares; remove repetições literais.
+ const pieces=s.split(/(?<=[.!?])\s+(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ])/u).map(x=>x.trim().replace(/[.!?]+$/,'')).filter(Boolean);
+ const seen=new Set(),out=[];
+ for(const x of pieces){const k=x.toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu,' ').trim();if(seen.has(k))continue;seen.add(k);out.push(x);}
+ return out.join('. ').replace(/[.!?]+$/,'');
+}
+export function monthlyOnepageSuggestions(regional,coords,justs,classify,reviewedByScope=new Map()){
  const result=new Map(),groups=new Map();
- const sentence=t=>String(t||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/[.!?]+$/,'');
- for(const r of regional){
+ const normText=t=>String(t||'').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const order=['Baixada','Centro Sul','Leste','Oeste','Vale'];
+ for(const r of [...regional].sort((a,b)=>order.indexOf(a.regiao)-order.indexOf(b.regiao))){
   if(classify(r).kind==='good')continue;
   const k=monthlyIndicatorKey(r.indicador),summary=monthlyRegionalSummary(r,coords,justs,classify);
-  const parts=[];
-  if(summary.manual)parts.push(sentence(summary.manual)+'.');
-  for(const d of summary.deviations.filter(d=>d.justificativa)){
-   const name=k==='PLANO FISICO CORE'?'':d.coordenacao+': ';
-   const t=sentence(d.justificativa);
-   if(!t||sentence(summary.manual)===t)continue;
-   parts.push(name+t+'.');
+  const reviewed=reviewedByScope.get(r.regiao+'|'+k);
+  let regionalText=reviewed?String(reviewed).trim():'';
+  if(!regionalText){
+   const parts=[],seen=new Set();
+   const add=(raw,label='')=>{const t=managerialClause(raw);const n=normText(t);if(!n||seen.has(n))return;seen.add(n);parts.push(label?label+': '+lowerCommon(t):t);};
+   if(summary.manual)add(summary.manual);
+   for(const d of summary.deviations.filter(d=>d.justificativa))add(d.justificativa,k==='PLANO FISICO CORE'?'':d.coordenacao);
+   if(!parts.length)continue;
+   const prefix=regionalIntro[r.regiao]||'Na regional '+r.regiao;
+   regionalText=prefix+', '+lowerCommon(parts.join('. '))+'.';
   }
-  if(!parts.length)continue;
   if(!groups.has(k))groups.set(k,[]);
-  groups.get(k).push('Em '+r.regiao+', '+parts.join(' '));
+  groups.get(k).push(regionalText);
  }
  for(const [k,items] of groups)result.set(k,items.join(' '));
  return result;

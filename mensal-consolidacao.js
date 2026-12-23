@@ -1,6 +1,6 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
-import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261223-irl-ais-v1';
+import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261223-redacao-v2';
 export async function preferredMonthlyVersion(db,comp,{regiao=null,consolidado=false,speechScope=null}={}){
  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp))return 'total';
  const tables=consolidado?['ssc_mensal_consolidado']:['ssc_mensal_regional','ssc_mensal_coordenacao'];
@@ -297,11 +297,20 @@ export function mountMonthlyConsolidation({db,perfil}){
    scope(db.from(regionalTable).select('competencia,versao,regiao,indicador,valores,justificativa,justificativa_origem,fonte,atualizado_em')),
    scope(db.from('ssc_mensal_coordenacao').select('competencia,versao,regiao,coordenacao,indicador,valores,fonte,atualizado_em')),
    scope(db.from('ssc_mensal_justificativas').select('competencia,versao,regiao,coordenacao,indicador,justificativa,atualizado_em')),
-   scope(db.from('ssc_resumos_gerenciais').select('regiao,indicador,texto,origem,atualizado_em').eq('coordenacao','').eq('regiao','Superintendência'))
+   scope(db.from('ssc_resumos_gerenciais').select('regiao,indicador,texto,origem,atualizado_em').eq('coordenacao',''))
   ]);
   for(const r of [regional,coord,just,resumos])if(r.error)throw r.error;
-  const suggestions=monthlyOnepageSuggestions(regional.data||[],coord.data||[],just.data||[],r=>monthlyResult(r,sit,norm));
-  for(const row of resumos.data||[]){const k=monthlyIndicatorKey(row.indicador);const source=[...(regional.data||[]),...(coord.data||[]),...(just.data||[])].filter(r=>monthlyIndicatorKey(r.indicador)===k);const latest=Math.max(0,...source.map(r=>Date.parse(r.atualizado_em)||0));if(source.length&&row.origem==='analise_assistente'&&row.texto&&Date.parse(row.atualizado_em)>=latest)suggestions.set(k,row.texto);}
+  const sources=[...(regional.data||[]),...(coord.data||[]),...(just.data||[])],reviewedByScope=new Map(),reviewedFull=new Map();
+  for(const row of resumos.data||[]){
+   const k=monthlyIndicatorKey(row.indicador),full=row.regiao==='Superintendência';
+   const source=sources.filter(r=>monthlyIndicatorKey(r.indicador)===k&&(full||r.regiao===row.regiao));
+   const latest=Math.max(0,...source.map(r=>Date.parse(r.atualizado_em)||0));
+   if(source.length&&row.origem==='analise_assistente'&&row.texto&&Date.parse(row.atualizado_em)>=latest){
+    if(full)reviewedFull.set(k,row.texto);else reviewedByScope.set(row.regiao+'|'+k,row.texto);
+   }
+  }
+  const suggestions=monthlyOnepageSuggestions(regional.data||[],coord.data||[],just.data||[],r=>monthlyResult(r,sit,norm),reviewedByScope);
+  for(const [k,value] of reviewedFull)if(suggestions.has(k))suggestions.set(k,value);
   return suggestions;
  }
  async function applyToOnepage(doc,comp,versao){
