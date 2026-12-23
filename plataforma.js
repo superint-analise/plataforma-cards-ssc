@@ -92,7 +92,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261223-onepage-v1');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261223-irl-ais-v1');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -700,6 +700,12 @@ async function sscPreferredVersion(comp,opts={}){
  return api.preferredVersion(comp,opts);
 }
 function sscOpCommentNodes(doc,versao){
+ // O IRL aparece no placar, não em um painel com slot no HTML original.
+ const placar=doc?.querySelector('.placar-bloco');
+ if(placar&&!doc.querySelector('[data-slot="IRL"]')){
+  const slot=doc.createElement('div');slot.className='slot';slot.dataset.slot='IRL';slot.dataset.nome='IRL';
+  placar.insertAdjacentElement('afterend',slot);
+ }
  const slots=[...(doc?.querySelectorAll('[data-slot]')||[])].filter(el=>Object.hasOwn(SSC_OP_SLOT_NAMES,el.dataset.slot));
  if(slots.length)return slots.map((slot,index)=>{
   const code=slot.dataset.slot,title=SSC_OP_SLOT_NAMES[code];

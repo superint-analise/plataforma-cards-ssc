@@ -64,6 +64,57 @@ begin
   end loop;
  end loop;
  if n=0 or com_dado=0 then raise exception 'Onepage sem nenhum indicador com valores reconhecidos.'; end if;
+
+ -- IRL: valores por regional do placar, sem média de índices.
+ mapa:='{}'::jsonb;
+ svg:=split_part(split_part(new.html,'<table class="placar">',2),'</table>',1);
+ for p in select x from regexp_split_to_table(svg,'<tr[^>]*>') x loop
+  nome:=btrim(substring(p.x from '<td class="nome">([^<]+)</td>'));
+  reg:=case nome when 'C. Sul' then 'Centro Sul' when 'Centro Sul' then 'Centro Sul' when 'Baixada' then 'Baixada' when 'Leste' then 'Leste' when 'Oeste' then 'Oeste' when 'Vale' then 'Vale' else null end;
+  if reg is null then continue; end if;
+  realiz:=btrim(substring(p.x from '<td class="irl-pl"><span[^>]*>([^<]*)</span></td>'));
+  meta:=btrim(split_part(coalesce(realiz,''),'·',1));
+  if meta ~ '^[0-9]+([,.][0-9]+)?$' then
+   v:=jsonb_build_object('Plan.','0,25','Real',meta,'Realizado origem',replace(meta,',','.')::numeric,'Classe IRL',btrim(split_part(realiz,'·',2)),'Bloco','SEGURANÇA');
+  else v:=jsonb_build_object('Plan.','0,25','Pendente',true,'Bloco','SEGURANÇA'); end if;
+  mapa:=mapa||jsonb_build_object(reg,v);
+ end loop;
+ foreach reg in array array['Baixada','Centro Sul','Leste','Oeste','Vale'] loop
+  v:=coalesce(mapa->reg,jsonb_build_object('Plan.','0,25','Pendente',true,'Bloco','SEGURANÇA'));
+  insert into public.ssc_mensal_regional(competencia,versao,regiao,indicador,ordem,valores,fonte,atualizado_por,atualizado_em)
+  values(new.competencia,new.versao,reg,'IRL',0,v,'onepage_regional',auth.uid(),now())
+  on conflict(competencia,versao,regiao,indicador) do update set ordem=excluded.ordem,valores=excluded.valores,atualizado_em=excluded.atualizado_em
+  where public.ssc_mensal_regional.fonte='onepage_regional';
+ end loop;
+ insert into public.ssc_mensal_consolidado(competencia,versao,indicador,ordem,valores,fonte,origem_arquivo,atualizado_por,atualizado_em)
+ values(new.competencia,new.versao,'IRL',0,jsonb_build_object('Plan.','0,25','Pendente',true,'Bloco','SEGURANÇA'),'onepage_html','Onepage publicado',auth.uid(),now())
+ on conflict(competencia,versao,indicador) do update set ordem=excluded.ordem,valores=excluded.valores,atualizado_em=excluded.atualizado_em
+ where public.ssc_mensal_consolidado.fonte='onepage_html';
+ -- AIS: somente barra do mês da competência; o resumo pode pertencer ao mês anterior.
+ nome:=(array['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'])[substring(new.competencia from 6 for 2)::int];
+ svg:=split_part(split_part(split_part(new.html,'<section class="sec ais">',2),'<svg class="curva"',2),'</svg>',1);
+ segs:=regexp_split_to_array(svg,'<text[^>]*class="mes"[^>]*>');
+ v:=jsonb_build_object('Pendente',true,'Bloco','ORÇAMENTO','Unidade','R$ MM');
+ for i in 1..cardinality(segs)-1 loop
+  if btrim(split_part(segs[i+1],'<',1))<>nome then continue; end if;
+  meta:=nullif(btrim(substring(segs[i] from '<text[^>]*class="vb vb-meta"[^>]*>([^<]*)</text>')),'');
+  realiz:=nullif(btrim(substring(segs[i] from '<text[^>]*class="vb t-[^"]+"[^>]*>([^<]*)</text>')),'');
+  if meta is not null and realiz is not null then
+   v:=jsonb_build_object('Plan.',meta,'Real',realiz,'Pendente',false,'Bloco','ORÇAMENTO','Unidade','R$ MM');
+  end if;
+  exit;
+ end loop;
+ insert into public.ssc_mensal_consolidado(competencia,versao,indicador,ordem,valores,fonte,origem_arquivo,atualizado_por,atualizado_em)
+ values(new.competencia,new.versao,'AIS% REALIZADO R$',n+1,v,'onepage_html','Onepage publicado',auth.uid(),now())
+ on conflict(competencia,versao,indicador) do update set ordem=excluded.ordem,valores=excluded.valores,atualizado_em=excluded.atualizado_em
+ where public.ssc_mensal_consolidado.fonte='onepage_html';
+ -- AIS regional não consta no HTML. Permitir justificativa em branco, sem criar rateio.
+ foreach reg in array array['Baixada','Centro Sul','Leste','Oeste','Vale'] loop
+  insert into public.ssc_mensal_regional(competencia,versao,regiao,indicador,ordem,valores,fonte,atualizado_por,atualizado_em)
+  values(new.competencia,new.versao,reg,'AIS% REALIZADO R$',n+1,jsonb_build_object('Pendente',true,'Bloco','ORÇAMENTO','Unidade','R$ MM'),'onepage_regional',auth.uid(),now())
+  on conflict(competencia,versao,regiao,indicador) do update set ordem=excluded.ordem,atualizado_em=excluded.atualizado_em
+  where public.ssc_mensal_regional.fonte='onepage_regional';
+ end loop;
  return new;
 end; $function$;
 revoke execute on function public.ssc_integrar_onepage_mensal() from public,anon,authenticated;

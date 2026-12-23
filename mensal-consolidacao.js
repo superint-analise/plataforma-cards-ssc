@@ -1,6 +1,6 @@
 // Consolidação mensal independente do acumulado: fonte Onepage HTML ou base Python.
 // Somente leitura/edição autenticadas com RLS. Não gravar nem expor relatórios no GitHub.
-import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261214-comite-v6';
+import {createMonthlyBreakdown,monthlyResult,monthlyIndicatorKey,monthlyOnepageSuggestions} from './mensal-coordenacoes.js?v=20261223-irl-ais-v1';
 export async function preferredMonthlyVersion(db,comp,{regiao=null,consolidado=false,speechScope=null}={}){
  if(!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(comp))return 'total';
  const tables=consolidado?['ssc_mensal_consolidado']:['ssc_mensal_regional','ssc_mensal_coordenacao'];
@@ -149,6 +149,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   const x=Number(t.replaceAll('.','').replace(',','.'));return Number.isFinite(x)?x:null;
  };
  const sit=r=>{
+  if(r.valores?.Pendente===true||r.valores?.['Situacao fonte']==='PENDENTE')return {kind:'neutral',label:'Pendente',advance:'—',rule:'Aguardando preenchimento'};
   const v=r.valores||{},p=number(planned(v)),a=number(realized(v)),name=norm(r.indicador);
   const lower=/OPEX|PMSO|ERRO DE LEITURA|NAO LIDOS|PERDAS NAO TECNICAS|FORA PRAZO|RECLAMAC|\bIRL\b/.test(name);
   const threshold=(/CAPEX/.test(name)&&!v.referencial)?0.9:1;
@@ -206,7 +207,7 @@ export function mountMonthlyConsolidation({db,perfil}){
 
  function openDetail(indicator,root,editDirect=false){
   if(!regionalScopes.includes(state.regiao))return;const row=state.rows.find(r=>r.indicador===indicator);if(!row)return;
-  const comp=state.comp,versao=state.versao,regiao=state.regiao,original=String(row.justificativa||''),st=sit(row),v=row.valores||{};
+  const comp=state.comp,versao=state.versao,regiao=state.regiao,original=String(row.justificativa||''),st=monthlyResult(row,sit,norm),v=row.valores||{};
   const dialog=document.createElement('dialog');dialog.className='ssc-mon-detail-dialog';
   const metric=(l,x,k='')=>'<div class="ssc-mon-detail-kpi '+k+'"><small>'+esc(l)+'</small><strong>'+esc(x)+'</strong></div>';
   dialog.innerHTML='<div class="ssc-mon-detail-head"><div><small>ANALÍTICO MENSAL · '+esc(regiao)+' · '+esc(monthLabel(comp))+' · '+esc(labels[versao])+'</small><h2>'+esc(indicator)+'</h2><p>'+esc(blocoOf(row))+'</p></div><button type="button" data-close aria-label="Fechar detalhes">✕</button></div>'+

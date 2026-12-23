@@ -2,7 +2,7 @@
 export function monthlyResult(r,sit,norm){
  const v=r.valores||{};
  if(v.Pendente===true||v['Situacao fonte']==='PENDENTE')return {kind:'neutral',label:'Pendente',advance:'—',rule:'Aguardando preenchimento'};
- if(r.fonte==='python'&&norm(r.indicador)==='IRL'){
+ if(norm(r.indicador)==='IRL'){
   const a=v['Realizado origem'];
   if(typeof a!=='number')return {kind:'neutral',label:'Sem classificação',advance:'—',rule:'Realizado indisponível'};
   const good=a<=.25;
@@ -20,14 +20,14 @@ export function monthlyRegionalSummary(row,coords,justs,classify){
  const same=(a,b)=>a.competencia===b.competencia&&a.versao===b.versao&&a.regiao===b.regiao;
  const own=String(row.justificativa||'').trim();
  const manual=row.justificativa_origem==='demonstrativa'?'':own;
- const deviations=coords.filter(c=>same(c,row)&&monthlyIndicatorKey(c.indicador)===monthlyIndicatorKey(row.indicador)&&classify(c).kind==='bad').map(c=>{
+ const deviations=coords.filter(c=>same(c,row)&&monthlyIndicatorKey(c.indicador)===monthlyIndicatorKey(row.indicador)&&classify(c).kind!=='good').map(c=>{
   const j=justs.find(j=>same(j,c)&&j.coordenacao===c.coordenacao&&j.indicador===c.indicador);
   const status=classify(c);
-  return {coordenacao:c.coordenacao,indicador:c.indicador,avanco:status.advance,justificativa:String(j?.justificativa||'').trim()};
- });
+  return {coordenacao:c.coordenacao,indicador:c.indicador,avanco:status.advance,kind:status.kind,justificativa:String(j?.justificativa||'').trim()};
+ }).filter(d=>d.kind==='bad'||d.justificativa);
  const regionalStatus=classify(row).kind;
- const detail=deviations.map(d=>d.coordenacao+(d.indicador!==row.indicador?' ('+d.indicador+')':'')+' — fora da meta'+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa||'justificativa pendente.') );
- const intro=deviations.length?(regionalStatus==='good'?'Meta regional atingida, porém há desvios nas coordenações.':'Desvios nas coordenações.'):'';
+ const detail=deviations.map(d=>d.coordenacao+(d.indicador!==row.indicador?' ('+d.indicador+')':'')+(d.kind==='bad'?' — fora da meta':' — dados pendentes')+(d.avanco&&d.avanco!=='—'?' ('+d.avanco+')':'')+': '+(d.justificativa||'justificativa pendente.') );
+ const intro=deviations.length?(deviations.some(d=>d.kind==='bad')?(regionalStatus==='good'?'Meta regional atingida, porém há desvios nas coordenações.':'Desvios nas coordenações.'):'Dados pendentes nas coordenações.'):'';
  return {manual,regionalStatus,deviations,childText:[intro,...detail].filter(Boolean).join('\n')};
 }
 
@@ -35,7 +35,7 @@ export function monthlyOnepageSuggestions(regional,coords,justs,classify){
  const result=new Map(),groups=new Map();
  const sentence=t=>String(t||'').trim().replace(/^[“"]+|[”"]+$/g,'').replace(/\s+/g,' ').replace(/[.!?]+$/,'');
  for(const r of regional){
-  if(classify(r).kind!=='bad')continue;
+  if(classify(r).kind==='good')continue;
   const k=monthlyIndicatorKey(r.indicador),summary=monthlyRegionalSummary(r,coords,justs,classify);
   const parts=[];
   if(summary.manual)parts.push(sentence(summary.manual)+'.');
@@ -68,7 +68,7 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
  };
  const isPending=r=>r.valores?.Pendente===true||r.valores?.['Situacao fonte']==='PENDENTE';
  const result=r=>monthlyResult(r,sit,norm);
- const plan=r=>r.fonte==='python'&&norm(r.indicador)==='IRL'&&!isPending(r)?'≤ 0,25 (ref.)':display(r,planned(r.valores||{}));
+ const plan=r=>norm(r.indicador)==='IRL'&&!isPending(r)?'≤ 0,25 (ref.)':display(r,planned(r.valores||{}));
  const real=r=>display(r,realized(r.valores||{}));
  const values=r=>{const s=result(r);return '<td class="planned-cell">'+esc(plan(r))+'</td><td>'+esc(real(r))+'</td><td><span class="advance-badge '+(s.kind==='good'?'advance-ok':s.kind==='bad'?'advance-bad':'')+'">'+esc(s.advance)+'</span></td><td><span class="ssc-mon-sit '+s.kind+'">'+esc(s.label)+'</span></td>';};
  function mount(root,regional,coords,justs,resumos=[]){
@@ -89,7 +89,7 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   const status=result(r).kind;
   const visible=text?'<div class="ssc-mon-just-preview" style="white-space:pre-wrap!important;overflow-wrap:anywhere">'+esc(text)+'</div>':'';
   const i=references.push(r)-1;
-  const button=canEdit(r)&&status==='bad'?'<button type="button" class="'+(has?'ssc-mon-open':'ssc-just-btn')+'" style="display:block;margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
+  const button=canEdit(r)&&status!=='good'?'<button type="button" class="'+(has?'ssc-mon-open':'ssc-just-btn')+'" style="display:block;margin-top:6px" data-mc-just="'+i+'">'+(has?'Editar':'Justificar')+'</button>':'';
   const summary=!r.coordenacao?monthlyRegionalSummary(r,coords,justs,result):null;
   const savedSummary=!r.coordenacao?resumos.find(x=>x.regiao===r.regiao&&x.indicador===r.indicador&&x.origem==='analise_assistente'&&x.texto):null;
   const lastSource=Math.max(0,...[r,...coords.filter(c=>monthlyIndicatorKey(c.indicador)===monthlyIndicatorKey(r.indicador)),...justs.filter(j=>monthlyIndicatorKey(j.indicador)===monthlyIndicatorKey(r.indicador))].map(x=>Date.parse(x.atualizado_em||'')||0));
@@ -111,7 +111,7 @@ export function createMonthlyBreakdown({db,perfil,esc,norm,blocoOf,sit,planned,r
   return '<section class="card all-tables-card ssc-mon-card" data-mc-group="'+esc(name)+'"><div class="v41-thead"><div class="v41-thead-t"><strong>'+esc(name==='Projetos Especiais e Grandes Clientes'?'Grandes Clientes':name)+'</strong><small>'+esc(rows[0]?.regiao||'')+' · '+rows.length+' indicadores</small></div><div class="v41-thead-r"><span class="v41-pill ok">'+ok+' dentro da meta</span>'+(bad.length?'<span class="v41-pill bad">'+bad.length+' fora da meta · '+justified+'/'+bad.length+' justificados</span>':'')+(pending?'<span class="ssc-mon-sit neutral">'+pending+' pendentes</span>':'')+'</div></div><div class="data-table-block"><div class="table-wrap"><table class="ssc-mon-grid"><thead><tr><th>Blocos</th><th>Indicador</th><th>Planejado</th><th>Realizado</th><th>Avanço</th><th>Situação</th><th>Justificativas</th></tr></thead><tbody>'+body+'</tbody></table></div></div></section>';
  }).join('');
  root.innerHTML='<div class="ssc-tables-group"><div class="region-boundary start">REGIONAL — '+esc(regional[0]?.regiao||coords[0]?.regiao||'')+'</div>'+html+'</div>';
- root.onclick=e=>{const btn=e.target.closest('[data-mc-just]');if(!btn)return;const r=references[Number(btn.dataset.mcJust)];if(!r||!canEdit(r)||result(r).kind!=='bad')return;
+ root.onclick=e=>{const btn=e.target.closest('[data-mc-just]');if(!btn)return;const r=references[Number(btn.dataset.mcJust)];if(!r||!canEdit(r)||result(r).kind==='good')return;
   if(!r.coordenacao){openRegional(r.indicador);return;}
   open(r,jmap.get(key(r)),saved=>{if(!root.isConnected)return;jmap.set(key(r),saved);mount(root,regional,coords,[...jmap.values()],resumos);});
  };
