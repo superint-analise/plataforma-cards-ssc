@@ -83,7 +83,7 @@ export function mountMonthlyConsolidation({db,perfil}){
  const regionalTable='ssc_mensal_regional',allRegions=['Baixada','Centro Sul','Leste','Oeste','Vale'];
  const regionalScopes=perfil?.aprovado?(['criador','superint'].includes(perfil.perfil)?allRegions:allRegions.filter(x=>x===perfil.regiao)):[];
  const canEditRegional=reg=>perfil?.aprovado&&(['criador','superint'].includes(perfil.perfil)||(perfil.perfil==='gerente'&&perfil.regiao===reg));
- const state={regiao:regionalScopes[0]||'',comp:'2026-11',versao:'total',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
+ const state={regiao:regionalScopes[0]||'',comp:new Date().toISOString().slice(0,7),versao:'parcial',rows:[],source:'',stored:false,loading:false,error:'',uploaded:null,generation:0};
  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
  const labels={parcial:'Parcial',total:'Fechamento'};
@@ -118,10 +118,9 @@ export function mountMonthlyConsolidation({db,perfil}){
   if(generation!==state.generation)return;
   if(error){state.error='Falha ao consultar dados mensais: '+error.message;state.loading=false;return}
   if(data?.length){state.rows=data;state.stored=true;state.source=data[0].fonte;state.loading=false;return}
-  // Somente Parcial pode ser exibido diretamente do HTML publicado.
-  // Fechamento jamais herda dados parciais ou acumulados por aproximação.
-  if(state.versao==='parcial'){
-   const r=await db.from(repo).select('html').eq('tipo','onepage_superintendencia').eq('competencia',state.comp).eq('publicado',true).maybeSingle();
+  // Somente o HTML da própria competência e apuração pode ser utilizado.
+  {
+   const r=await db.from(repo).select('html').eq('tipo','onepage_superintendencia').eq('competencia',state.comp).eq('versao',state.versao).eq('publicado',true).maybeSingle();
    if(generation!==state.generation)return;
    if(r.error){state.error='Falha ao ler o Onepage: '+r.error.message;}
    else if(r.data?.html){state.rows=parseHTML(r.data.html);state.source='onepage_html';}
@@ -224,7 +223,7 @@ export function mountMonthlyConsolidation({db,perfil}){
   };dialog.addEventListener('cancel',e=>{if(btn.disabled)e.preventDefault()});dialog.showModal();if(editDirect&&canEditRegional(regiao))edit.click();
  }
  async function readPublishedOnepage(){
-  const comp=state.comp;const r=await db.from(repo).select('html').eq('tipo','onepage_superintendencia').eq('competencia',comp).eq('publicado',true).maybeSingle();
+  const comp=state.comp;const r=await db.from(repo).select('html').eq('tipo','onepage_superintendencia').eq('competencia',comp).eq('versao',state.versao).eq('publicado',true).maybeSingle();
   if(r.error)throw r.error;if(!r.data?.html)throw Error('Onepage não publicado para a competência selecionada.');
   const doc=new DOMParser().parseFromString(r.data.html,'text/html');
   const saved=await db.from('ssc_onepage_justificativas').select('chave,texto').eq('competencia',comp);
@@ -253,9 +252,6 @@ export function mountMonthlyConsolidation({db,perfil}){
  async function consolidate(direction,root){
   if(!permitted)return;
   let rows=state.rows;
-  if(direction==='onepage'&&state.versao==='total'&&!state.uploaded){
-   state.error='O Onepage de novembro publicado corresponde à apuração PARCIAL. Não pode ser salvo como TOTAL. Importe um HTML do fechamento ou a base total pelo Python.';renderView(root);return;
-  }
   if(direction==='onepage'&&!state.uploaded){try{rows=await readPublishedOnepage();}catch(e){state.error='Falha ao ler Onepage: '+e.message;renderView(root);return;}}
   if(!rows.length){state.error='Nenhum indicador disponível para consolidar.';renderView(root);return;}
   if(direction==='analitico'&&!state.stored){
@@ -340,13 +336,14 @@ export function mountMonthlyConsolidation({db,perfil}){
    const reportComp=document.querySelector('#sscOpStatus')?.dataset.competencia||'';
    const doc=document.querySelector('#sscOpBox iframe')?.contentDocument;
    if(!reportComp||!doc){alert('Abra primeiro um Onepage da competência desejada.');return;}
-   if(reportComp==='2026-11'&&selected()==='total'){
-    alert('O arquivo publicado de novembro é PARCIAL. Para consolidar o TOTAL, é necessário importar o HTML do fechamento ou enviar a base total via Python.');return;
+   if(selected()!==document.querySelector('#sscOpStatus')?.dataset.versao){
+    alert('Selecione a mesma apuração do HTML publicado.');return;
    }
    const rows=parseHTML(doc.documentElement.outerHTML);
    if(!rows.length){alert('Nenhum indicador reconhecido neste HTML.');return;}
    const {count,error}=await db.from(table).select('indicador',{count:'exact',head:true}).eq('competencia',reportComp).eq('versao',selected());
    if(error){alert(error.message);return;}
+   if(count){alert('Esta apuração já está consolidada automaticamente. Os dados e justificativas existentes foram preservados.');return;}
    if(!confirm('Consolidar '+rows.length+' indicadores do Onepage '+reportComp+' · '+selected()+' no Analítico? '+(count?count+' registros existentes serão integralmente substituídos. ':'')+'O Acumulado será preservado.'))return;
    state.comp=reportComp;state.versao=selected();state.rows=rows;state.source='onepage_html';state.uploaded=null;
    try{await save(rows,'onepage_html');alert('Consolidação concluída: '+rows.length+' indicadores em '+reportComp+' ('+selected()+').');}

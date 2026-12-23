@@ -92,7 +92,7 @@ async function iniciar(){
   await trocarCompetencia(competencia);
   montarSecoes(comps);
   try{
-    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261214-fechamento-v7');
+    const {mountMonthlyConsolidation}=await import('./mensal-consolidacao.js?v=20261223-onepage-v1');
     mountMonthlyConsolidation({db,perfil});
     await window.__SSC_MONTHLY?.render?.('#sscMensalConsolidacao');
   }catch(error){console.error('Módulo mensal independente:',error)}
@@ -752,12 +752,12 @@ async function sscOpApplyComments(doc,comp,versao){
   if(result.error){console.error(result.error);if(seq===SSC_OP_EDITOR.request&&status)status.textContent+=' · Falha ao sincronizar a versão de leitura.';}
  }
 }
-async function sscOpLoadReadOnly(frame,comp){
+async function sscOpLoadReadOnly(frame,comp,versao){
  const doc=frame.contentDocument;
- const result=await db.from('ssc_onepage_comentarios_publicados').select('versao,sugestoes,manuais').eq('competencia',comp).order('versao',{ascending:false}).limit(2);
+ const result=await db.from('ssc_onepage_comentarios_publicados').select('versao,sugestoes,manuais').eq('competencia',comp).eq('versao',versao).limit(1);
  if(result.error)throw result.error;
  if($('sscOpRrBox')?.querySelector('iframe')!==frame||frame.contentDocument!==doc)return;
- const report=result.data?.find(r=>r.versao==='total')||result.data?.find(r=>r.versao==='parcial');
+ const report=result.data?.find(r=>r.versao===versao);
  if(!report){$('sscOpRrStatus').textContent+=' · Comentários mensais ainda não publicados.';return;}
  const norm=window.__SSC_MONTHLY?.monthlyIndicatorKey||((v)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/^IQG INDICE DE QUALIDADE GERAL SLA$/,'IQG INDICE DE QUALIDADE GERAL'));
  for(const {el,title,key,original} of sscOpCommentNodes(doc,report.versao)){
@@ -816,17 +816,39 @@ function sscOpEditorButton(){
 }
 
 const sscRelCompLabel=c=>/^\d{4}-\d{2}$/.test(c)?competenciaLabel(c):c;
-async function sscRelLoad(id,tipo,rotulo,regiao=''){
+async function sscRelLoad(id,tipo,rotulo,regiao='',requestedComp=''){
  const box=$(id+'Box'),pdf=$(id+'Pdf'),status=$(id+'Status');if(!box)return;
  const request=(box.__sscRelRequest||0)+1;box.__sscRelRequest=request;
  pdf.disabled=true;
  status.textContent='Carregando '+rotulo+'…';
  box.innerHTML='<div class="ssc-op-empty">Carregando '+escapeHTML(rotulo)+' do Supabase privado…</div>';
  const selected=$('sscSuperPeriodo')?.value||competencia;
- let query=db.from('ssc_relatorios_html').select('competencia,html').eq('tipo',tipo).eq('publicado',true).order('competencia',{ascending:false}).limit(1);
- if(tipo==='span_regional')query=query.eq('regiao',regiao);
  let result;
- try{result=await query.maybeSingle();}catch(ex){result={error:ex};}
+ try{
+  let query=db.from('ssc_relatorios_html').select('competencia,html'+(tipo==='onepage_superintendencia'?',versao':'')).eq('tipo',tipo).eq('publicado',true).order('competencia',{ascending:false}).limit(1);
+  if(tipo==='span_regional')query=query.eq('regiao',regiao);
+  if(tipo==='onepage_superintendencia'){
+   const list=await db.from('ssc_relatorios_html').select('competencia,versao').eq('tipo',tipo).eq('publicado',true).order('competencia',{ascending:false}).limit(2);
+   if(box.__sscRelRequest!==request)return false;
+   if(list.error)throw list.error;
+   const reports=list.data||[];
+   if(!reports.length){result={data:null};}
+   else{
+    const desired=requestedComp||status.dataset.competencia;
+    const comp=reports.some(r=>r.competencia===desired)?desired:reports[0].competencia;
+    let select=$(id+'Competencia');
+    if(!select){
+     const label=document.createElement('label');label.textContent='Onepage ';
+     select=document.createElement('select');select.id=id+'Competencia';select.setAttribute('aria-label','Selecionar Onepage publicado');
+     label.appendChild(select);pdf.insertAdjacentElement('beforebegin',label);
+     select.addEventListener('change',()=>sscRelLoad(id,tipo,rotulo,regiao,select.value));
+    }
+    select.replaceChildren(...reports.map(r=>{const opt=document.createElement('option');opt.value=r.competencia;opt.textContent=sscRelCompLabel(r.competencia)+' · '+(r.versao==='total'?'Fechamento':r.versao==='parcial'?'Parcial':'Apuração não identificada');return opt;}));
+    select.value=comp;query=query.eq('competencia',comp);
+   }
+  }
+  if(!result)result=await query.maybeSingle();
+ }catch(ex){result={error:ex};}
  if(box.__sscRelRequest!==request)return false;
  if(result.error){
   status.textContent='Falha ao carregar o relatório.';
@@ -854,24 +876,26 @@ async function sscRelLoad(id,tipo,rotulo,regiao=''){
   fr.addEventListener('load',async()=>{
    try{
     if(box.__sscRelRequest!==request)return;
-    const preferred=await sscPreferredVersion(report.competencia);
+    const preferred=report.versao;
+    if(!['total','parcial'].includes(preferred))throw Error('Apuração do HTML não identificada.');
     if(box.__sscRelRequest!==request)return;
-    if(cv){cv.value=preferred;cv.disabled=false;}
-    if(consolidar)consolidar.value=preferred;
+    if(cv){cv.value=preferred;cv.disabled=false;for(const opt of cv.options)opt.disabled=opt.value!==preferred;}
+    if(consolidar){consolidar.value=preferred;for(const opt of consolidar.options)opt.disabled=opt.value!==preferred;}
     await sscOpRefreshComments();
    }catch(err){if(box.__sscRelRequest===request){if(cv)cv.disabled=false;const st=$('sscOpCommentStatus');if(st)st.textContent='Falha ao verificar apurações: '+(err.message||err);}}
   },{once:true});
  }
  if(tipo==='onepage_superintendencia'&&id==='sscOpRr'){
   fr.addEventListener('load',async()=>{
-   try{await sscOpLoadReadOnly(fr,report.competencia);}
+   try{await sscOpLoadReadOnly(fr,report.competencia,report.versao);}
    catch(err){console.error(err);if(box.__sscRelRequest===request)status.textContent+=' · Falha ao carregar comentários.';return;}
    if(box.__sscRelRequest===request)pdf.disabled=false;
   },{once:true});
  }else pdf.disabled=false;
  status.dataset.competencia=report.competencia;
+ status.dataset.versao=report.versao||'';
  fr.srcdoc=report.html;
- status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
+ status.textContent=rotulo+' publicado: '+sscRelCompLabel(report.competencia)+(tipo==='onepage_superintendencia'?' · '+(report.versao==='total'?'Fechamento':'Parcial'):'')+(selected!==report.competencia&&tipo==='onepage_superintendencia'?' · competência diferente da seleção dos Cards':'')+'.';
  return true;
 }
 async function sscOpPrint(frame){
